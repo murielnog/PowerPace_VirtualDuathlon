@@ -394,6 +394,9 @@ body.intrans #sim{display:none}
         <div class="m">
          <b id="c">0</b><small id="cu">spm</small>
         </div>
+        <div class="m hot" id="wbox" hidden>
+         <b id="w">--</b><small>watts</small>
+        </div>
         <div class="m hot">
          <b id="h">--</b><small>bpm</small>
         </div>
@@ -442,7 +445,7 @@ body.intrans #sim{display:none}
     <fieldset id="sim" hidden>
      <legend>Simulador</legend>
      <div class="row">
-      <label>Velocidade <input id="sv" type="range" min="0" max="40" step="0.5" value="8"> <output id="ov"></output></label> <label>Cadência <input id="sc" type="range" min="0" max="200" value="160"> <output id="oc"></output></label> <label>Batimentos <input id="sh" type="range" min="60" max="200" value="140"> <output id="oh"></output></label>
+      <label>Velocidade <input id="sv" type="range" min="0" max="40" step="0.5" value="8"> <output id="ov"></output></label> <label>Cadência <input id="sc" type="range" min="0" max="200" value="160"> <output id="oc"></output></label> <label>Potência <input id="sw" type="range" min="0" max="600" step="5" value="150"> <output id="ow"></output></label> <label>Batimentos <input id="sh" type="range" min="60" max="200" value="140"> <output id="oh"></output></label>
      </div>
      <div class="row">
       <label>Tempo <select id="sx"> <option value="1">normal</option> <option value="10">10x mais rápido</option> <option value="60">60x mais rápido</option> </select> </label> <label class="chk"><input type="checkbox" id="drop"> Simular sensor desconectado</label>
@@ -824,7 +827,8 @@ function parse(kind, uuid, d) {
     if (!(flags & 1)) { x.v = d.getUint16(o, true) / 100; o += 2; }
     if (flags & 2) o += 2;
     if (flags & 4) { x.c = d.getUint16(o, true) / 2; o += 2; }
-    if (flags & 8) o += 2; if (flags & 16) o += 3; return;
+    if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
+    if (flags & 64) x.w = d.getInt16(o, true); return;
   }
   if (uuid.startsWith('00002a5b')) {
     let o = 1;
@@ -835,7 +839,7 @@ function parse(kind, uuid, d) {
     return;
   }
   if (uuid.startsWith('00002a63')) {
-    const flags = d.getUint16(0, true); let o = 2;
+    const flags = d.getUint16(0, true); x.w = d.getInt16(2, true); let o = 4;
     if (flags & 1) o += 1; if (flags & 4) o += 2;
     if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
       const r = rate('wheel', rev, t); if (r != null) x.v = r * 2.1 * 3.6; }
@@ -942,7 +946,7 @@ function startLeg() {
   const l = legs[cur];
   $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
   $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
-  s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, last: Date.now(), goal: +$('g' + l.k).value || 0 };
+  s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, ws: 0, wn: 0, last: Date.now(), goal: +$('g' + l.k).value || 0 };
   $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
   $('goalbar').querySelector('i').style.width = '0%';
   if ($('demo').checked) preset(l.k);
@@ -956,18 +960,22 @@ function step() {
   const x = val[s.k], demo = $('demo').checked, f = demo ? +$('sx').value : 1;
   if (demo) {
     sim();
-    if (!$('drop').checked) { x.v = +$('sv').value; x.c = +$('sc').value; x.at = now; val.hr = +$('sh').value; }
+    if (!$('drop').checked) { x.v = +$('sv').value; x.c = +$('sc').value; x.w = +$('sw').value; x.at = now; val.hr = +$('sh').value; }
     else val.hr = 0;
   }
   clock = demo ? clock + dt * f * 1000 : now;
   const live = now - x.at < 5000, v = live ? x.v : 0;
   s.t += dt * f; s.d += v * dt * f / 3600;
-  s.pts.push([Math.round(clock), Math.round(s.d * 1000), live ? val.hr : 0, Math.round(live ? x.c : 0)]);
+  s.pts.push([Math.round(clock), Math.round(s.d * 1000), live ? val.hr : 0, Math.round(live ? x.c : 0), s.k == 'bike' && live && x.w != null ? x.w : null]);
   if (++s.n % 30 === 0) save(leg());
   if (val.hr) { s.hs += val.hr; s.hn++; }
   $('v').textContent = v.toFixed(1);
   $('c').textContent = Math.round(live ? x.c : 0);
   $('h').textContent = val.hr || '--';
+  $('wbox').hidden = s.k != 'bike';
+  const w = live && x.w != null ? x.w : null;
+  $('w').textContent = w ?? '--';
+  if (s.k == 'bike' && w != null) { s.ws += w; s.wn++; }
   $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
   $('d').textContent = s.d.toFixed(2);
   $('t').textContent = fmt(s.t);
@@ -987,7 +995,7 @@ function step() {
     }
     }
 }
-const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', pts: s.pts });
+const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
 
 function save(part) {
   const h = load('hist', []).filter(r => r.id != res.id);
@@ -999,7 +1007,7 @@ function save(part) {
 }
 function sim() {
   $('ov').value = $('sv').value + ' km/h';
-  $('oc').value = $('sc').value;
+  $('oc').value = $('sc').value; $('ow').value = $('sw').value + ' W';
   $('oh').value = $('sh').value + ' bpm';
 }
 function preset(k) {
@@ -1008,7 +1016,7 @@ function preset(k) {
   sim();
 }
 $('demo').onchange = () => { $('sim').hidden = !$('demo').checked; preset('run'); };
-['sv', 'sc', 'sh'].forEach(i => $(i).oninput = sim);
+['sv', 'sc', 'sh', 'sw'].forEach(i => $(i).oninput = sim);
 
 $('start').onclick = () => {
   const miss = legs.findIndex(l => !l.id);
@@ -1073,11 +1081,12 @@ function tcx(l) {
   const iso = ms => new Date(ms).toISOString();
   const run = l.k === 'run', sport = run ? 'Running' : 'Biking';
   const name = `Duathlon - ${NAME[l.k]}`;
-  const notes = `Distância: ${l.d} km | Tempo: ${fmt(l.t)} | FC média: ${l.hr || '--'}`;
+  const notes = `Distância: ${l.d} km | Tempo: ${fmt(l.t)} | FC média: ${l.hr || '--'}${l.w !== undefined && l.w !== '' ? ` | Potência média: ${l.w} W` : ''}`;
   const last = p[p.length - 1];
-  const tps = p.map(([t, d, hr, c]) => {
+  const tps = p.map(([t, d, hr, c, w]) => {
     const speed = run ? '' : `<Extensions><x:TPX><x:Speed>${(l.d * 1000 / Math.max(l.t, 1)).toFixed(2)}</x:Speed></x:TPX></Extensions>`;
-    return `<Trackpoint><Time>${iso(t)}</Time><DistanceMeters>${d}</DistanceMeters>${hr ? `<HeartRateBpm><Value>${hr}</Value></HeartRateBpm>` : ''}${run ? `<Extensions><x:TPX><x:RunCadence>${Math.round(c / 2)}</x:RunCadence></x:TPX></Extensions>` : `<Cadence>${Math.min(c, 254)}</Cadence>${speed}`}</Trackpoint>`;
+    const pw = !run && w != null ? `<Extensions><x:TPX><x:Watts>${Math.max(0, w)}</x:Watts></x:TPX></Extensions>` : '';
+    return `<Trackpoint><Time>${iso(t)}</Time><DistanceMeters>${d}</DistanceMeters>${hr ? `<HeartRateBpm><Value>${hr}</Value></HeartRateBpm>` : ''}${run ? `<Extensions><x:TPX><x:RunCadence>${Math.round(c / 2)}</x:RunCadence></x:TPX></Extensions>` : `<Cadence>${Math.min(c, 254)}</Cadence>${speed}`}${pw}</Trackpoint>`;
   }).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:x="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
