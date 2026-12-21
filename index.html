@@ -352,9 +352,9 @@ body.intrans #sim{display:none}
        </div>
        <p class="hint" id="pls-bike"></p>
        <details class="apikey">
-        <summary>Chave da API do YouTube (já configurada)</summary>
+        <summary>Chave da API do YouTube (cole a sua)</summary>
         <p class="hint">Gratuita: no Google Cloud Console, ative a "YouTube Data API v3" e crie uma chave de API. Ela fica salva só neste aparelho e deixa o carregamento muito mais confiável.</p>
-        <input id="ytkey" placeholder="Chave padrão já configurada (cole outra para trocar)" autocomplete="off">
+        <input id="ytkey" placeholder="Cole sua chave aqui" autocomplete="off">
        </details>
       </div>
       <p id="empty" class="empty" hidden>Nenhum percurso ainda. Carregue uma playlist acima, cole o link de um vídeo ou escolha um arquivo de vídeo.</p>
@@ -698,7 +698,7 @@ async function fetchPlaylist(list) {
     } });
   });
 }
-const DEFAULT_YT_KEY = 'AIzaSyA9ZHgMhNFmo1oAn6PIY3xKB7Iw4fbXNeg';
+const DEFAULT_YT_KEY = '';
 const getKey = () => { try { return (localStorage.ytkey || '').trim() || DEFAULT_YT_KEY; } catch { return DEFAULT_YT_KEY; } };
 async function fetchPlaylistAPI(list, key) {
   let tok = '', out = [];
