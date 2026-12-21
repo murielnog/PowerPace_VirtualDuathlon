@@ -543,6 +543,10 @@ function ytCmd(func, args = []) {
   if (!f || !f.contentWindow) return;
   f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
 }
+function ytDisableCaptions() {
+  ytCmd('unloadModule', ['captions']);
+  ytCmd('unloadModule', ['cc']);
+}
 function ytPlay() { vmode == 'local' ? vel.play().catch(() => {}) : ytCmd('playVideo'); }
 function ytPause() { vmode == 'local' ? vel.pause() : ytCmd('pauseVideo'); }
 function ytRate(r) {
