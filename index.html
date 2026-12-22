@@ -996,7 +996,7 @@ function step() {
 
   clock = demo ? clock + dt * f * 1000 : now;
   const live = now - x.at < 5000;
-  const v = live ? x.v : 0;              // ← declare AQUI, antes de usar
+  const v = live ? x.v : 0;
 
   s.t += dt * f;
   s.d += v * dt * f / 3600;
@@ -1020,15 +1020,15 @@ function step() {
   if (s.goal && s.d >= s.goal) return $('next').onclick();
 
   if (videoReady) {
-  if (v < 1) ytPause();
-  else {
-    ytPlay();
-    ytRate(v / (s.k == 'run' ? 8 : 22));
-    if (s.n % 30 === 0) ytDisableCaptions();
+    if (v < 1) ytPause();
+    else {
+      ytPlay();
+      ytRate(v / (s.k == 'run' ? 8 : 22));
+      if (s.n % 30 === 0) ytDisableCaptions();
+    }
   }
 }
-}
- const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
+const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
 
 function save(part) {
   const h = load('hist', []).filter(r => r.id != res.id);
