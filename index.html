@@ -278,6 +278,9 @@ body.intrans #sim{display:none}
    </nav>
    <div class="pill" id="pill">Sem sensores</div>
    <button id="install" class="ghost" hidden>Instalar app</button>
+   <div class="pill" id="syncpill">Sem sala</div>
+   <button id="syncbtn" class="ghost" style="margin-left:8px">Sincronizar</button>
+   <button id="claim" class="ghost" hidden>Assumir controle</button>
   </header>
   <main>
    <section id="s1" class="screen">
@@ -495,6 +498,188 @@ function place(t){
 
 
 let legs = [], cur = 0, pick = 0, on = false, paused = false, tick, res = {}, s, left;
+
+/* ============================================================
+   Sincronização entre dispositivos (WebSocket)
+   Um aparelho controla e envia o estado a cada segundo;
+   os demais só espelham, sem rodar cronômetro próprio.
+   ============================================================ */
+const SYNC_URL = 'wss://duathlon-sync.murielnog.workers.dev/ws';
+const syncId = Math.random().toString(36).slice(2, 10);
+let syncWs = null, syncRoom = null, syncRole = 'pending', syncCtl = 0;
+let syncBeat = null, syncWait = null, syncRetry = null, syncCfg = '', syncLeg = '';
+
+function syncSetRole(role) {
+  syncRole = role;
+  $('claim').hidden = role !== 'viewer';
+}
+
+function syncConnect(room) {
+  clearTimeout(syncRetry); clearTimeout(syncWait); clearInterval(syncBeat);
+  if (syncWs) { syncWs.onclose = syncWs.onmessage = syncWs.onopen = null; syncWs.close(); }
+  if (room !== syncRoom) { syncCtl = 0; syncCfg = syncLeg = ''; syncSetRole('pending'); }
+  syncRoom = room;
+  syncWs = new WebSocket(`${SYNC_URL}?room=${encodeURIComponent(room)}`);
+  const p = $('syncpill');
+  syncWs.onopen = () => {
+    p.textContent = `Sala ${room} · 1 online`; p.classList.add('ok');
+    // se ninguém mandar estado em 2,5 s, este aparelho vira o controlador
+    if (syncRole === 'pending') syncWait = setTimeout(syncTake, 2500);
+    syncBeat = setInterval(syncPushState, 1000);
+  };
+  syncWs.onmessage = ev => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.type === 'state') applyRemoteState(msg.state);
+    if (msg.type === 'presence') p.textContent = `Sala ${room} · ${msg.count} online`;
+  };
+  syncWs.onclose = () => {
+    clearTimeout(syncWait); clearInterval(syncBeat);
+    p.textContent = 'Sala desconectada'; p.classList.remove('ok');
+    syncRetry = setTimeout(() => syncConnect(room), 3000);
+  };
+}
+
+function syncSend(obj) {
+  if (syncWs && syncWs.readyState === 1) syncWs.send(JSON.stringify(obj));
+}
+
+function syncPushState() {
+  if (syncRole !== 'driver') return;
+  const phase = !on ? 'off' : $('trans').hidden ? 'live' : 'trans';
+  const summary = l => ({ k: l.k, t: l.t, d: l.d, hr: l.hr, w: l.w });
+  syncSend({
+    type: 'state',
+    state: {
+      from: syncId, ctl: syncCtl, phase, legs, cur, paused, left,
+      cfg: { demo: $('demo').checked, order: $('order').value, tsec: $('tsec').value,
+             grun: $('grun').value, gbike: $('gbike').value },
+      sim: { sv: $('sv').value, sc: $('sc').value, sh: $('sh').value },
+      res: on ? { id: res.id, test: res.test, legs: res.legs.map(summary) } : null,
+      s: phase === 'live' ? { k: s.k, t: s.t, d: s.d, hs: s.hs, hn: s.hn, n: s.n, ws: s.ws, wn: s.wn, goal: s.goal,
+                              clock, point: s.pts[s.pts.length - 1] || null } : null,
+      hud: ['v', 'c', 'h', 'p', 'w'].map(i => $(i).textContent)
+    }
+  });
+}
+
+/* assumir o controle (também continua a prova do ponto em que está) */
+function syncTake() {
+  clearTimeout(syncWait);
+  const wasViewer = syncRole === 'viewer';
+  syncCtl++;
+  syncSetRole('driver');
+  syncSend({ type: 'claim' });
+  if (wasViewer && on) {
+    clearInterval(tick);
+    if (!$('trans').hidden) syncCountdown();
+    else if (s) { s.last = Date.now(); tick = setInterval(step, 1000); }
+  }
+  syncPushState();
+}
+
+function syncCountdown() {
+  tick = setInterval(() => {
+    left--;
+    $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+    if (left <= 0) startLeg();
+  }, 1000);
+}
+
+/* deixar de controlar: para o cronômetro local e guarda o que já foi feito */
+function syncYield() {
+  clearInterval(tick);
+  $('confirm').hidden = true;
+  if (on && s && $('trans').hidden) save(leg());
+  syncCfg = syncLeg = '';
+  syncSetRole('viewer');
+}
+
+function applyRemoteState(st) {
+  if (!st || st.from === syncId) return;
+  if (syncRole === 'driver') {
+    // vale quem assumiu por último; em empate, o maior id
+    if (st.ctl < syncCtl || (st.ctl === syncCtl && st.from < syncId)) return void syncSend({ type: 'claim' });
+    syncYield();
+  }
+  if (st.ctl < syncCtl) return;
+  clearTimeout(syncWait);
+  syncCtl = st.ctl;
+  if (syncRole !== 'viewer') { clearInterval(tick); syncSetRole('viewer'); }
+
+  const cfg = JSON.stringify([st.cfg, st.legs]);
+  if (cfg !== syncCfg) {
+    syncCfg = cfg;
+    $('demo').checked = st.cfg.demo;
+    $('sim').hidden = !st.cfg.demo;
+    ['order', 'tsec', 'grun', 'gbike'].forEach(i => $(i).value = st.cfg[i]);
+    legs = st.legs;
+    pick = Math.min(pick, legs.length - 1);
+    draw();
+  }
+  ['sv', 'sc', 'sh'].forEach(i => $(i).value = st.sim[i]);
+  sim();
+
+  if (st.phase === 'off') {
+    if (on) { on = false; syncLeg = ''; ytPause(); show('home'); }
+    return;
+  }
+  if (!on) navigator.wakeLock?.request('screen').catch(() => {});
+  on = true; cur = st.cur; paused = st.paused; left = st.left;
+  const sameRace = res.id === st.res.id;
+  res = { ...st.res, legs: st.res.legs.map((l, i) => ({ pts: (sameRace && res.legs[i]?.pts) || [], ...l })) };
+  $('pause').textContent = paused ? 'Continuar' : 'Pausar';
+
+  if (st.phase === 'trans') {
+    if (syncLeg !== 'trans' + cur) { syncLeg = 'trans' + cur; ytPause(); show('trans'); segs(); renderTrans(); }
+    $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+    return;
+  }
+
+  const l = legs[cur], key = `${st.res.id}:${cur}:${l.id}`;
+  if (syncLeg !== key) {
+    syncLeg = key;
+    show('live'); segs();
+    s = { pts: [] };
+    loadVideo(l.id);
+  }
+  const { point, clock: remoteClock, ...data } = st.s;
+  Object.assign(s, data);
+  clock = remoteClock;
+  if (point && s.pts[s.pts.length - 1]?.[0] !== point[0]) s.pts.push(point);
+
+  $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
+  $('cu').textContent = l.k === 'run' ? 'spm' : 'rpm';
+  $('pbox').hidden = l.k !== 'run';
+  $('wbox').hidden = l.k === 'run';
+  ['v', 'c', 'h', 'p', 'w'].forEach((i, n) => $(i).textContent = st.hud[n]);
+  $('d').textContent = s.d.toFixed(2);
+  $('t').textContent = fmt(s.t);
+  $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
+  $('goalbar').querySelector('i').style.width = (s.goal ? Math.min(100, s.d / s.goal * 100) : 0) + '%';
+
+  if (videoReady) {
+    const v = +st.hud[0];
+    if (paused || v < 1) ytPause();
+    else { ytPlay(); ytRate(v / (l.k === 'run' ? 8 : 22)); }
+  }
+}
+
+/* quem só acompanha precisa assumir o controle antes de usar os botões da prova */
+document.addEventListener('click', e => {
+  if (!syncRoom || syncRole === 'driver' || !e.target.closest('#start,#pause,#next,#skip,#cf-yes')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (syncRole === 'viewer' && confirm('Este aparelho está só acompanhando. Assumir o controle?')) syncTake();
+}, true);
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('syncbtn').onclick = () => {
+    const room = prompt('Código da sala (crie um novo ou digite o existente):',
+      syncRoom || Math.random().toString(36).slice(2, 8).toUpperCase());
+    if (room && room.trim()) syncConnect(room.trim().toUpperCase());
+  };
+  $('claim').onclick = syncTake;
+});
 const val = { run: { v: 0, c: 0, at: 0 }, bike: { v: 0, c: 0, at: 0 }, hr: 0 };
 const seen = {};
 
@@ -969,6 +1154,7 @@ function startLeg() {
   if ($('demo').checked) preset(l.k);
   loadVideo(l.id);
   tick = setInterval(step, 1000);
+  syncPushState();
 }
 let clock;
 function step() {
@@ -1019,6 +1205,8 @@ function step() {
   if (s.goal) $('goalbar').querySelector('i').style.width = Math.min(100, s.d / s.goal * 100) + '%';
   if (s.goal && s.d >= s.goal) return $('next').onclick();
 
+  if (s.n % 5 === 0) syncPushState();
+
   if (videoReady) {
     if (v < 1) ytPause();
     else {
@@ -1064,10 +1252,12 @@ $('start').onclick = () => {
   clock = Date.now() - (res.test ? 144e5 : 0);
   navigator.wakeLock?.request('screen').catch(() => {});
   startLeg();
+  syncPushState();
 };
 $('pause').onclick = () => {
   paused = !paused; $('pause').textContent = paused ? 'Continuar' : 'Pausar';
   if (videoReady) paused ? ytPause() : ytPlay();
+  syncPushState();
 };
 const finishLeg = () => {
   $('confirm').hidden = true;
@@ -1081,23 +1271,28 @@ const finishLeg = () => {
   if (xml) queueIntervals(xml,
     `${res.test ? 'TESTE-' : ''}duathlon-${res.id}-${idx + 1}-${finished.k}.tcx`,
     `duathlon-${res.id}-${idx + 1}`);
-  if (++cur >= legs.length) { on = false; show('home'); return; }
+  if (++cur >= legs.length) { on = false; show('home'); syncPushState(); return; }
   show('trans'); segs();
   left = Math.round((+$('tsec').value || 3) * 60);
   renderTrans();
   const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
   up();
   tick = setInterval(() => { left--; up(); if (left <= 0) startLeg(); }, 1000);
+  syncPushState();
 };
 $('next').onclick = () => {
   const last = cur + 1 >= legs.length;
   $('cf-p').textContent = last ? 'Esta é a última etapa: a prova será encerrada e salva no histórico.' : 'Os dados da etapa serão salvos e você segue para a próxima.';
   $('confirm').hidden = false; $('cf-no').focus();
+  syncPushState();
 };
 $('cf-no').onclick = () => { $('confirm').hidden = true; };
 $('cf-yes').onclick = () => { $('confirm').hidden = true; finishLeg(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('confirm').hidden = true; });
-$('skip').onclick = startLeg;
+$('skip').onclick = () => {
+  startLeg();
+  syncPushState();
+};
 
 /* ============================================================
    Exportação
