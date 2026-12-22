@@ -534,6 +534,16 @@ function loadVideo(id, startAt = 180) {
       }
     }
   }, 5000);
+ f.addEventListener('load', () => {
+  setTimeout(() => {
+    videoReady = true;
+    ytCmd('pauseVideo');
+    ytDisableCaptions();
+  }, 700);
+  // retry: alguns players só aceitam o comando depois de ~2s
+  setTimeout(ytDisableCaptions, 2000);
+  setTimeout(ytDisableCaptions, 4000);
+});
 }
 function ytQuality(q = 'hd1080') {
   ytCmd('setPlaybackQualityRange', [q, q]);
@@ -1010,9 +1020,13 @@ function step() {
   if (s.goal && s.d >= s.goal) return $('next').onclick();
 
   if (videoReady) {
-    if (v < 1) ytPause();
-    else { ytPlay(); ytRate(v / (s.k == 'run' ? 8 : 22)); }
+  if (v < 1) ytPause();
+  else {
+    ytPlay();
+    ytRate(v / (s.k == 'run' ? 8 : 22));
+    if (s.n % 30 === 0) ytDisableCaptions();
   }
+}
 }
  const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
 
