@@ -122,7 +122,7 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 .speed{background:rgba(18,18,18,.82);padding:10px 22px 12px;border-left:6px solid var(--y);min-width:190px}
 .speed b{font:800 clamp(3.4rem,9vw,6.4rem)/.9 var(--disp);display:block;font-variant-numeric:tabular-nums}
 .speed small,.m small{font:700 .78rem var(--disp);letter-spacing:.2em;text-transform:uppercase;color:var(--y)}
-.hud-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex:1;min-width:250px}
+.hud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;flex:1;min-width:250px}
 .m{background:rgba(18,18,18,.82);padding:10px 14px 12px;border-top:3px solid var(--line2)}
 .m b{display:block;font:700 clamp(1.5rem,3.6vw,2.6rem)/1 var(--disp);font-variant-numeric:tabular-nums}
 .m small{color:var(--mut)}
@@ -400,7 +400,7 @@ body.intrans #sim{display:none}
         <div class="m hot">
          <b id="h">--</b><small>bpm</small>
         </div>
-        <div class="m">
+        <div class="m" id="pbox">
          <b id="p">--</b><small>pace /km</small>
         </div>
         <div class="m acc">
@@ -951,6 +951,9 @@ function startLeg() {
   $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
   $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
   s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, ws: 0, wn: 0, last: Date.now(), goal: +$('g' + l.k).value || 0 };
+  const isRun = l.k === 'run';
+  $('pbox').hidden = !isRun;   // pace só na corrida
+  $('wbox').hidden =  isRun;   // watts só na bike
   $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
   $('goalbar').querySelector('i').style.width = '0%';
   if ($('demo').checked) preset(l.k);
@@ -966,6 +969,11 @@ function step() {
     sim();
     if (!$('drop').checked) { x.v = +$('sv').value; x.c = +$('sc').value; x.w = +$('sw').value; x.at = now; val.hr = +$('sh').value; }
     else val.hr = 0;
+  }
+   if (s.k === 'run') {
+    $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
+  } else {
+    $('w').textContent = val.bike.power ? Math.round(val.bike.power) : '--';
   }
   clock = demo ? clock + dt * f * 1000 : now;
   const live = now - x.at < 5000, v = live ? x.v : 0;
