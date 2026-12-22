@@ -1,0 +1,17 @@
+{
+  "name": "PowerPace — Duathlon Virtual",
+  "short_name": "PowerPace",
+  "description": "Duathlon virtual com vídeo sincronizado e sensores Bluetooth.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "icons": [
+    { "src": "powerpace.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "powerpace.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "powerpace.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "powerpace.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
