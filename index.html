@@ -690,13 +690,12 @@ let currentVideoId = null;
 let videoReady = false;
 let vmode = 'yt', vel = null;
 const locals = {}; let nloc = 0;
-
-function loadVideo(id, startAt = 180) {
+function loadVideo(id, startAt = 120) {
   videoId = id;
   videoReady = false;
   playerFailed = false;
   const origin = encodeURIComponent(location.origin || 'null');
-  const url = `https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=0&cc_lang_pref=&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=1&vq=hd1080&start=${startAt}&mute=1&enablejsapi=1&origin=${origin}`;
+  const url = `https://www.youtube.com/embed/${id}?playsinline=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=1&vq=hd1080&start=${startAt}&mute=1&enablejsapi=1&origin=${origin}`;
   const host = document.getElementById('yt');
   if (!host) return;
   host.innerHTML = `<iframe id="ytframe" src="${url}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
@@ -705,9 +704,10 @@ function loadVideo(id, startAt = 180) {
     setTimeout(() => {
       videoReady = true;
       ytCmd('pauseVideo');
-      // força qualidade alta após o player inicializar
-      ytCmd('setPlaybackQualityRange', ['hd1080', 'hd1080']);
-    }, 700);
+      if (!paused && on) ytPlay();
+      ytDisableCaptions();
+    }, 300);
+    setTimeout(ytDisableCaptions, 1500);
   });
   setTimeout(() => {
     if (!videoReady && !playerFailed) {
@@ -719,17 +719,8 @@ function loadVideo(id, startAt = 180) {
       }
     }
   }, 5000);
- f.addEventListener('load', () => {
-  setTimeout(() => {
-    videoReady = true;
-    ytCmd('pauseVideo');
-    ytDisableCaptions();
-  }, 700);
-  // retry: alguns players só aceitam o comando depois de ~2s
-  setTimeout(ytDisableCaptions, 2000);
-  setTimeout(ytDisableCaptions, 4000);
-});
 }
+
 function ytQuality(q = 'hd1080') {
   ytCmd('setPlaybackQualityRange', [q, q]);
 }
@@ -1152,7 +1143,8 @@ function startLeg() {
   $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
   $('goalbar').querySelector('i').style.width = '0%';
   if ($('demo').checked) preset(l.k);
-  loadVideo(l.id);
+  if (videoId !== l.id) loadVideo(l.id, 120);
+  else if (videoReady) { ytPlay(); }
   tick = setInterval(step, 1000);
   syncPushState();
 }
@@ -1281,6 +1273,7 @@ const finishLeg = () => {
   syncPushState();
 };
 $('next').onclick = () => {
+  if (cur < legs.length) loadVideo(legs[cur].id, 120);
   const last = cur + 1 >= legs.length;
   $('cf-p').textContent = last ? 'Esta é a última etapa: a prova será encerrada e salva no histórico.' : 'Os dados da etapa serão salvos e você segue para a próxima.';
   $('confirm').hidden = false; $('cf-no').focus();
