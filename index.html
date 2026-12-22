@@ -962,52 +962,59 @@ function startLeg() {
 }
 let clock;
 function step() {
-  const now = Date.now(), dt = (now - s.last) / 1000; s.last = now;
+  const now = Date.now(), dt = (now - s.last) / 1000;
+  s.last = now;
   if (paused) return;
-  const x = val[s.k], demo = $('demo').checked, f = demo ? +$('sx').value : 1;
+
+  const x = val[s.k];
+  const demo = $('demo').checked, f = demo ? +$('sx').value : 1;
+
   if (demo) {
     sim();
-    if (!$('drop').checked) { x.v = +$('sv').value; x.c = +$('sc').value; x.w = +$('sw').value; x.at = now; val.hr = +$('sh').value; }
-    else val.hr = 0;
+    if (!$('drop').checked) {
+      x.v = +$('sv').value;
+      x.c = +$('sc').value;
+      x.at = now;
+      val.hr = +$('sh').value;
+      if (s.k === 'bike') val.bike.power = Math.round(x.v * 8);
+      else val.bike.power = 0;
+    } else {
+      val.hr = 0;
+      if (s.k === 'bike') val.bike.power = 0;
+    }
   }
-   if (s.k === 'run') {
+
+  clock = demo ? clock + dt * f * 1000 : now;
+  const live = now - x.at < 5000;
+  const v = live ? x.v : 0;              // ← declare AQUI, antes de usar
+
+  s.t += dt * f;
+  s.d += v * dt * f / 3600;
+  s.pts.push([Math.round(clock), Math.round(s.d * 1000), live ? val.hr : 0, Math.round(live ? x.c : 0)]);
+  if (++s.n % 30 === 0) save(leg());
+  if (val.hr) { s.hs += val.hr; s.hn++; }
+
+  $('v').textContent = v.toFixed(1);
+  $('c').textContent = Math.round(live ? x.c : 0);
+  $('h').textContent = val.hr || '--';
+
+  if (s.k === 'run') {
     $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
   } else {
     $('w').textContent = val.bike.power ? Math.round(val.bike.power) : '--';
   }
-  clock = demo ? clock + dt * f * 1000 : now;
-  const live = now - x.at < 5000, v = live ? x.v : 0;
-  s.t += dt * f; s.d += v * dt * f / 3600;
-  s.pts.push([Math.round(clock), Math.round(s.d * 1000), live ? val.hr : 0, Math.round(live ? x.c : 0), s.k == 'bike' && live && x.w != null ? x.w : null]);
-  if (++s.n % 30 === 0) save(leg());
-  if (val.hr) { s.hs += val.hr; s.hn++; }
-  $('v').textContent = v.toFixed(1);
-  $('c').textContent = Math.round(live ? x.c : 0);
-  $('h').textContent = val.hr || '--';
-  $('wbox').hidden = s.k != 'bike';
-  const w = live && x.w != null ? x.w : null;
-  $('w').textContent = w ?? '--';
-  if (s.k == 'bike' && w != null) { s.ws += w; s.wn++; }
-  $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
   $('d').textContent = s.d.toFixed(2);
   $('t').textContent = fmt(s.t);
+
   if (s.goal) $('goalbar').querySelector('i').style.width = Math.min(100, s.d / s.goal * 100) + '%';
-  if (s.goal && s.d >= s.goal) {
-    const fim = s.goal + 0.1;
-    if (s.d >= fim) return finishLeg();
-    $('hud-goal').textContent = `Meta atingida · faltam ${Math.max(1, Math.ceil((fim - s.d) * 1000))} m`;
-  }
-  // sincroniza vídeo
+  if (s.goal && s.d >= s.goal) return $('next').onclick();
+
   if (videoReady) {
-  if (v < 1) ytPause();
-  else {
-    ytPlay();
-    ytRate(v / (s.k == 'run' ? 8 : 22));
-    if (s.n % 30 === 0) ytQuality('hd1080');
-    }
-    }
+    if (v < 1) ytPause();
+    else { ytPlay(); ytRate(v / (s.k == 'run' ? 8 : 22)); }
+  }
 }
-const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
+ const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
 
 function save(part) {
   const h = load('hist', []).filter(r => r.id != res.id);
