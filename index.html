@@ -150,6 +150,22 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .m.hot{border-color:var(--hr)} .m.hot b{color:var(--hr)}
 .m.acc{border-color:var(--y)}
 .hud-order-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+/* Melhorias visuais da tela inicial e presets de duathlon */
+#s1 h1{margin-bottom:6px;letter-spacing:.01em}
+#s1 .lead{max-width:68ch;line-height:1.5;margin-bottom:22px}
+#s1 .cols{gap:18px}
+#s1 .card{border-top:3px solid var(--line2);box-shadow:0 10px 28px rgba(0,0,0,.28);padding:22px}
+#s1 .card h2{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#s1 details{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);padding:10px 12px}
+#s1 details[open]{border-color:var(--line2);background:rgba(255,255,255,.035)}
+#s1 details summary{cursor:pointer;font:700 .88rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--txt);list-style:none}
+#s1 details summary::-webkit-details-marker{display:none}
+#s1 details summary::after{content:"+";float:right;color:var(--y);font-weight:800}
+#s1 details[open] summary::after{content:"−"}
+.goal-presets{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.goal-preset{padding:6px 11px;font-size:.78rem;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--mut);transition:all .15s}
+.goal-preset:hover{border-color:var(--y);color:var(--txt)}
+.goal-preset.active{background:rgba(250,204,21,.14);border-color:var(--y);color:var(--y);font-weight:700}
 .hud-order-tabs{display:flex;gap:6px;margin-top:10px}
 .hud-order-tabs button{flex:1;padding:6px 10px;font-size:.82rem;opacity:.65}
 .hud-order-tabs button.active{opacity:1;border-color:var(--y);color:var(--y)}
@@ -168,6 +184,8 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .hud-order-item button{padding:4px 8px;font-size:.78rem;line-height:1}
 .hud-order-item button:disabled{opacity:.3;cursor:default}
 .hud-btns{display:flex;gap:10px;pointer-events:auto;margin-left:auto}
+#toggle-next{padding:12px 12px;font-size:.95rem;opacity:.8}
+#toggle-next:hover{opacity:1}
 .hud-btns button{background:rgba(18,18,18,.85);font:700 .95rem var(--disp);letter-spacing:.12em;text-transform:uppercase;padding:12px 18px}
 .hud-btns .go{background:var(--y);padding:14px 30px 14px 20px;font-size:1.05rem}
 #goalbar{position:absolute;left:0;right:0;bottom:0;height:10px;background:rgba(255,255,255,.14)}
@@ -353,7 +371,14 @@ body.intrans #sim{display:none}
        <label>Formato <select id="order"> <option value="run,bike,run">Corrida → Bike → Corrida</option> <option value="run,bike">Corrida → Bike</option> <option value="bike,run">Bike → Corrida</option> <option value="run">Só corrida</option> <option value="bike">Só bike</option> </select> </label>
       </div>
       <div class="row">
-       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label><span></span> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label>
+       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label><span></span> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label> <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
+      </div>
+      <div class="goal-presets" aria-label="Distâncias pré-definidas de duathlon">
+       <button type="button" class="goal-preset" data-run="0" data-bike="0">Sem meta</button>
+       <button type="button" class="goal-preset" data-run="2.5" data-bike="10">Super Sprint · 2.5 / 10</button>
+       <button type="button" class="goal-preset" data-run="5" data-bike="20">Sprint · 5 / 20</button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="40">Standard · 10 / 40</button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="60">Meio · 10 / 60</button>
       </div>
       <p class="hint">Meta 0 = sem meta: você termina a etapa quando quiser.</p>
       <details>
@@ -483,7 +508,7 @@ body.intrans #sim{display:none}
         </div>
        </div>
        <div class="hud-btns">
-        <button id="pause">Pausar</button> <button id="next" class="go">Terminar etapa</button>
+        <button id="pause">Pausar</button> <button id="next" class="go">Terminar etapa</button> <button id="toggle-next" type="button" title="Mostrar ou ocultar botão Terminar etapa" aria-label="Alternar botão Terminar etapa">×</button>
        </div>
       </div>
       <div id="goalbar">
@@ -1212,7 +1237,9 @@ function startLeg() {
   const l = legs[cur];
   $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
   $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
-  s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, ws: 0, wn: 0, last: Date.now(), goal: +$('g' + l.k).value || 0 };
+  const isSecondRun = l.k === 'run' && cur > 0 && legs.slice(0, cur).some(x => x.k === 'run');
+  const goalVal = isSecondRun ? (+$('grun2').value || +$('grun').value || 0) : (+$('g' + l.k).value || 0);
+  s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, ws: 0, wn: 0, last: Date.now(), goal: goalVal };
   const isRun = l.k === 'run';
   $('pbox').hidden = !isRun;   // pace só na corrida
   $('wbox').hidden =  isRun;   // watts só na bike
@@ -1745,6 +1772,64 @@ if ('serviceWorker' in navigator) {
 
   applyOrder(currentRaceMode());
   render();
+})();
+/* Presets de distância para duathlons */
+(() => {
+  const ord = document.getElementById('order');
+  const gr = document.getElementById('grun');
+  const gr2 = document.getElementById('grun2');
+  const gr2w = document.getElementById('grun2-wrap');
+  const gb = document.getElementById('gbike');
+  const btns = document.querySelectorAll('.goal-preset');
+  if (!gr || !gb || !btns.length) return;
+  const syncOrder = () => {
+    if (!ord || !gr2w) return;
+    const twoRuns = ord.value.split(',').filter(k => k === 'run').length >= 2;
+    gr2w.hidden = !twoRuns;
+  };
+  const sync = () => {
+    const r = parseFloat(gr.value) || 0;
+    const b = parseFloat(gb.value) || 0;
+    btns.forEach(btn => {
+      const mr = parseFloat(btn.dataset.run) === r;
+      const mb = parseFloat(btn.dataset.bike) === b;
+      btn.classList.toggle('active', mr && mb);
+    });
+  };
+  btns.forEach(btn => {
+    btn.onclick = () => {
+      const r = parseFloat(btn.dataset.run) || 0;
+      const b = parseFloat(btn.dataset.bike) || 0;
+      gr.value = r;
+      gb.value = b;
+      if (gr2) gr2.value = r > 0 ? Math.round(r * 5) / 10 : 0; // metade na corrida final
+      sync();
+    };
+  });
+  if (ord) ord.addEventListener('change', syncOrder);
+  gr.addEventListener('input', sync);
+  gb.addEventListener('input', sync);
+  syncOrder();
+  sync();
+})();
+/* Toggle para mostrar/ocultar botão Terminar etapa na prova */
+(() => {
+  const nextBtn = document.getElementById('next');
+  const tBtn = document.getElementById('toggle-next');
+  if (!nextBtn || !tBtn) return;
+  const apply = hide => {
+    nextBtn.hidden = hide;
+    tBtn.textContent = hide ? '+' : '×';
+    tBtn.title = hide ? 'Mostrar botão Terminar etapa' : 'Ocultar botão Terminar etapa';
+  };
+  let hide = false;
+  try { hide = localStorage.hideNextBtn === '1'; } catch {}
+  apply(hide);
+  tBtn.onclick = () => {
+    hide = !hide;
+    try { localStorage.hideNextBtn = hide ? '1' : '0'; } catch {}
+    apply(hide);
+  };
 })();
 </script>
 </body>
