@@ -374,11 +374,12 @@ body.intrans #sim{display:none}
        <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label><span></span> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label> <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
       </div>
       <div class="goal-presets" aria-label="Distâncias pré-definidas de duathlon">
-       <button type="button" class="goal-preset" data-run="0" data-bike="0">Sem meta</button>
-       <button type="button" class="goal-preset" data-run="2.5" data-bike="10">Super Sprint · 2.5 / 10</button>
-       <button type="button" class="goal-preset" data-run="5" data-bike="20">Sprint · 5 / 20</button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="40">Standard · 10 / 40</button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="60">Meio · 10 / 60</button>
+       <button type="button" class="goal-preset" data-run="0" data-bike="0" data-run2="0">Sem meta</button>
+       <button type="button" class="goal-preset" data-run="2.5" data-bike="10" data-run2="1.25">Super Sprint · 2.5 / 10 / 1.25</button>
+       <button type="button" class="goal-preset" data-run="5" data-bike="20" data-run2="2.5">Sprint · 5 / 20 / 2.5</button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="40" data-run2="5">Olímpico · 10 / 40 / 5</button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="60" data-run2="10">Powerman Short · 10 / 60 / 10</button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="150" data-run2="30">Powerman Classic · 10 / 150 / 30</button>
       </div>
       <p class="hint">Meta 0 = sem meta: você termina a etapa quando quiser.</p>
       <details>
@@ -1800,9 +1801,10 @@ if ('serviceWorker' in navigator) {
     btn.onclick = () => {
       const r = parseFloat(btn.dataset.run) || 0;
       const b = parseFloat(btn.dataset.bike) || 0;
+      const r2 = btn.dataset.run2 !== undefined ? (parseFloat(btn.dataset.run2) || 0) : (r > 0 ? Math.round(r * 5) / 10 : 0);
       gr.value = r;
       gb.value = b;
-      if (gr2) gr2.value = r > 0 ? Math.round(r * 5) / 10 : 0; // metade na corrida final
+      if (gr2) gr2.value = r2;
       sync();
     };
   });
