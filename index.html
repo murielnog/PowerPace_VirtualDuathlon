@@ -1340,13 +1340,14 @@ const finishLeg = () => {
   if (xml) queueIntervals(xml,
     `${res.test ? 'TESTE-' : ''}duathlon-${res.id}-${idx + 1}-${finished.k}.tcx`,
     `duathlon-${res.id}-${idx + 1}`);
-  if (++cur >= legs.length) { on = false; show('home'); syncPushState(); return; }
+  if (++cur >= legs.length) { on = false; clearRaceState(); show('home'); syncPushState(); return; }
   show('trans'); segs();
   left = Math.round((+$('tsec').value || 3) * 60);
   renderTrans();
   const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
   up();
-  tick = setInterval(() => { left--; up(); if (left <= 0) startLeg(); }, 1000);
+  saveRaceState();
+  tick = setInterval(() => { left--; up(); saveRaceState(); if (left <= 0) startLeg(); }, 1000);
   syncPushState();
 };
 $('next').onclick = () => {
@@ -1429,7 +1430,63 @@ $('csv').onclick = () => {
   a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
   a.download = 'duathlon.csv'; document.body.append(a); a.click(); a.remove();
 };
-onbeforeunload = e => { if (on) { e.preventDefault(); e.returnValue = ''; } };
+function saveRaceState() {
+  if (!on) { clearRaceState(); return; }
+  try {
+    const inTrans = !$('trans').hidden;
+    localStorage.activeRace = JSON.stringify({
+      on: true, cur, legs, res, s, paused, inTrans, left: left || 0,
+      demo: $('demo').checked, savedAt: Date.now()
+    });
+  } catch {}
+}
+function clearRaceState() {
+  try { localStorage.removeItem('activeRace'); } catch {}
+}
+function restoreRaceState() {
+  try {
+    const raw = localStorage.activeRace;
+    if (!raw) return false;
+    const st = JSON.parse(raw);
+    if (!st || !st.on || !Array.isArray(st.legs) || !st.legs.length || st.cur >= st.legs.length) {
+      clearRaceState(); return false;
+    }
+    on = true; cur = st.cur; legs = st.legs; res = st.res || { id: Date.now(), test: !!st.demo, legs: [] };
+    paused = !!st.paused; left = st.left || 0;
+    $('demo').checked = !!st.demo;
+    $('sim').hidden = !st.demo;
+    if (st.demo) preset(legs[cur].k);
+    if (st.inTrans) {
+      show('trans'); segs(); renderTrans();
+      const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+      up();
+      tick = setInterval(() => { left--; up(); saveRaceState(); if (left <= 0) startLeg(); }, 1000);
+      return true;
+    }
+    if (!st.s) { clearRaceState(); return false; }
+    s = st.s; s.last = Date.now();
+    clock = Date.now() - (res.test ? 144e5 : 0);
+    show('live'); segs();
+    const l = legs[cur];
+    $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
+    $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
+    const isRun = l.k === 'run';
+    $('pbox').hidden = !isRun;
+    $('wbox').hidden =  isRun;
+    $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
+    $('goalbar').querySelector('i').style.width = (s.goal ? Math.min(100, s.d / s.goal * 100) : 0) + '%';
+    $('pause').textContent = paused ? 'Continuar' : 'Pausar';
+    if (videoId !== l.id) loadVideo(l.id, 120);
+    step();
+    tick = setInterval(step, 1000);
+    syncPushState();
+    return true;
+  } catch {
+    clearRaceState(); return false;
+  }
+}
+addEventListener('pagehide', saveRaceState);
+onbeforeunload = () => { if (on) saveRaceState(); };
 
 /* ============================================================
    Intervals.icu config + boot
@@ -1450,7 +1507,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigat
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 try { $('ytkey').value = (localStorage.ytkey || '').trim(); } catch {}
 $('ytkey').onchange = () => { try { localStorage.ytkey = $('ytkey').value.trim(); } catch {} };
-function boot() { setLegs(); hist(); flushIntervals(); go(1); resolveNames(); refreshPls(); }
+function boot() { setLegs(); hist(); flushIntervals(); go(1); restoreRaceState(); resolveNames(); refreshPls(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
