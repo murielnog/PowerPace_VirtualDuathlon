@@ -109,14 +109,17 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
   background:linear-gradient(180deg,rgba(18,18,18,.75) 0%,transparent 22%,transparent 55%,rgba(18,18,18,.9) 100%)}
 #stage.live #hud{opacity:1}
 .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-#segs{display:flex;gap:6px;flex:1;max-width:520px}
-.seg{flex:1;padding:8px 10px;font:700 .9rem var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
-  background:rgba(18,18,18,.7);border-bottom:4px solid var(--line2)}
+#segs{display:flex;gap:5px;flex:1;max-width:416px}
+.seg{flex:1;padding:6px 8px;font:700 .72rem var(--disp);letter-spacing:.11em;text-transform:uppercase;color:var(--dim);
+  background:rgba(18,18,18,.7);border-bottom:3px solid var(--line2)}
 .seg.done{color:var(--mut);border-color:var(--mut)}
 .seg.now.run{color:#fff;border-color:var(--run)} .seg.now.bike{color:#fff;border-color:var(--bike)}
 .hud-chip{background:rgba(18,18,18,.78);border-left:4px solid var(--y);color:#fff;font:700 1rem var(--disp);letter-spacing:.14em;
   text-transform:uppercase;padding:8px 14px}
+#leg{font-size:.8rem;padding:6px 11px;letter-spacing:.11em;border-left-width:3px}
 .hud-chip.alt{border-color:var(--bike)}
+#hud-goal{background:rgba(18,18,18,.92);border-left:5px solid var(--y);color:var(--y);font-size:clamp(1.1rem,2.4vw,1.45rem);
+  font-weight:800;letter-spacing:.1em;padding:10px 18px;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .hud-mid{display:flex;justify-content:space-between;align-items:center;flex:1}
 .hud-bottom{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .speed{background:rgba(18,18,18,.82);padding:10px 22px 12px;border-left:6px solid var(--y);min-width:190px}
@@ -1413,8 +1416,10 @@ new MutationObserver(()=>{const n=document.querySelectorAll(".sensors .on").leng
 body.racing{overflow:hidden}
 body.racing #stage{position:fixed;inset:0;width:100vw;height:100dvh;z-index:5}
 #yt{overflow:hidden}
-#fs{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:10;display:none}
+#fs{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:10;display:none;
+  padding:8px 14px;font-size:clamp(.75rem,2.2vw,.92rem);white-space:nowrap;max-width:calc(100vw - 24px)}
 body.racing #fs{display:block}
+body.racing.is-fs #fs{display:none}
 </style>
 <button id="fs">⛶ Tela cheia</button>
 <script>
@@ -1425,6 +1430,8 @@ const W=box.clientWidth,H=box.clientHeight,s=(W<H?Math.min:Math.max)(W/1920,H/10
 Object.assign(f.style,{width:'1920px',height:'1080px',inset:'auto',left:(W-1920*s)/2+'px',top:(H-1080*s)/2+'px',transformOrigin:'0 0',transform:`scale(${s})`})}
 new ResizeObserver(fit).observe(box);new MutationObserver(fit).observe(box,{childList:true});
 const full=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
+const syncFs=()=>document.body.classList.toggle('is-fs',!!document.fullscreenElement);
+document.addEventListener('fullscreenchange',syncFs);syncFs();
 document.getElementById('start').addEventListener('click',full);
 document.getElementById('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():full();})();
 if ('serviceWorker' in navigator) {
