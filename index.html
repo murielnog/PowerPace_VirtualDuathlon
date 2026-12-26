@@ -107,6 +107,20 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 #hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
   padding:20px;opacity:0;transition:opacity .3s;
   background:linear-gradient(180deg,rgba(18,18,18,.75) 0%,transparent 22%,transparent 55%,rgba(18,18,18,.9) 100%)}
+#hud[data-dim="light"]{background:linear-gradient(180deg,rgba(18,18,18,.48) 0%,transparent 24%,transparent 62%,rgba(18,18,18,.62) 100%)}
+#hud[data-dim="strong"]{background:linear-gradient(180deg,rgba(18,18,18,.9) 0%,rgba(18,18,18,.28) 28%,rgba(18,18,18,.32) 55%,rgba(18,18,18,.96) 100%)}
+#yt{transition:opacity .45s ease,filter .35s ease}
+#yt video{width:100%;height:100%;object-fit:cover}
+body.paused #yt{filter:brightness(.62) blur(3px)}
+.m[data-zone="low"],.speed[data-zone="low"]{border-color:#22c55e}
+.m[data-zone="low"] b{color:#4ade80}
+.m[data-zone="mid"],.speed[data-zone="mid"]{border-color:#f59e0b}
+.m[data-zone="mid"] b{color:#fbbf24}
+.m[data-zone="high"],.speed[data-zone="high"]{border-color:#ef4444}
+.m[data-zone="high"] b{color:#f87171}
+.hud-btns{transition:opacity .35s ease}
+body.racing.hud-idle:not(.paused) .hud-btns{opacity:.18}
+body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 #stage.live #hud{opacity:1}
 .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #segs{display:flex;gap:5px;flex:1;max-width:416px}
@@ -152,8 +166,8 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 .hud-btns{display:flex;gap:10px;pointer-events:auto;margin-left:auto}
 .hud-btns button{background:rgba(18,18,18,.85);font:700 .95rem var(--disp);letter-spacing:.12em;text-transform:uppercase;padding:12px 18px}
 .hud-btns .go{background:var(--y);padding:14px 30px 14px 20px;font-size:1.05rem}
-#goalbar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.1)}
-#goalbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bike),var(--y));transition:width .3s}
+#goalbar{position:absolute;left:0;right:0;bottom:0;height:10px;background:rgba(255,255,255,.14)}
+#goalbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bike),var(--y));box-shadow:0 0 12px rgba(250,204,21,.45);transition:width .3s}
 
 #trans{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
   background:rgba(18,18,18,.94);text-align:center;padding:20px}
@@ -192,7 +206,7 @@ body.racing .hist-wrap{display:none}
 @media(max-width:600px){
   .top{padding:10px 16px}
   .hud-grid{grid-template-columns:repeat(3,1fr);min-width:0;width:100%}
-  .hud-bottom{gap:8px}.speed{min-width:0;padding:8px 14px}
+  .hud-bottom{gap:8px}.speed{min-width:0;width:100%;padding:8px 14px}
   #hud{padding:12px}
   .hud-btns{margin:0;width:100%}.hud-btns button{flex:1}
   #stage{aspect-ratio:4/5}
@@ -353,6 +367,25 @@ body.intrans #sim{display:none}
        <div id="hud-preview" class="hud-preview"></div>
        <div id="hud-order" class="hud-order-list"></div>
        <button id="hud-reset" type="button" class="ghost" style="margin-top:8px;font-size:.78rem;padding:6px 10px">Restaurar padrão</button>
+      </details>
+      <details>
+       <summary>Vídeo e aparência</summary>
+       <div class="row">
+        <label>Ajuste do vídeo
+         <select id="vid-fit">
+          <option value="auto">Automático</option>
+          <option value="cover">Preencher tela</option>
+          <option value="contain">Ajustar inteiro</option>
+         </select>
+        </label>
+        <label>Contraste / vinheta
+         <select id="hud-dim">
+          <option value="light">Leve</option>
+          <option value="medium">Média</option>
+          <option value="strong">Forte</option>
+         </select>
+        </label>
+       </div>
       </details>
      </div>
     </div>
@@ -1425,10 +1458,44 @@ body.racing.is-fs #fs{display:none}
 <script>
 /* iframe grande e reduzido na tela: o YouTube tende a enviar resolução maior */
 (()=>{const box=document.getElementById('yt');
-function fit(){const f=box.querySelector('iframe');if(!f||!box.clientWidth)return;
-const W=box.clientWidth,H=box.clientHeight,s=(W<H?Math.min:Math.max)(W/1920,H/1080);
-Object.assign(f.style,{width:'1920px',height:'1080px',inset:'auto',left:(W-1920*s)/2+'px',top:(H-1080*s)/2+'px',transformOrigin:'0 0',transform:`scale(${s})`})}
+const hud=document.getElementById('hud');
+const fitSel=document.getElementById('vid-fit');
+const dimSel=document.getElementById('hud-dim');
+const getFit=()=>{try{return localStorage.videoFit||'auto'}catch{return 'auto'}};
+const getDim=()=>{try{return localStorage.hudDim||'medium'}catch{return 'medium'}};
+function applyDim(){const d=getDim();if(hud)hud.dataset.dim=d;if(dimSel)dimSel.value=d;}
+function fit(){
+  const mode=getFit();if(fitSel)fitSel.value=mode;
+  const v=box.querySelector('video');
+  if(v)v.style.objectFit=mode==='contain'?'contain':'cover';
+  const f=box.querySelector('iframe');if(!f||!box.clientWidth)return;
+  const W=box.clientWidth,H=box.clientHeight;
+  const s=mode==='cover'?Math.max(W/1920,H/1080):mode==='contain'?Math.min(W/1920,H/1080):(W<H?Math.min:Math.max)(W/1920,H/1080);
+  Object.assign(f.style,{width:'1920px',height:'1080px',inset:'auto',left:(W-1920*s)/2+'px',top:(H-1080*s)/2+'px',transformOrigin:'0 0',transform:`scale(${s})`});
+}
+if(fitSel)fitSel.onchange=()=>{try{localStorage.videoFit=fitSel.value}catch{}fit();};
+if(dimSel)dimSel.onchange=()=>{try{localStorage.hudDim=dimSel.value}catch{}applyDim();};
+applyDim();
 new ResizeObserver(fit).observe(box);new MutationObserver(fit).observe(box,{childList:true});
+/* Estado de pausa (blur no vídeo) */
+const pBtn=document.getElementById('pause');
+if(pBtn){
+  const syncPause=()=>document.body.classList.toggle('paused',/retomar|continuar/i.test(pBtn.textContent||''));
+  new MutationObserver(syncPause).observe(pBtn,{childList:true,characterData:true,subtree:true});
+  pBtn.addEventListener('click',()=>setTimeout(syncPause,50));
+}
+/* Auto-ocultar botões de controle após inatividade */
+let idleT;
+const wake=()=>{document.body.classList.remove('hud-idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(document.body.classList.contains('racing'))document.body.classList.add('hud-idle');},4000);};
+['mousemove','touchstart','keydown'].forEach(e=>addEventListener(e,wake,{passive:true}));
+wake();
+/* Feedback visual de zona de esforço (bpm e watts) */
+setInterval(()=>{
+  if(!document.body.classList.contains('racing'))return;
+  const hEl=document.getElementById('h'), wEl=document.getElementById('w');
+  if(hEl){const v=parseFloat(hEl.textContent);const box=hEl.closest('[data-hud]');if(box)box.dataset.zone=isNaN(v)?'':v<130?'low':v<160?'mid':'high';}
+  if(wEl){const v=parseFloat(wEl.textContent);const box=wEl.closest('[data-hud]');if(box)box.dataset.zone=isNaN(v)?'':v<150?'low':v<230?'mid':'high';}
+},500);
 const full=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
 const syncFs=()=>document.body.classList.toggle('is-fs',!!document.fullscreenElement);
 document.addEventListener('fullscreenchange',syncFs);syncFs();
