@@ -207,11 +207,31 @@ body.racing #sim{position:fixed;right:12px;top:70px;z-index:9;width:min(560px,ca
 /* histórico */
 .hist-wrap{grid-column:1/-1}
 body.racing .hist-wrap{display:none}
-#hist{display:flex;flex-direction:column;gap:8px}
-#hist .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);
-  border-left:4px solid var(--y);border-radius:10px;padding:10px 14px;margin:0;color:var(--mut);font-size:.88rem}
-#hist .row>span{font:700 1rem var(--disp);letter-spacing:.08em;color:var(--txt);margin-right:auto}
-#hist .row button{font-size:.78rem;padding:6px 10px}
+#hist{display:flex;flex-direction:column;gap:10px}
+.hist-card{border:1px solid var(--line);border-left:4px solid var(--y);border-radius:12px;background:#161616;overflow:hidden;transition:border-color .15s}
+.hist-card[open]{border-color:var(--line2);border-left-color:var(--y);background:#1a1a1a}
+.hist-card summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}
+.hist-card summary::-webkit-details-marker{display:none}
+.hist-head{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:140px}
+.hist-date{font:700 .98rem/1.1 var(--disp);letter-spacing:.06em;color:var(--txt)}
+.hist-badge{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:4px;background:rgba(255,77,106,.16);color:var(--hr);font:700 .65rem var(--disp);letter-spacing:.1em;vertical-align:middle}
+.hist-meta{display:flex;align-items:center;gap:8px;font:600 .8rem var(--body);color:var(--mut);font-variant-numeric:tabular-nums}
+.hist-dots{display:inline-flex;gap:4px;align-items:center}
+.hist-dots i{width:7px;height:7px;border-radius:50%;display:block}
+.hist-dots i.run{background:var(--run)}.hist-dots i.bike{background:var(--bike)}
+.hist-card summary::after{content:"▾";color:var(--y);font-size:.95rem;transition:transform .2s;margin-left:4px}
+.hist-card[open] summary::after{transform:rotate(180deg)}
+.hist-body{border-top:1px solid var(--line);padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.hist-leg{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03)}
+.hist-leg-name{display:flex;align-items:center;gap:6px;font:700 .82rem var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--txt)}
+.hist-leg-name i{width:7px;height:7px;border-radius:50%}
+.hist-leg-name.run i{background:var(--run)}.hist-leg-name.bike i{background:var(--bike)}
+.hist-stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.hist-stats b{color:var(--txt);font-weight:600}
+.hist-leg button,.hist-actions button{font-size:.74rem;padding:5px 9px}
+.hist-actions{display:flex;justify-content:flex-end;margin-top:2px}
+.hist-actions .del{color:var(--hr);border-color:rgba(255,77,106,.35)}
+.hist-actions .del:hover{border-color:var(--hr);background:rgba(255,77,106,.08)}
 [hidden]{display:none!important}
 #confirm{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(10,10,10,.8);padding:16px}
 .cf-box{background:var(--panel);border:1px solid var(--line2);border-top:4px solid var(--y);border-radius:var(--r);padding:28px;max-width:440px;width:100%}
@@ -1493,23 +1513,85 @@ function button(text, fn) {
 }
 function hist() {
   $('hist').replaceChildren(...load('hist', []).map(r => {
-    const e = document.createElement('div'); e.className = 'row';
-    const sp = document.createElement('span');
-    sp.textContent = (r.test ? '[TESTE] ' : '') + new Date(r.id).toLocaleString('pt-BR');
-    e.append(sp);
-    r.legs.forEach((l, i) => {
-      const txt = `${NAME[l.k]} ${l.d} km, ${fmt(l.t)}`;
-      e.append(l.pts?.length ? button(txt + '  ·  TCX ↓', () =>
-        down(`${r.test ? 'TESTE-' : ''}duathlon-${r.id}-${i + 1}-${l.k}.tcx`, tcx(l))) : txt);
+    const card = document.createElement('details');
+    card.className = 'hist-card';
+    const totalD = r.legs.reduce((a, l) => a + (+l.d || 0), 0);
+    const totalT = r.legs.reduce((a, l) => a + (+l.t || 0), 0);
+
+    const sum = document.createElement('summary');
+    const head = document.createElement('div');
+    head.className = 'hist-head';
+    const date = document.createElement('span');
+    date.className = 'hist-date';
+    date.textContent = new Date(r.id).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    if (r.test) {
+      const b = document.createElement('span');
+      b.className = 'hist-badge';
+      b.textContent = 'TESTE';
+      date.append(b);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'hist-meta';
+    const dots = document.createElement('span');
+    dots.className = 'hist-dots';
+    r.legs.forEach(l => {
+      const i = document.createElement('i');
+      i.className = l.k;
+      dots.append(i);
     });
-    e.append(button('Apagar', () => {
+    const tot = document.createElement('span');
+    tot.textContent = `${totalD.toFixed(2)} km · ${fmt(totalT)}`;
+    meta.append(dots, tot);
+    head.append(date, meta);
+    sum.append(head);
+
+    const body = document.createElement('div');
+    body.className = 'hist-body';
+    r.legs.forEach((l, i) => {
+      const row = document.createElement('div');
+      row.className = 'hist-leg';
+      const nm = document.createElement('div');
+      nm.className = `hist-leg-name ${l.k}`;
+      const dot = document.createElement('i');
+      nm.append(dot, document.createTextNode(NAME[l.k]));
+
+      const stats = document.createElement('div');
+      stats.className = 'hist-stats';
+      const items = [
+        `<b>${(+l.d || 0).toFixed(2)}</b> km`,
+        `<b>${fmt(+l.t || 0)}</b>`
+      ];
+      if (l.d > 0 && l.t > 0) {
+        if (l.k === 'run') items.push(`Pace <b>${fmt(l.t / l.d)}</b>/km`);
+        else items.push(`Vel <b>${(l.d / (l.t / 3600)).toFixed(1)}</b> km/h`);
+      }
+      if (l.hr) items.push(`FC <b>${l.hr}</b> bpm`);
+      if (l.w) items.push(`Pot <b>${l.w}</b> W`);
+      stats.innerHTML = items.map(x => `<span>${x}</span>`).join('');
+
+      row.append(nm, stats);
+      if (l.pts?.length) {
+        row.append(button('TCX ↓', () =>
+          down(`${r.test ? 'TESTE-' : ''}duathlon-${r.id}-${i + 1}-${l.k}.tcx`, tcx(l))));
+      }
+      body.append(row);
+    });
+
+    const acts = document.createElement('div');
+    acts.className = 'hist-actions';
+    const del = button('Apagar', () => {
       if (on && r.id == res.id) return;
       if (confirm('Apagar esta prova?')) {
         localStorage.hist = JSON.stringify(load('hist', []).filter(q => q.id != r.id));
         hist();
       }
-    }));
-    return e;
+    });
+    del.className = 'del ghost';
+    acts.append(del);
+    body.append(acts);
+
+    card.append(sum, body);
+    return card;
   }));
 }
 $('csv').onclick = () => {
