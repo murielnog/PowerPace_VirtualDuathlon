@@ -115,6 +115,18 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 #hud[data-dim="strong"]{background:linear-gradient(180deg,rgba(18,18,18,.9) 0%,rgba(18,18,18,.28) 28%,rgba(18,18,18,.32) 55%,rgba(18,18,18,.96) 100%)}
 #yt{transition:opacity .45s ease,filter .35s ease}
 #yt video{width:100%;height:100%;object-fit:cover}
+#bg-map,#bg-canvas,#bg-minimal{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#bg-map{background:#0e1114;pointer-events:auto}
+#bg-map .leaflet-tile-pane{filter:brightness(.82) contrast(1.06) saturate(.75)}
+#elev-bar{position:absolute;left:20px;right:20px;top:64px;z-index:2;height:76px;max-width:340px;background:rgba(14,16,18,.82);
+  border:1px solid var(--line2);border-left:3px solid var(--y);border-radius:10px;padding:6px 10px;pointer-events:none}
+#elev-bar canvas{width:100%;height:48px;display:block}
+#elev-info{display:flex;justify-content:space-between;font:700 .68rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+#elev-info b{color:var(--y)}
+#bg-minimal{background:radial-gradient(900px 520px at 50% 45%,#1d2514 0%,#101210 62%,#0a0a0a 100%)}
+.gpx-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.gpx-row button{font-size:.78rem;padding:7px 12px}
+.gpx-status{font-size:.78rem;color:var(--bike);margin:4px 0 0}
 body.paused #yt{filter:brightness(.62) blur(3px)}
 .m[data-zone="low"],.speed[data-zone="low"]{border-color:#22c55e}
 .m[data-zone="low"] b{color:#4ade80}
@@ -391,6 +403,8 @@ body.intrans #sim{display:none}
   <link rel="icon" href="powerpace.png">
   <link rel="apple-touch-icon" href="powerpace.png">
   <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="/_sdk/d44f5e0fd5063d99.data_sdk.js" type="text/javascript" integrity="sha512-fBLEtg2fmejJnKf5BFBq8nKjE18yD6tcctr7bkphZK8unNZ3BNffTqTcGrNqUJwV1/Pf15/8Taz2b1hZWOiH6A=="></script>
   <script src="/_sdk/6c1250b6316065ba.editing_sdk.js" type="text/javascript" integrity="sha512-O1y/KSClIq2JjofgU0Ct44umCztSDA7UQwnllYJGBxd5QxoqNlHabnd+2eO4J/vb9qTtQcFoMpvWR8bY1TnZ4w=="></script>
   <script src="/_sdk/8c0bcf9a2044e029.resizing_sdk.js" type="text/javascript" integrity="sha512-4WcpdBh0fVQl8z7bm4g4dWfREUngICA2Zd49rtr3/PaKJ4YGDWJ3UVRa1RNpFdw8vOW8Ox1Yx8TzrGU1C0cQxg=="></script>
@@ -488,7 +502,25 @@ body.intrans #sim{display:none}
       </details>
       <details>
        <summary>Vídeo e aparência</summary>
-       <div class="row">
+       <div class="row one">
+        <label>Fundo da prova
+         <select id="bg-mode">
+          <option value="map">Mapa + rota GPX (recomendado)</option>
+          <option value="canvas">Foco no Treino (pista animada)</option>
+          <option value="minimal">Fundo escuro limpo (economia)</option>
+          <option value="youtube">Vídeo (YouTube / Local)</option>
+         </select>
+        </label>
+       </div>
+       <div id="gpx-panel">
+        <div class="gpx-row">
+         <input id="gpx-file" type="file" accept=".gpx,application/gpx+xml" hidden>
+         <button id="gpx-pick" type="button" class="ghost">Carregar rota .GPX</button>
+         <button id="gpx-clear" type="button" class="ghost">Usar rota padrão</button>
+        </div>
+        <p id="gpx-status" class="gpx-status">Rota padrão carregada (Parque Ibirapuera · volta 3,1 km).</p>
+       </div>
+       <div class="row" id="yt-opts">
         <label>Ajuste do vídeo
          <select id="vid-fit">
           <option value="auto">Automático</option>
@@ -559,6 +591,13 @@ body.intrans #sim{display:none}
    <section id="s3" class="screen" hidden>
     <div id="stage">
      <div id="yt"></div>
+     <div id="bg-map" hidden></div>
+     <div id="elev-bar" hidden>
+      <div id="elev-info"><span>Altimetria</span><b id="elev-grade">0.0% · -- m</b></div>
+      <canvas id="elev-cv" width="320" height="48"></canvas>
+     </div>
+     <canvas id="bg-canvas" hidden></canvas>
+     <div id="bg-minimal" hidden></div>
      <div id="vid-loading" hidden><div class="vid-spin"></div><span>Carregando percurso…</span></div>
      <div id="hud">
       <div class="hud-top">
@@ -1420,7 +1459,8 @@ $('demo').onchange = () => { $('sim').hidden = !$('demo').checked; preset('run')
 ['sv', 'sc', 'sh', 'sw'].forEach(i => $(i).oninput = sim);
 
 $('start').onclick = () => {
-  const miss = legs.findIndex(l => !l.id);
+  const bgMode = (() => { try { return localStorage.bgMode || 'map'; } catch { return 'map'; } })();
+  const miss = bgMode === 'youtube' ? legs.findIndex(l => !l.id) : -1;
   if (miss >= 0) {
     pick = miss; draw();
     $('st2').textContent = `Escolha o vídeo da etapa ${miss + 1} (${NAME[legs[miss].k]}) para começar.`;
@@ -2064,6 +2104,237 @@ if ('serviceWorker' in navigator) {
     try { localStorage.hideNextBtn = hide ? '1' : '0'; } catch {}
     apply(hide);
   };
+})();
+/* Fundos alternativos: Mapa + GPX (principal), Pista animada (canvas) e Fundo escuro limpo */
+(() => {
+  const modeSel = document.getElementById('bg-mode');
+  const gpxPanel = document.getElementById('gpx-panel');
+  const gpxFile = document.getElementById('gpx-file');
+  const gpxPick = document.getElementById('gpx-pick');
+  const gpxClear = document.getElementById('gpx-clear');
+  const gpxStatus = document.getElementById('gpx-status');
+  const ytBox = document.getElementById('yt');
+  const mapEl = document.getElementById('bg-map');
+  const elevBar = document.getElementById('elev-bar');
+  const elevCv = document.getElementById('elev-cv');
+  const elevGrade = document.getElementById('elev-grade');
+  const bgCv = document.getElementById('bg-canvas');
+  const minEl = document.getElementById('bg-minimal');
+  if (!modeSel || !mapEl || !bgCv || !minEl) return;
+
+  // Rota padrão (Parque Ibirapuera, São Paulo — volta aproximada)
+  const DEFAULT_ROUTE = [
+    [-23.5874, -46.6576, 760], [-23.5846, -46.6562, 762], [-23.5821, -46.6575, 765],
+    [-23.5812, -46.6602, 764], [-23.5828, -46.6626, 761], [-23.5859, -46.6634, 759],
+    [-23.5892, -46.6630, 762], [-23.5914, -46.6606, 766], [-23.5908, -46.6578, 763],
+    [-23.5874, -46.6576, 760]
+  ];
+
+  const haversine = (a, b) => {
+    const R = 6371, toR = Math.PI / 180;
+    const dLat = (b[0] - a[0]) * toR, dLon = (b[1] - a[1]) * toR;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toR) * Math.cos(b[0] * toR) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+
+  function buildRoute(pts, name) {
+    let cum = 0;
+    const out = pts.map((p, i) => {
+      if (i > 0) cum += haversine(pts[i - 1], p);
+      return { lat: p[0], lon: p[1], ele: p[2] || 0, d: cum };
+    });
+    return { name: name || 'Rota GPX', pts: out, total: cum };
+  }
+
+  function loadRoute() {
+    try {
+      const saved = JSON.parse(localStorage.gpxRoute);
+      if (saved && Array.isArray(saved.pts) && saved.pts.length >= 2) return buildRoute(saved.pts, saved.name);
+    } catch {}
+    return buildRoute(DEFAULT_ROUTE, 'Parque Ibirapuera (padrão)');
+  }
+
+  let route = loadRoute();
+  let map = null, poly = null, marker = null;
+
+  function updateGpxStatus() {
+    if (gpxStatus) gpxStatus.textContent = `${route.name} · ${route.total.toFixed(1)} km`;
+  }
+  updateGpxStatus();
+
+  function getMode() {
+    try { return localStorage.bgMode || 'map'; } catch { return 'map'; }
+  }
+  function setMode(m) {
+    try { localStorage.bgMode = m; } catch {}
+    modeSel.value = m;
+    if (gpxPanel) gpxPanel.hidden = m !== 'map';
+    if (ytBox) ytBox.hidden = m !== 'youtube';
+    mapEl.hidden = m !== 'map';
+    if (elevBar) elevBar.hidden = m !== 'map';
+    bgCv.hidden = m !== 'canvas';
+    minEl.hidden = m !== 'minimal';
+    if (m === 'map' && document.body.classList.contains('racing')) initMap();
+  }
+
+  function initMap() {
+    if (typeof L === 'undefined') return;
+    if (!map) {
+      map = L.map(mapEl, { zoomControl: false, attributionControl: false });
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+    }
+    if (poly) map.removeLayer(poly);
+    if (marker) map.removeLayer(marker);
+    const latlngs = route.pts.map(p => [p.lat, p.lon]);
+    poly = L.polyline(latlngs, { color: '#c6f02b', weight: 4, opacity: 0.9 }).addTo(map);
+    marker = L.circleMarker(latlngs[0], { radius: 8, color: '#111', weight: 2, fillColor: '#ff7a45', fillOpacity: 1 }).addTo(map);
+    map.fitBounds(poly.getBounds(), { padding: [50, 50] });
+    setTimeout(() => map && map.invalidateSize(), 150);
+    drawElevation(0);
+  }
+
+  function drawElevation(curKm) {
+    if (!elevCv || !route.pts.length) return;
+    const ctx = elevCv.getContext('2d');
+    const W = elevCv.width, H = elevCv.height;
+    ctx.clearRect(0, 0, W, H);
+    const eles = route.pts.map(p => p.ele);
+    const minE = Math.min(...eles), maxE = Math.max(...eles);
+    const span = Math.max(1, maxE - minE);
+    const total = Math.max(0.01, route.total);
+    const dMod = curKm % total;
+
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    route.pts.forEach(p => {
+      const x = (p.d / total) * W;
+      const y = H - 6 - ((p.ele - minE) / span) * (H - 14);
+      ctx.lineTo(x, y);
+    });
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(198,240,43,.18)';
+    ctx.fill();
+
+    ctx.beginPath();
+    route.pts.forEach((p, i) => {
+      const x = (p.d / total) * W;
+      const y = H - 6 - ((p.ele - minE) / span) * (H - 14);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#c6f02b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const cx = (dMod / total) * W;
+    ctx.beginPath();
+    ctx.moveTo(cx, 0); ctx.lineTo(cx, H);
+    ctx.strokeStyle = '#ff7a45';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  function updateMapPos() {
+    if (getMode() !== 'map' || !document.body.classList.contains('racing')) return;
+    if (!map) initMap();
+    if (!marker || !route.pts.length) return;
+    const dEl = document.getElementById('d');
+    const curKm = dEl ? (parseFloat(dEl.textContent) || 0) : 0;
+    const total = Math.max(0.01, route.total);
+    const dMod = curKm % total;
+    let i = 0;
+    while (i < route.pts.length - 2 && route.pts[i + 1].d < dMod) i++;
+    const a = route.pts[i], b = route.pts[i + 1];
+    const seg = Math.max(0.0001, b.d - a.d);
+    const t = Math.min(1, Math.max(0, (dMod - a.d) / seg));
+    const lat = a.lat + (b.lat - a.lat) * t;
+    const lon = a.lon + (b.lon - a.lon) * t;
+    const ele = a.ele + (b.ele - a.ele) * t;
+    const grade = ((b.ele - a.ele) / (seg * 1000)) * 100;
+    marker.setLatLng([lat, lon]);
+    if (map) map.panTo([lat, lon], { animate: true, duration: 0.4 });
+    if (elevGrade) elevGrade.textContent = `${grade.toFixed(1)}% · ${Math.round(ele)} m`;
+    drawElevation(curKm);
+  }
+
+  // Fundo generativo animado (pista/horizonte em perspectiva)
+  let offset = 0;
+  function drawCanvas() {
+    requestAnimationFrame(drawCanvas);
+    if (getMode() !== 'canvas' || !document.body.classList.contains('racing')) return;
+    const W = bgCv.width = bgCv.clientWidth || innerWidth;
+    const H = bgCv.height = bgCv.clientHeight || innerHeight;
+    const ctx = bgCv.getContext('2d');
+    const vEl = document.getElementById('v');
+    const v = document.body.classList.contains('paused') ? 0 : (vEl ? parseFloat(vEl.textContent) || 0 : 0);
+    offset = (offset + v * 0.012) % 1;
+
+    const hy = H * 0.46;
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a0e0c');
+    grad.addColorStop(0.46, '#1a2410');
+    grad.addColorStop(1, '#090909');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // linhas verticais de perspectiva
+    ctx.strokeStyle = 'rgba(198,240,43,.22)';
+    ctx.lineWidth = 1.5;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * 18, hy);
+      ctx.lineTo(W / 2 + i * 190, H);
+      ctx.stroke();
+    }
+    // linhas horizontais em movimento
+    for (let i = 0; i < 12; i++) {
+      const p = ((i + offset) / 12) ** 2.2;
+      const y = hy + p * (H - hy);
+      ctx.strokeStyle = `rgba(47,212,196,${0.08 + p * 0.35})`;
+      ctx.beginPath();
+      ctx.moveTo(0, y); ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  }
+  drawCanvas();
+
+  if (gpxPick && gpxFile) gpxPick.onclick = () => gpxFile.click();
+  if (gpxFile) gpxFile.onchange = async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try {
+      const txt = await f.text();
+      const doc = new DOMParser().parseFromString(txt, 'application/xml');
+      const trk = [...doc.querySelectorAll('trkpt, rtept')];
+      const raw = trk.map(el => [
+        parseFloat(el.getAttribute('lat')),
+        parseFloat(el.getAttribute('lon')),
+        parseFloat(el.querySelector('ele')?.textContent || '0')
+      ]).filter(p => !isNaN(p[0]) && !isNaN(p[1]));
+      if (raw.length < 2) return alert('Arquivo GPX sem pontos válidos.');
+      // Reduz para no máximo 400 pontos para caber no localStorage
+      const step = Math.max(1, Math.ceil(raw.length / 400));
+      const compact = raw.filter((_, i) => i % step === 0 || i === raw.length - 1);
+      const name = f.name.replace(/\.gpx$/i, '');
+      route = buildRoute(compact, name);
+      try { localStorage.gpxRoute = JSON.stringify({ name, pts: compact }); } catch {}
+      updateGpxStatus();
+      if (map) initMap();
+    } catch { alert('Não foi possível ler o arquivo GPX.'); }
+    e.target.value = '';
+  };
+  if (gpxClear) gpxClear.onclick = () => {
+    try { localStorage.removeItem('gpxRoute'); } catch {}
+    route = buildRoute(DEFAULT_ROUTE, 'Parque Ibirapuera (padrão)');
+    updateGpxStatus();
+    if (map) initMap();
+  };
+
+  modeSel.onchange = () => setMode(modeSel.value);
+  setMode(getMode());
+  new MutationObserver(() => {
+    if (document.body.classList.contains('racing') && getMode() === 'map') setTimeout(initMap, 80);
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  setInterval(updateMapPos, 1000);
 })();
 </script>
 </body>
