@@ -1837,23 +1837,119 @@ if ('serviceWorker' in navigator) {
   applyOrder(currentRaceMode());
   render();
 })();
-/* Presets de distância para duathlons */
+/* Presets de distância adaptados ao formato selecionado */
 (() => {
   const ord = document.getElementById('order');
   const gr = document.getElementById('grun');
   const gr2 = document.getElementById('grun2');
   const gr2w = document.getElementById('grun2-wrap');
   const gb = document.getElementById('gbike');
-  const btns = document.querySelectorAll('.goal-preset');
-  if (!gr || !gb || !btns.length) return;
+  const box = document.querySelector('.goal-presets');
+  if (!gr || !gb || !box) return;
+
+  const PRESETS = {
+    'run,bike,run': [
+      { label: 'Sem meta', sub: 'Termine cada etapa quando quiser', r: 0, b: 0, r2: 0, none: true },
+      { label: 'Super Sprint', r: 2.5, b: 10, r2: 1.25 },
+      { label: 'Sprint', r: 5, b: 20, r2: 2.5 },
+      { label: 'Olímpico', r: 10, b: 40, r2: 5 },
+      { label: 'Powerman Short', r: 10, b: 60, r2: 10 },
+      { label: 'Powerman Classic', r: 10, b: 150, r2: 30 }
+    ],
+    'run,bike': [
+      { label: 'Sem meta', sub: 'Termine cada etapa quando quiser', r: 0, b: 0, r2: 0, none: true },
+      { label: 'Super Sprint', r: 2.5, b: 10, r2: 0 },
+      { label: 'Sprint', r: 5, b: 20, r2: 0 },
+      { label: 'Olímpico', r: 10, b: 40, r2: 0 },
+      { label: 'Powerman Short', r: 10, b: 60, r2: 0 },
+      { label: 'Powerman Classic', r: 10, b: 150, r2: 0 }
+    ],
+    'bike,run': [
+      { label: 'Sem meta', sub: 'Termine cada etapa quando quiser', r: 0, b: 0, r2: 0, none: true },
+      { label: 'Super Sprint', r: 2.5, b: 10, r2: 0 },
+      { label: 'Sprint', r: 5, b: 20, r2: 0 },
+      { label: 'Olímpico', r: 10, b: 40, r2: 0 },
+      { label: 'Powerman Short', r: 10, b: 60, r2: 0 },
+      { label: 'Powerman Classic', r: 10, b: 150, r2: 0 }
+    ],
+    'run': [
+      { label: 'Sem meta', sub: 'Termine quando quiser', r: 0, b: 0, r2: 0, none: true },
+      { label: '3 km', r: 3, b: 0, r2: 0 },
+      { label: '5 km', r: 5, b: 0, r2: 0 },
+      { label: '10 km', r: 10, b: 0, r2: 0 },
+      { label: 'Meia Maratona', r: 21.1, b: 0, r2: 0 },
+      { label: 'Maratona', r: 42.2, b: 0, r2: 0 }
+    ],
+    'bike': [
+      { label: 'Sem meta', sub: 'Termine quando quiser', r: 0, b: 0, r2: 0, none: true },
+      { label: '10 km', r: 0, b: 10, r2: 0 },
+      { label: '20 km', r: 0, b: 20, r2: 0 },
+      { label: '40 km', r: 0, b: 40, r2: 0 },
+      { label: '90 km', r: 0, b: 90, r2: 0 },
+      { label: '180 km', r: 0, b: 180, r2: 0 }
+    ]
+  };
+
+  const fmtKm = n => String(n).replace('.', ',');
+
+  function sync() {
+    const r = parseFloat(gr.value) || 0;
+    const b = parseFloat(gb.value) || 0;
+    const r2 = gr2 ? (parseFloat(gr2.value) || 0) : 0;
+    box.querySelectorAll('.goal-preset').forEach(btn => {
+      const mr = parseFloat(btn.dataset.run) === r;
+      const mb = parseFloat(btn.dataset.bike) === b;
+      const mr2 = !gr2w || gr2w.hidden || parseFloat(btn.dataset.run2) === r2;
+      btn.classList.toggle('active', mr && mb && mr2);
+    });
+  }
+
+  function renderPresets() {
+    const mode = ord ? ord.value : 'run,bike,run';
+    const items = PRESETS[mode] || PRESETS['run,bike,run'];
+    box.innerHTML = '';
+    items.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'goal-preset' + (p.none ? ' none' : '');
+      btn.dataset.run = p.r;
+      btn.dataset.bike = p.b;
+      btn.dataset.run2 = p.r2;
+      if (p.none) {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="sub">${p.sub}</span>`;
+      } else if (mode === 'run') {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} km</span>`;
+      } else if (mode === 'bike') {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="b"></i>${fmtKm(p.b)} km</span>`;
+      } else if (mode === 'run,bike,run') {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} / <i class="b"></i>${fmtKm(p.b)} / <i class="r"></i>${fmtKm(p.r2)} km</span>`;
+      } else if (mode === 'bike,run') {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="b"></i>${fmtKm(p.b)} / <i class="r"></i>${fmtKm(p.r)} km</span>`;
+      } else {
+        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} / <i class="b"></i>${fmtKm(p.b)} km</span>`;
+      }
+      btn.onclick = () => {
+        gr.value = p.r;
+        gb.value = p.b;
+        if (gr2) gr2.value = p.r2;
+        sync();
+      };
+      box.appendChild(btn);
+    });
+    sync();
+  }
+
   const syncOrder = () => {
     if (!ord || !gr2w) return;
-    const twoRuns = ord.value.split(',').filter(k => k === 'run').length >= 2;
+    const parts = ord.value.split(',');
+    const twoRuns = parts.filter(k => k === 'run').length >= 2;
     gr2w.hidden = !twoRuns;
     document.querySelectorAll('.order-pill').forEach(p => {
       p.classList.toggle('active', p.dataset.order === ord.value);
     });
+    renderPresets();
   };
+
   document.querySelectorAll('.order-pill').forEach(p => {
     p.onclick = () => {
       if (!ord) return;
@@ -1861,31 +1957,12 @@ if ('serviceWorker' in navigator) {
       ord.dispatchEvent(new Event('change'));
     };
   });
-  const sync = () => {
-    const r = parseFloat(gr.value) || 0;
-    const b = parseFloat(gb.value) || 0;
-    btns.forEach(btn => {
-      const mr = parseFloat(btn.dataset.run) === r;
-      const mb = parseFloat(btn.dataset.bike) === b;
-      btn.classList.toggle('active', mr && mb);
-    });
-  };
-  btns.forEach(btn => {
-    btn.onclick = () => {
-      const r = parseFloat(btn.dataset.run) || 0;
-      const b = parseFloat(btn.dataset.bike) || 0;
-      const r2 = btn.dataset.run2 !== undefined ? (parseFloat(btn.dataset.run2) || 0) : (r > 0 ? Math.round(r * 5) / 10 : 0);
-      gr.value = r;
-      gb.value = b;
-      if (gr2) gr2.value = r2;
-      sync();
-    };
-  });
+
   if (ord) ord.addEventListener('change', syncOrder);
   gr.addEventListener('input', sync);
   gb.addEventListener('input', sync);
+  if (gr2) gr2.addEventListener('input', sync);
   syncOrder();
-  sync();
 })();
 /* Toggle para mostrar/ocultar botão Terminar etapa na prova */
 (() => {
