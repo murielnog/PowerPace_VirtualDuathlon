@@ -104,9 +104,13 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 .tag{align-self:flex-start;font:700 .78rem var(--disp);letter-spacing:.2em;text-transform:uppercase;background:var(--y);color:#111;padding:5px 10px;margin-bottom:14px}
 
 /* HUD */
-#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+#hud{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
   padding:20px;opacity:0;transition:opacity .3s;
   background:linear-gradient(180deg,rgba(18,18,18,.75) 0%,transparent 22%,transparent 55%,rgba(18,18,18,.9) 100%)}
+#vid-loading{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:rgba(12,12,12,.88);color:var(--txt);font:700 .95rem var(--disp);letter-spacing:.16em;text-transform:uppercase;pointer-events:none;transition:opacity .3s}
+.vid-spin{width:38px;height:38px;border:3px solid rgba(255,255,255,.16);border-top-color:var(--y);border-radius:50%;animation:vidSpin .8s linear infinite}
+@keyframes vidSpin{to{transform:rotate(360deg)}}
 #hud[data-dim="light"]{background:linear-gradient(180deg,rgba(18,18,18,.48) 0%,transparent 24%,transparent 62%,rgba(18,18,18,.62) 100%)}
 #hud[data-dim="strong"]{background:linear-gradient(180deg,rgba(18,18,18,.9) 0%,rgba(18,18,18,.28) 28%,rgba(18,18,18,.32) 55%,rgba(18,18,18,.96) 100%)}
 #yt{transition:opacity .45s ease,filter .35s ease}
@@ -446,6 +450,7 @@ body.intrans #sim{display:none}
    <section id="s3" class="screen" hidden>
     <div id="stage">
      <div id="yt"></div>
+     <div id="vid-loading" hidden><div class="vid-spin"></div><span>Carregando percurso…</span></div>
      <div id="hud">
       <div class="hud-top">
        <div id="segs"></div>
@@ -759,8 +764,10 @@ function loadVideo(id, startAt = 120) {
   videoId = id;
   videoReady = false;
   playerFailed = false;
+  const loader = document.getElementById('vid-loading');
+  if (loader) loader.hidden = false;
   const origin = encodeURIComponent(location.origin || 'null');
-  const url = `https://www.youtube.com/embed/${id}?playsinline=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=1&vq=hd1080&start=${startAt}&mute=1&enablejsapi=1&origin=${origin}&loop=1&playlist=${id}`;
+  const url = `https://www.youtube.com/embed/${id}?playsinline=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=1&start=${startAt}&mute=1&enablejsapi=1&origin=${origin}&loop=1&playlist=${id}`;
   const host = document.getElementById('yt');
   if (!host) return;
   host.innerHTML = `<iframe id="ytframe" src="${url}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
@@ -768,6 +775,7 @@ function loadVideo(id, startAt = 120) {
   f.addEventListener('load', () => {
     setTimeout(() => {
       videoReady = true;
+      if (loader) loader.hidden = true;
       ytCmd('pauseVideo');
       if (!paused && on) ytPlay();
       ytDisableCaptions();
@@ -775,6 +783,7 @@ function loadVideo(id, startAt = 120) {
     setTimeout(ytDisableCaptions, 1500);
   });
   setTimeout(() => {
+    if (loader) loader.hidden = true;
     if (!videoReady && !playerFailed) {
       playerFailed = true;
       const st = document.getElementById('st');
@@ -1210,6 +1219,7 @@ function startLeg() {
   if ($('demo').checked) preset(l.k);
   if (videoId !== l.id) loadVideo(l.id, 120);
   else if (videoReady) { ytPlay(); }
+  step();
   tick = setInterval(step, 1000);
   syncPushState();
 }
