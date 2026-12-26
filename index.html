@@ -315,8 +315,59 @@ body.intrans #sim{display:none}
 #s2 .g span, #s2 #legs .leg span, #s2 #ren {display:none!important}
 #s2 .g button{aspect-ratio:16/9}
 #s2 .g button .ph, #s2 .g button img{height:100%}
+/* ===== Tela de preparar: acabamento visual ===== */
+#s1 .kicker{margin:0 0 8px;font:700 .8rem var(--disp);letter-spacing:.22em;text-transform:uppercase;color:var(--bike)}
+#s1 h1{font:800 clamp(2.4rem,5.2vw,4rem)/.92 var(--disp);margin:0 0 12px}
+#s1 .lead{font-size:1.02rem;color:var(--mut);max-width:54ch;margin:0 0 28px}
+#s1 .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:start}
+#s1 .stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+#s1 .card{padding:24px;border-radius:16px;border-top:3px solid var(--bike);box-shadow:0 18px 40px rgba(0,0,0,.3)}
+#s1 .cols>.card:last-child{border-top-color:var(--y)}
+#s1 .card h2{margin:0 0 18px}
+#s1 .sensors{gap:12px}
+#s1 .sensors button{padding:18px 8px 16px;border-radius:12px;background:#161616;border-color:var(--line2);font-size:.86rem}
+#s1 .sensors button svg{width:30px;height:30px}
+#s1 .sensors button.on{box-shadow:inset 0 0 0 1px var(--bike)}
+#s1 label.chk{margin:18px 0 0;padding:12px 14px;border:1px dashed var(--line2);border-radius:10px;cursor:pointer}
+#s1 .card>.hint{margin:16px 0 0;line-height:1.55}
+#s1 #st:empty{display:none}
+#s1 .row{margin:0 0 16px}
+#s1 .row.goals{grid-template-columns:1fr 1fr;gap:14px 12px}
+#s1 details{margin-top:12px;padding:12px 14px;background:#161616}
+#s1 details summary{font:700 .9rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--txt)}
+#s1 .actions{justify-content:flex-end;margin-top:26px}
+#s1 .hist-wrap.card{margin:0;border-top-color:var(--line2)}
+#s1 .hist-wrap h2{margin-bottom:14px}
+#s1 #hist:empty::before{content:"As provas que você concluir aparecem aqui.";display:block;color:var(--dim);font-size:.9rem;padding:14px 16px;border:1px dashed var(--line2);border-radius:10px}
+/* seletor visual de formato do duathlon */
+.order-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:4px}
+.order-pill{display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:10px;
+  background:#161616;border:1px solid var(--line2);color:var(--mut);font:700 .8rem var(--disp);letter-spacing:.08em;text-transform:uppercase;transition:all .15s}
+.order-pill i{width:7px;height:7px;border-radius:50%;flex:none}
+.order-pill i.r{background:var(--run)} .order-pill i.b{background:var(--bike)}
+.order-pill:hover{border-color:var(--y);color:var(--txt)}
+.order-pill.active{background:rgba(198,240,43,.1);border-color:var(--y);color:var(--y);box-shadow:inset 0 0 0 1px var(--y)}
+/* cartões de distância pré-definida */
+#s1 .goal-presets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
+#s1 .goal-preset{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:12px 14px;border-radius:12px;
+  background:#161616;border:1px solid var(--line2);color:var(--mut);position:relative}
+#s1 .goal-preset strong{font:800 1.05rem/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--txt)}
+#s1 .goal-preset .d{display:flex;align-items:center;gap:6px;font:600 .82rem var(--body);font-variant-numeric:tabular-nums}
+#s1 .goal-preset i{width:8px;height:8px;border-radius:50%;flex:none}
+#s1 .goal-preset i.r{background:var(--run)} #s1 .goal-preset i.b{background:var(--bike)}
+#s1 .goal-preset.none{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;padding:11px 14px}
+#s1 .goal-preset .sub{font:500 .8rem var(--body);color:var(--dim)}
+#s1 .goal-preset:hover{background:#1d1d1d}
+#s1 .goal-preset.active{background:rgba(198,240,43,.08);border-color:var(--y);box-shadow:inset 0 0 0 1px var(--y);color:var(--txt)}
+#s1 .goal-preset.active strong{color:var(--y)}
+#s1 .goal-preset.active::after{content:"";position:absolute;top:10px;right:12px;width:18px;height:18px;border-radius:50%;
+  background:var(--y) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' fill='none' stroke='%23111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+#s1 .goal-preset.none.active::after{top:50%;transform:translateY(-50%)}
+#s1 .goal-preset.none.active .sub{margin-right:26px}
+@media(max-width:380px){#s1 .goal-presets{grid-template-columns:1fr}}
+@media(max-width:900px){#s1 .cols{grid-template-columns:1fr}}
+@media(max-width:600px){#s1 .card{padding:18px}#s1 .row.goals{grid-template-columns:1fr}#s1 .actions .go{width:100%;justify-content:center}#s1 .actions{justify-content:stretch}}
 </style>
-  <link rel="manifest" href="manifest.json">
   <link rel="icon" href="powerpace.png">
   <link rel="apple-touch-icon" href="powerpace.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -340,12 +391,14 @@ body.intrans #sim{display:none}
    <button id="claim" class="ghost" hidden>Assumir controle</button>
   </header>
   <main>
-   <section id="s1" class="screen">
+  <section id="s1" class="screen">
+    <p class="kicker">Etapa 1 de 3</p>
     <h1>Prepare sua <b>prova</b></h1>
     <p class="lead">Conecte esteira, bike e cinta cardíaca e defina o formato do duathlon. Sem equipamento por perto, use o modo de testes.</p>
     <div class="cols">
-     <div class="card">
-      <h2>Sensores</h2>
+     <div class="stack">
+      <div class="card">
+       <h2>Sensores</h2>
       <div class="sensors">
        <button data-s="run"> 
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -364,22 +417,37 @@ body.intrans #sim{display:none}
       <label class="chk" style="margin-top:14px"><input type="checkbox" id="demo"> Modo de testes (sem sensores)</label>
       <p id="st" role="status"></p>
       <p class="hint">Conecte agora o sensor da primeira etapa e a cinta cardíaca. Os sensores das etapas seguintes são conectados na transição, quando você troca de equipamento.</p>
+      </div>
+      <section class="hist-wrap card">
+       <h2>Histórico</h2>
+       <div id="hist"></div>
+       <button id="csv" class="ghost" style="margin-top:10px">Baixar CSV</button>
+      </section>
      </div>
      <div class="card">
       <h2>Prova</h2>
       <div class="row one">
-       <label>Formato <select id="order"> <option value="run,bike,run">Corrida → Bike → Corrida</option> <option value="run,bike">Corrida → Bike</option> <option value="bike,run">Bike → Corrida</option> <option value="run">Só corrida</option> <option value="bike">Só bike</option> </select> </label>
+       <label>Formato
+        <select id="order" hidden> <option value="run,bike,run">Corrida → Bike → Corrida</option> <option value="run,bike">Corrida → Bike</option> <option value="bike,run">Bike → Corrida</option> <option value="run">Só corrida</option> <option value="bike">Só bike</option> </select>
+        <div class="order-pills" id="order-pills" aria-label="Formato do duathlon">
+         <button type="button" class="order-pill active" data-order="run,bike,run"><i class="r"></i><i class="b"></i><i class="r"></i>R → B → R</button>
+         <button type="button" class="order-pill" data-order="run,bike"><i class="r"></i><i class="b"></i>R → B</button>
+         <button type="button" class="order-pill" data-order="bike,run"><i class="b"></i><i class="r"></i>B → R</button>
+         <button type="button" class="order-pill" data-order="run"><i class="r"></i>Só corrida</button>
+         <button type="button" class="order-pill" data-order="bike"><i class="b"></i>Só bike</button>
+        </div>
+       </label>
       </div>
-      <div class="row">
-       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label><span></span> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label> <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
+      <div class="row goals">
+       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label> <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
       </div>
       <div class="goal-presets" aria-label="Distâncias pré-definidas de duathlon">
-       <button type="button" class="goal-preset" data-run="0" data-bike="0" data-run2="0">Sem meta</button>
-       <button type="button" class="goal-preset" data-run="2.5" data-bike="10" data-run2="1.25">Super Sprint · 2.5 / 10 / 1.25</button>
-       <button type="button" class="goal-preset" data-run="5" data-bike="20" data-run2="2.5">Sprint · 5 / 20 / 2.5</button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="40" data-run2="5">Olímpico · 10 / 40 / 5</button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="60" data-run2="10">Powerman Short · 10 / 60 / 10</button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="150" data-run2="30">Powerman Classic · 10 / 150 / 30</button>
+       <button type="button" class="goal-preset none" data-run="0" data-bike="0" data-run2="0"><strong>Sem meta</strong><span class="sub">Termine cada etapa quando quiser</span></button>
+       <button type="button" class="goal-preset" data-run="2.5" data-bike="10" data-run2="1.25"><strong>Super Sprint</strong><span class="d"><i class="r"></i>2,5 / <i class="b"></i>10 / <i class="r"></i>1,25 km</span></button>
+       <button type="button" class="goal-preset" data-run="5" data-bike="20" data-run2="2.5"><strong>Sprint</strong><span class="d"><i class="r"></i>5 / <i class="b"></i>20 / <i class="r"></i>2,5 km</span></button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="40" data-run2="5"><strong>Olímpico</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>40 / <i class="r"></i>5 km</span></button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="60" data-run2="10"><strong>Powerman Short</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>60 / <i class="r"></i>10 km</span></button>
+       <button type="button" class="goal-preset" data-run="10" data-bike="150" data-run2="30"><strong>Powerman Classic</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>150 / <i class="r"></i>30 km</span></button>
       </div>
       <p class="hint">Meta 0 = sem meta: você termina a etapa quando quiser.</p>
       <details>
@@ -422,11 +490,6 @@ body.intrans #sim{display:none}
     <div class="actions">
      <span></span><button id="to2" class="go">Próximo: percursos</button>
     </div>
-    <section class="hist-wrap">
-     <h2>Histórico</h2>
-     <div id="hist"></div>
-     <button id="csv" class="ghost" style="margin-top:10px">Baixar CSV</button>
-    </section>
    </section>
    <section id="s2" class="screen" hidden>
     <h1>Escolha os <b>percursos</b></h1>
@@ -1787,7 +1850,17 @@ if ('serviceWorker' in navigator) {
     if (!ord || !gr2w) return;
     const twoRuns = ord.value.split(',').filter(k => k === 'run').length >= 2;
     gr2w.hidden = !twoRuns;
+    document.querySelectorAll('.order-pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.order === ord.value);
+    });
   };
+  document.querySelectorAll('.order-pill').forEach(p => {
+    p.onclick = () => {
+      if (!ord) return;
+      ord.value = p.dataset.order;
+      ord.dispatchEvent(new Event('change'));
+    };
+  });
   const sync = () => {
     const r = parseFloat(gr.value) || 0;
     const b = parseFloat(gb.value) || 0;
