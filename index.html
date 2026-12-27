@@ -212,7 +212,7 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .hud-btns{display:flex;gap:10px;pointer-events:auto;margin-left:auto}
 #toggle-next{padding:12px 12px;font-size:.95rem;opacity:.8}
 #toggle-next:hover{opacity:1}
-.hud-btns.next-off #cam-btn,.hud-btns.next-off #tod-btn{display:none}
+.hud-btns.next-off #cam-btn,.hud-btns.next-off #tod-btn,.hud-btns.next-off #scn-btn{display:none}
 body.r3d .speed{min-width:130px;padding:6px 14px 8px}
 body.r3d .speed b{font-size:clamp(2.4rem,5.5vw,3.8rem)}
 body.r3d .m{padding:6px 10px 7px}
@@ -538,6 +538,15 @@ body.intrans #sim{display:none}
           <option value="canvas">Foco no Treino (pista animada)</option>
           <option value="minimal">Fundo escuro limpo (economia)</option>
           <option value="youtube">Vídeo (YouTube / Local)</option>
+         </select>
+        </label>
+       </div>
+       <div class="row one">
+        <label>Cenário 3D (modo Estrada 3D)
+         <select id="scn-mode">
+          <option value="campo">Campo — colinas e árvores</option>
+          <option value="serra">Serra — picos nevados e pinheiros</option>
+          <option value="costa">Costa — falésias, palmeiras e oceano</option>
          </select>
         </label>
        </div>
@@ -2173,6 +2182,7 @@ if ('serviceWorker' in navigator) {
   const mapEl = document.getElementById('bg-map');
   const map3dEl = document.getElementById('bg-map3d');
   const road3dEl = document.getElementById('bg-road3d');
+  const scnSel = document.getElementById('scn-mode');
   const elevBar = document.getElementById('elev-bar');
   const elevCv = document.getElementById('elev-cv');
   const elevGrade = document.getElementById('elev-grade');
@@ -2339,6 +2349,13 @@ if ('serviceWorker' in navigator) {
   /* ===== Estrada 3D em primeira pessoa ===== */
   let r3Failed = false, r3Aniso = 4;
   const R3_STEP = 3, R3_BACK = 80, R3_AHEAD = 320, R3_CELL = 7, R3_N = 69, R3_HALF = 7.5;
+  const SCN = [
+    { key: 'campo', name: 'Campo' },
+    { key: 'serra', name: 'Serra' },
+    { key: 'costa', name: 'Costa' }
+  ];
+  let scn = 0;
+  try { scn = Math.max(0, Math.min(SCN.length - 1, +localStorage.scn3d || 0)); } catch {}
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const srgb = hex => new THREE.Color(hex).convertSRGBToLinear();
   const mixc = (a, b, t) => a + (b - a) * t;
@@ -2478,7 +2495,8 @@ if ('serviceWorker' in navigator) {
   }
 
   // Campo: textura de grama/terra sem emendas + relevo suave
-  function groundTextures() {
+  // Serra: base neutra (a cor vem dos vértices) para acomodar grama, rocha e neve
+  function groundTextures(alpine = false) {
     const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
     const c = cv.getContext('2d'), img = c.createImageData(S, S), d = img.data;
     const hgt = new Float32Array(S * S);
@@ -2486,22 +2504,24 @@ if ('serviceWorker' in navigator) {
       const i = y * S + x, j = i * 4, u = x / S, v = y / S;
       const n = tileNoise(u, v, 5, 5, 3.1) * 0.5 + tileNoise(u, v, 17, 17, 7.4) * 0.28
         + tileNoise(u, v, 46, 46, 11.8) * 0.14 + hash(x * 0.91, y * 1.13) * 0.08;
-      const l = 166 + (n - 0.5) * 66;
-      d[j] = Math.max(0, Math.min(255, l * 0.96));
-      d[j + 1] = Math.max(0, Math.min(255, l * 1.03));
-      d[j + 2] = Math.max(0, Math.min(255, l * 0.77));
+      const l = alpine ? 224 + (n - 0.5) * 60 : 166 + (n - 0.5) * 66;
+      d[j] = Math.max(0, Math.min(255, alpine ? l : l * 0.96));
+      d[j + 1] = Math.max(0, Math.min(255, alpine ? l : l * 1.03));
+      d[j + 2] = Math.max(0, Math.min(255, alpine ? l * 0.99 : l * 0.77));
       d[j + 3] = 255;
       hgt[i] = n * 2.2 + hash(x * 0.37 + 3, y * 0.41 + 8) * 1.1;
     }
     c.putImageData(img, 0, 0);
     // milhares de lâminas e detritos para quebrar a repetição
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < (alpine ? 2600 : 4200); i++) {
       const x = Math.random() * S, y = Math.random() * S, len = 2 + Math.random() * 7, ang = (Math.random() - 0.5) * 1.6;
-      c.strokeStyle = `hsla(${68 + Math.random() * 46} ${28 + Math.random() * 28}% ${24 + Math.random() * 34}% / ${0.12 + Math.random() * 0.3})`;
+      c.strokeStyle = alpine
+        ? `hsla(${200 + Math.random() * 40} ${4 + Math.random() * 10}% ${32 + Math.random() * 38}% / ${0.08 + Math.random() * 0.18})`
+        : `hsla(${68 + Math.random() * 46} ${28 + Math.random() * 28}% ${24 + Math.random() * 34}% / ${0.12 + Math.random() * 0.3})`;
       c.lineWidth = 0.8 + Math.random() * 1.5;
       c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(ang) * len, y - len); c.stroke();
     }
-    for (let i = 0; i < 42; i++) { // pontinhos de flores silvestres
+    for (let i = 0; i < (alpine ? 22 : 42); i++) { // pontinhos de flores silvestres
       const x = Math.random() * S, y = Math.random() * S;
       c.fillStyle = i % 3 ? 'rgba(246,242,214,.5)' : 'rgba(240,205,92,.45)';
       c.beginPath(); c.arc(x, y, 0.8 + Math.random() * 1.3, 0, 6.283); c.fill();
@@ -2549,6 +2569,54 @@ if ('serviceWorker' in navigator) {
     } else { // árvore de copa larga
       for (const [x, y, r] of [[160, 92, 88], [86, 176, 78], [236, 170, 82], [160, 188, 94], [108, 256, 60], [220, 250, 64]])
         leaves(c, x, y, r, r * 0.82, r * 7.2, 80, 2, 0);
+    }
+  });
+  const palmTex = () => tex(384, 512, c => {
+    c.lineCap = 'round';
+    // tronco levemente curvo com anéis e iluminação lateral
+    const tx = t => 192 + Math.sin(t * 1.4) * 26 - t * 10;
+    const ty = t => 512 - t * 380;
+    for (let i = 0; i < 42; i++) {
+      const t = i / 41, t2 = (i + 1) / 41, w = 22 - t * 10;
+      const x1 = tx(t), y1 = ty(t), x2 = tx(t2), y2 = ty(t2);
+      c.strokeStyle = i % 2 ? '#6e5842' : '#584431';
+      c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      c.strokeStyle = 'rgba(182,155,118,.38)';
+      c.lineWidth = Math.max(2, w * 0.34);
+      c.beginPath(); c.moveTo(x1 - w * 0.22, y1); c.lineTo(x2 - w * 0.22, y2); c.stroke();
+    }
+    const cx = tx(1), cy = ty(1);
+    // cocos agrupados sob a copa
+    for (const [dx, dy] of [[-12, 12], [0, 16], [12, 11], [-6, 20], [7, 19]]) {
+      c.fillStyle = '#4f3a1e'; c.beginPath(); c.arc(cx + dx, cy + dy, 7.5, 0, 6.283); c.fill();
+      c.fillStyle = 'rgba(148,120,66,.5)'; c.beginPath(); c.arc(cx + dx - 2, cy + dy - 2, 2.8, 0, 6.283); c.fill();
+    }
+    // folhas penadas arqueadas (camada escura + clara)
+    const fronds = [
+      [-156, 36, -90, -56], [-138, -28, -72, -92], [-72, -92, -32, -108],
+      [158, 42, 92, -52], [140, -24, 74, -88], [76, -88, 34, -104],
+      [-120, 92, -70, -18], [122, 96, 72, -16], [-12, -106, -4, -122]
+    ];
+    for (let pass = 0; pass < 2; pass++) for (const [ex, ey, qx, qy] of fronds) {
+      const steps = 26;
+      for (let i = 2; i <= steps; i++) {
+        const u = i / steps, iu = 1 - u;
+        const x = iu * iu * cx + 2 * iu * u * (cx + qx) + u * u * (cx + ex);
+        const y = iu * iu * cy + 2 * iu * u * (cy + qy) + u * u * (cy + ey);
+        const dx = 2 * iu * qx + 2 * u * (ex - qx), dy = 2 * iu * qy + 2 * u * (ey - qy);
+        const ang = Math.atan2(dy, dx), side = pass === 0 ? 1 : -1;
+        const len = (1 - Math.abs(u - 0.45) * 1.45) * (36 + (i % 3) * 4);
+        if (len < 6) continue;
+        const la = ang + side * (1.05 + u * 0.42);
+        const lx = x + Math.cos(la) * len, ly = y + Math.sin(la) * len + u * 9;
+        const lit = Math.max(18, Math.min(54, (pass ? 35 : 22) + (1 - u) * 10 - (ey > 40 ? 6 : 0) + (Math.random() - 0.5) * 8));
+        c.strokeStyle = `hsl(${82 + (Math.random() - 0.5) * 20} ${42 + Math.random() * 18}% ${lit}%)`;
+        c.lineWidth = 2.6 + (1 - u) * 1.4;
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + lx) / 2, (y + ly) / 2 - 4, lx, ly); c.stroke();
+      }
+      c.strokeStyle = '#4e6326'; c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + qx, cy + qy, cx + ex, cy + ey); c.stroke();
     }
   });
   const grassTex = () => tex(256, 256, c => {
@@ -2606,7 +2674,7 @@ if ('serviceWorker' in navigator) {
 
   const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
   // Céu completo por período do dia: gradiente, nuvens, estrelas e serras com névoa
-  function skyTexture(d) {
+  function skyTexture(d, sc = 0) {
     const W = 1536, H = 768, hz = H * 0.5;
     return tex(W, H, (c, w, h) => {
       let seed = 20261;
@@ -2657,9 +2725,42 @@ if ('serviceWorker' in navigator) {
         }
         c.lineTo(w, h); c.closePath(); c.fill();
       };
-      ridge(hz + 2, 54, 2, 0.7, d.mountainFar);
-      ridge(hz + 8, 31, 3, 2.4, d.mountainNear);
-      c.fillStyle = d.groundHaze; c.fillRect(0, hz + 4, w, h - hz);
+      if (sc === 1) { // Serra: picos altos, escarpados e com neve no topo
+        const alp = (base, amp, fq, ph, rock, snow) => {
+          const ys = [];
+          for (let x = 0; x <= w; x += 4) {
+            const a = x / w * 6.2832;
+            const n = 0.5 + 0.27 * Math.sin(a * fq + ph) + 0.17 * Math.sin(a * fq * 2.3 + ph * 1.7)
+              + 0.1 * Math.sin(a * fq * 4.7 + ph * 0.6) + 0.05 * Math.sin(a * fq * 9.3 + ph * 2.2);
+            ys.push([x, base - amp * Math.max(0.1, n)]);
+          }
+          c.fillStyle = rock; c.beginPath(); c.moveTo(0, h);
+          for (const p of ys) c.lineTo(p[0], p[1]);
+          c.lineTo(w, h); c.closePath(); c.fill();
+          c.save(); c.beginPath(); c.moveTo(0, h);
+          for (const p of ys) c.lineTo(p[0], p[1]);
+          c.lineTo(w, h); c.closePath(); c.clip();
+          c.fillStyle = snow; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0);
+          for (let x = w; x >= 0; x -= 4) {
+            const a = x / w * 6.2832;
+            const y = base - amp * (0.42 + 0.09 * Math.sin(a * fq * 5.1 + ph * 2) + 0.055 * Math.sin(a * fq * 11 + ph));
+            c.lineTo(x, y);
+          }
+          c.closePath(); c.fill(); c.restore();
+        };
+        const pk = d.pk || ['#7d8c9e', '#5d6c7b', '#f4f8fc'];
+        alp(hz + 6, 168, 3, 0.9, pk[0], pk[2]);
+        alp(hz + 10, 118, 5, 2.6, pk[1], pk[2]);
+      } else if (sc === 2) { // Costa: ilhas/cabos baixos e distantes sobre o horizonte marinho
+        ridge(hz + 10, 24, 2, 1.3, d.mountainFar);
+        ridge(hz + 16, 13, 3, 3.8, d.mountainNear);
+        c.fillStyle = d.waterHorizon || d.groundHaze;
+        c.fillRect(0, hz, w, h - hz);
+      } else {
+        ridge(hz + 2, 54, 2, 0.7, d.mountainFar);
+        ridge(hz + 8, 31, 3, 2.4, d.mountainNear);
+      }
+      if (sc !== 2) { c.fillStyle = d.groundHaze; c.fillRect(0, hz + 4, w, h - hz); }
       const hzGrad = c.createLinearGradient(0, hz - 70, 0, hz + 12);
       hzGrad.addColorStop(0, rgba(d.haze, 0)); hzGrad.addColorStop(1, rgba(d.haze, 0.5));
       c.fillStyle = hzGrad; c.fillRect(0, hz - 70, w, 84);
@@ -2701,16 +2802,39 @@ if ('serviceWorker' in navigator) {
   }
 
   // Altura do terreno: sempre abaixo da pista perto dela, colinas ao longe
-  function groundAt(win, x, z) {
-    let best = 1e12, y = 0, low = 1e9;
-    for (const p of win) {
+  function groundAt(win, x, z, seaY = -3.8) {
+    let best = 1e12, y = 0, low = 1e9, bf = null;
+    for (const item of win) {
+      const p = item.p || item;
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d < best) { best = d; y = p.y; }
+      if (d < best) { best = d; y = p.y; bf = item.side ? item : null; }
       if (d < 400) low = Math.min(low, p.y);
     }
-    const d = Math.sqrt(best), m = THREE.MathUtils.smoothstep(d, 20, 90);
+    const d = Math.sqrt(best), base = (low < 1e9 ? low : y) - 0.55;
+    if (scn === 1) { // Serra: vale mais fechado e encostas altas e irregulares
+      const m = THREE.MathUtils.smoothstep(d, 10, 70);
+      const big = (noise(x / 82 + 2.3, z / 82 - 1.7) - 0.34) * 92;
+      const mid = (noise(x / 31, z / 31) - 0.5) * 26;
+      const rid = Math.abs(noise(x / 17 + 7, z / 17) - 0.5) * 14;
+      const hill = Math.max(-4, big + mid + rid - 4);
+      return { d, y: base + hill * m, base, m, rel: hill * m, sideDist: 0 };
+    }
+    if (scn === 2) { // Costa: falésias à esquerda, praia dourada e oceano à direita
+      const sideDist = bf ? ((x - bf.p.x) * bf.side.x + (z - bf.p.z) * bf.side.z) : 0;
+      const seaBlend = THREE.MathUtils.smoothstep(sideDist, 2, 18);
+      const m = THREE.MathUtils.smoothstep(d, 8, 52);
+      const cliffN = (noise(x / 68 + 1.4, z / 68 - 2.1) - 0.25) * 58
+        + (noise(x / 24, z / 24) - 0.5) * 14
+        + Math.abs(noise(x / 12 + 5, z / 12) - 0.5) * 6;
+      const cliffY = base + Math.max(-0.5, cliffN) * m;
+      const beachSlope = seaY + 1.6 - Math.max(0, sideDist - 6) * 0.22 + (noise(x / 22, z / 22) - 0.5) * 0.7;
+      const beachY = Math.min(base - (d > 6 ? (d - 6) * 0.14 : 0), Math.max(seaY - 4.2, beachSlope));
+      const fy = mixc(cliffY, beachY, seaBlend);
+      return { d, y: fy, base, m, rel: fy - seaY, sideDist };
+    }
+    const m = THREE.MathUtils.smoothstep(d, 20, 90);
     const hill = (noise(x / 90, z / 90) - 0.35) * 38 + (noise(x / 28, z / 28) - 0.5) * 7;
-    return { d, y: (low < 1e9 ? low : y) - 0.55 + hill * m, m };
+    return { d, y: base + hill * m, base, m, rel: hill * m, sideDist: 0 };
   }
 
   function updateWindow(r, center) {
@@ -2718,7 +2842,7 @@ if ('serviceWorker' in navigator) {
     const C = new THREE.Color();
     const k0 = Math.floor((center - R3_BACK) / R3_STEP), k1 = Math.ceil((center + R3_AHEAD) / R3_STEP);
     const frames = [];
-    for (let k = k0; k <= k1; k++) { const f = frame(tr, k * R3_STEP); frames.push(f); if (k % 3 === 0) win.push(f.p); }
+    for (let k = k0; k <= k1; k++) { const f = frame(tr, k * R3_STEP); frames.push(f); if (k % 3 === 0) win.push(scn === 2 ? f : f.p); }
 
     // pista: faixa única texturizada (asfalto, faixas, guias, acostamento e barranco)
     {
@@ -2754,17 +2878,43 @@ if ('serviceWorker' in navigator) {
     const z0 = Math.round(mid.z / R3_CELL) * R3_CELL - (R3_N - 1) * R3_CELL / 2;
     const tp = r.ground.geometry.attributes.position, tc = r.ground.geometry.attributes.color;
     const rock = srgb(0xb0a692), dry = srgb(0xc0b077), lush = srgb(0x6d8c58), tu = r.ground.geometry.attributes.uv;
+    const aGrass = srgb(0x6f8f4e), aRock = srgb(0x918d87), aSnow = srgb(0xf2f5f8);
+    const cSand = srgb(0xdcc392), cWetSand = srgb(0x9d8662), cSeabed = srgb(0x285f6d);
+    const cRestinga = srgb(0x618746), cCliff = srgb(0xb07c59), cCliffDark = srgb(0x7c5c49);
+    const seaY = r.seaY ?? -3.8;
     for (let j = 0, n = 0; j < R3_N; j++) for (let i = 0; i < R3_N; i++, n++) {
-      const x = x0 + i * R3_CELL, z = z0 + j * R3_CELL, h = groundAt(win, x, z);
+      const x = x0 + i * R3_CELL, z = z0 + j * R3_CELL, h = groundAt(win, x, z, seaY);
       tp.setXYZ(n, x, h.y, z);
       const n1 = noise(x / 21, z / 21) * 0.7 + noise(x / 7 + 5, z / 7) * 0.3;
-      C.copy(lush).lerp(dry, THREE.MathUtils.smoothstep(n1, 0.35, 0.82));
       tu.setXY(n, x / 9, z / 9);
-      C.lerp(rock, THREE.MathUtils.clamp((noise(x / 45 + 9, z / 45) - 0.6) * 4.5, 0, 1) * h.m);
+      if (scn === 1) { // pasto alpino -> rocha -> neve conforme a altitude relativa
+        C.copy(aGrass).lerp(dry, THREE.MathUtils.smoothstep(n1, 0.42, 0.9) * 0.55);
+        const rk = Math.min(1, THREE.MathUtils.smoothstep(noise(x / 28 + 4, z / 28), 0.35, 0.78) * 0.6
+          + THREE.MathUtils.clamp((h.rel - 14) / 24, 0, 1));
+        C.lerp(aRock, rk);
+        const sl = 32 + (noise(x / 40 + 3, z / 40) - 0.5) * 16;
+        C.lerp(aSnow, THREE.MathUtils.smoothstep(h.rel, sl, sl + 12));
+      } else if (scn === 2) { // Costa: fundo marinho -> areia molhada -> areia dourada -> restinga -> falésia
+        if (h.sideDist > 4) {
+          C.copy(cSand).lerp(cWetSand, THREE.MathUtils.smoothstep(0.9 - h.rel, 0.1, 1.3));
+          C.lerp(cSeabed, THREE.MathUtils.smoothstep(-h.rel, 0.2, 2.2));
+        } else {
+          C.copy(cRestinga).lerp(dry, THREE.MathUtils.smoothstep(n1, 0.45, 0.9) * 0.45);
+          const rk = Math.min(1, THREE.MathUtils.smoothstep(h.rel, 6.5, 13.5) * 0.85
+            + THREE.MathUtils.smoothstep(noise(x / 19 + 4, z / 19), 0.55, 0.85) * 0.45);
+          const strata = Math.sin(h.y * 1.15 + noise(x / 14, z / 14) * 2.2) * 0.5 + 0.5;
+          C.lerp(cCliff, rk);
+          C.lerp(cCliffDark, rk * strata * 0.42);
+        }
+      } else {
+        C.copy(lush).lerp(dry, THREE.MathUtils.smoothstep(n1, 0.35, 0.82));
+        C.lerp(rock, THREE.MathUtils.clamp((noise(x / 45 + 9, z / 45) - 0.6) * 4.5, 0, 1) * h.m);
+      }
       tc.setXYZ(n, C.r, C.g, C.b);
     }
     tp.needsUpdate = tc.needsUpdate = tu.needsUpdate = true;
     r.ground.geometry.computeVertexNormals();
+    if (r.ocean) r.ocean.position.set(mid.x, seaY, mid.z);
 
     // vegetação e postes: posição determinística pela distância (não "pisca" ao atualizar)
     const dummy = new THREE.Object3D();
@@ -2783,31 +2933,65 @@ if ('serviceWorker' in navigator) {
       const scatter = (q, min, range) => {
         const h1 = hash(k, q), h2 = hash(q + 31, k), off = (q % 2 ? 1 : -1) * (min + h1 * h1 * range);
         const x = f.p.x + f.side.x * off + (h2 - 0.5) * 6, z = f.p.z + f.side.z * off + (h2 - 0.5) * 6;
-        return { h1, h2, x, z, g: groundAt(win, x, z) };
+        return { h1, h2, x, z, g: groundAt(win, x, z, seaY) };
       };
       for (let q = 0; q < 11; q++) {
         const o = scatter(q, 8, 75);
         if (o.g.d < 7.5) continue;
         const clump = noise(o.x / 45, o.z / 45); // bosques e clareiras
-        const kind = q < 8 ? (noise(o.x / 70 + 5, o.z / 70) > 0.6 ? 'pine' : o.h2 > 0.93 ? 'ipe' : noise(o.x / 55 - 8, o.z / 55) > 0.55 ? 'dark' : 'tree') : q < 10 ? 'bush' : 'rock';
-        if (q < 8 && clump < 0.4) continue;
-        put(kind, o.x, o.g.y - 0.25, o.z, 0.7 + o.h2 * 0.65, o.h1 * 6);
+        if (scn === 1) { // Serra: pinheiros e árvores escuras até a linha de neve
+          const high = o.g.rel > 24 + o.h1 * 18;
+          let kind, scale = 0.7 + o.h2 * 0.65;
+          if (q < 8) {
+            if (high || clump < 0.34) continue;
+            kind = o.h2 > 0.7 ? 'dark' : 'pine';
+            scale = 0.85 + o.h2 * 0.75;
+          } else if (q < 10) {
+            if (o.g.rel > 46) continue;
+            kind = o.h2 > 0.48 ? 'rock' : 'bush';
+          } else kind = 'rock';
+          put(kind, o.x, o.g.y - 0.25, o.z, scale, o.h1 * 6);
+        } else if (scn === 2) { // Costa: palmeiras, arbustos de restinga e rochas litorâneas
+          if (o.g.y < seaY + 0.35) continue; // evita árvores dentro da água
+          if (q < 8) {
+            if (o.g.sideDist > 26 || (o.g.sideDist > 8 && o.h1 > 0.62)) continue;
+            if (o.g.sideDist < -6 && o.g.rel > 12) continue;
+            if (clump < 0.36 && o.g.sideDist < 0) continue;
+            const kind = (o.g.sideDist > 0 || o.h2 > 0.32) ? 'palm' : 'bush';
+            put(kind, o.x, o.g.y - 0.22, o.z, 0.72 + o.h2 * 0.52, o.h1 * 6);
+          } else if (q < 10) {
+            if (o.g.sideDist > 16) {
+              if (o.h2 > 0.55) put('rock', o.x, o.g.y - 0.2, o.z, 0.8 + o.h2 * 0.9, o.h1 * 6);
+            } else put('bush', o.x, o.g.y - 0.2, o.z, 0.7 + o.h2 * 0.6, o.h1 * 6);
+          } else if (o.g.sideDist < -5 || o.g.rel < 2.2) {
+            put('rock', o.x, o.g.y - 0.25, o.z, 0.85 + o.h2 * 1.15, o.h1 * 6);
+          }
+        } else {
+          const kind = q < 8 ? (noise(o.x / 70 + 5, o.z / 70) > 0.6 ? 'pine' : o.h2 > 0.93 ? 'ipe' : noise(o.x / 55 - 8, o.z / 55) > 0.55 ? 'dark' : 'tree') : q < 10 ? 'bush' : 'rock';
+          if (q < 8 && clump < 0.4) continue;
+          put(kind, o.x, o.g.y - 0.25, o.z, 0.7 + o.h2 * 0.65, o.h1 * 6);
+        }
+      }
+      if (scn === 1) for (let q = 54; q < 58; q++) {
+        const o = scatter(q, 11, 85);
+        if (o.g.d > 9) put('rock', o.x, o.g.y - 0.25, o.z, 0.9 + o.h2 * 1.1, o.h1 * 6);
       }
       for (let q = 40; q < 54; q++) {
         const o = scatter(q, 5.8, 16);
-        if (o.g.d > 5.7) put('grass', o.x, o.g.y - 0.05, o.z, 0.55 + o.h2 * 0.8, o.h1 * 6);
+        if (o.g.d > 5.7 && !(scn === 1 && (o.g.rel > 10 || o.h2 > 0.55)) && !(scn === 2 && (o.g.y < seaY + 0.6 || o.g.sideDist > 12)))
+          put('grass', o.x, o.g.y - 0.05, o.z, 0.55 + o.h2 * 0.8, o.h1 * 6);
       }
       if (noise(k / 14, 3.7) > 0.5) for (const u of [0, 3]) { // trechos de cerca à esquerda
         const c = frame(tr, k * 6 + u), e = frame(tr, k * 6 + u + 1.5), yaw = Math.atan2(e.t.x, e.t.z);
         const fx = c.p.x - c.side.x * 6.9, fz = c.p.z - c.side.z * 6.9;
         const rx = e.p.x - e.side.x * 6.9, rz = e.p.z - e.side.z * 6.9;
-        put('fence', fx, groundAt(win, fx, fz).y - 0.12, fz, 1, yaw);
-        put('rail', rx, groundAt(win, rx, rz).y - 0.12, rz, 1, yaw);
+        put('fence', fx, groundAt(win, fx, fz, seaY).y - 0.12, fz, 1, yaw);
+        put('rail', rx, groundAt(win, rx, rz, seaY).y - 0.12, rz, 1, yaw);
       }
       if (k % 6 === 0) {
         const x = f.p.x + f.side.x * 6.7, z = f.p.z + f.side.z * 6.7;
         const yaw = Math.atan2(f.side.z, -f.side.x); // braço voltado para a pista
-        const gy = groundAt(win, x, z);
+        const gy = groundAt(win, x, z, seaY);
         if (gy.d > 5.5) {
           put('pole', x, gy.y - 0.12, z, 1, yaw); put('lamp', x, gy.y - 0.12, z, 1, yaw); put('halo', x, gy.y - 0.12, z, 1, yaw);
         }
@@ -3193,7 +3377,7 @@ if ('serviceWorker' in navigator) {
   }
 
   // Botão sobre a prova para alternar a câmera (tecla C também)
-  let camBtn = null;
+  let camBtn = null, scnBtn = null;
   const isThird = () => { try { return localStorage.cam3d === '3'; } catch { return false; } };
   let third = isThird();
   function toggleCam() {
@@ -3220,6 +3404,20 @@ if ('serviceWorker' in navigator) {
       if (r3) applyTod(r3);
     };
     toggle.parentElement.insertBefore(todBtn, toggle);
+    scnBtn = document.createElement('button');
+    scnBtn.type = 'button'; scnBtn.id = 'scn-btn'; scnBtn.title = 'Cenário 3D';
+    scnBtn.textContent = SCN[scn].name;
+    scnBtn.onclick = () => setScenario((scn + 1) % SCN.length);
+    toggle.parentElement.insertBefore(scnBtn, toggle);
+  }
+  function setScenario(i) {
+    i = ((i % SCN.length) + SCN.length) % SCN.length;
+    if (i === scn) return;
+    scn = i;
+    try { localStorage.scn3d = scn; } catch {}
+    if (scnSel) scnSel.value = SCN[scn].key;
+    if (scnBtn) scnBtn.textContent = SCN[scn].name;
+    if (r3) { disposeRoad3d(); initRoad3d(); }
   }
 
   function board(w, h, color) {
@@ -3253,18 +3451,24 @@ if ('serviceWorker' in navigator) {
   const TOD = [
     { name: 'Manhã', sky: ['#2d5fa1', '#7fa9d2', '#e1e8e6'], cloud: [255, 255, 255], cloudShade: [158, 176, 194],
       cloudAlpha: 1, clouds: 26, stars: false, mountainFar: '#8fa5b8', mountainNear: '#6f8893',
+      pk: ['#7e90a4', '#5c6f80', '#f4f8fc'],
+      waterHorizon: '#4e89ab', waterDeep: 0x0b4b73, waterShallow: 0x20a4a8,
       groundHaze: '#b6c4c7', haze: [202, 218, 228], fog: 0xbccad0, bg: 0xa7bac9,
       sun: 0xfff0d4, power: 2.15, hemiSky: 0xbcd6f2, hemiGround: 0x6d664b, hemi: 0.85,
       height: 78, vx: -120, vy: 160, vz: -330, spriteTint: 0xfff4dc,
       lamp: 0x000000, lampPow: 0, halo: 0, exposure: 1.03, fogDensity: 0.0048 },
     { name: 'Tarde', sky: ['#2f4a7e', '#b57a78', '#ffc28c'], cloud: [255, 204, 164], cloudShade: [88, 72, 92],
       cloudAlpha: 0.9, clouds: 22, stars: false, mountainFar: '#7c6e88', mountainNear: '#5a5069',
+      pk: ['#7a667c', '#564660', '#ffd6b8'],
+      waterHorizon: '#6f657e', waterDeep: 0x163858, waterShallow: 0x2a7682,
       groundHaze: '#c79c88', haze: [255, 190, 140], fog: 0xcaa08a, bg: 0x8b6b78,
       sun: 0xffa25e, power: 1.95, hemiSky: 0xf0b48e, hemiGround: 0x5a4638, hemi: 0.62,
       height: 24, vx: -70, vy: 120, vz: -400, spriteTint: 0xffc98a,
       lamp: 0xffc47a, lampPow: 1.1, halo: 0.22, exposure: 1.0, fogDensity: 0.0052 },
     { name: 'Noite', sky: ['#040814', '#0b1530', '#22314f'], cloud: [138, 158, 194], cloudShade: [12, 20, 40],
       cloudAlpha: 0.45, clouds: 12, stars: true, mountainFar: '#18233a', mountainNear: '#0e1628',
+      pk: ['#1a2438', '#0f1728', '#56678f'],
+      waterHorizon: '#101d36', waterDeep: 0x051020, waterShallow: 0x0b2c44,
       groundHaze: '#0e1524', haze: [70, 92, 128], fog: 0x131c2e, bg: 0x0a111e,
       sun: 0xb4c8f2, power: 0.46, hemiSky: 0x3d5484, hemiGround: 0x141824, hemi: 0.4,
       height: 62, vx: -140, vy: 240, vz: -330, spriteTint: 0xeaf0ff,
@@ -3286,6 +3490,16 @@ if ('serviceWorker' in navigator) {
     halo.visible = d.halo > 0; halo.material.opacity = d.halo;
     r.sunSpr.visible = !d.stars; r.moonSpr.visible = !!d.stars;
     r.sunSpr.material.color.copy(srgb(d.spriteTint));
+    if (r.ocean) {
+      const u = r.ocean.material.uniforms;
+      u.uDeep.value.copy(srgb(d.waterDeep));
+      u.uShallow.value.copy(srgb(d.waterShallow));
+      u.uSky.value.copy(srgb(d.sky[1]));
+      u.uSunCol.value.copy(srgb(d.sun));
+      u.uFogCol.value.copy(srgb(d.fog));
+      u.uFogDensity.value = d.fogDensity;
+      u.uSunPow.value = d.stars ? 0.45 : 1.0;
+    }
     if (todBtn) todBtn.textContent = d.name;
   }
 
@@ -3308,7 +3522,7 @@ if ('serviceWorker' in navigator) {
     const scene = new THREE.Scene();
     scene.background = srgb(0xa7bac9);
     scene.fog = new THREE.FogExp2(0xbccad0, 0.0048);
-    const skyCache = [], skyFor = i => skyCache[i] || (skyCache[i] = skyTexture(TOD[i]));
+    const skyCache = [], skyFor = i => skyCache[i] || (skyCache[i] = skyTexture(TOD[i], scn));
     const dome = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24),
       new THREE.MeshBasicMaterial({ map: skyFor(tod), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
@@ -3351,13 +3565,76 @@ if ('serviceWorker' in navigator) {
     }
     gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(R3_N * R3_N * 2), 2));
     gg.setIndex(idx);
-    const gt = groundTextures();
+    const gt = groundTextures(scn >= 1);
     const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({
       map: gt.map, normalMap: gt.normalMap, roughness: 0.96, metalness: 0, vertexColors: true,
-      normalScale: new THREE.Vector2(0.8, 0.8)
+      normalScale: new THREE.Vector2(scn === 1 ? 1.15 : scn === 2 ? 0.9 : 0.8, scn === 1 ? 1.15 : scn === 2 ? 0.9 : 0.8)
     }));
     ground.receiveShadow = true; ground.frustumCulled = false;
     scene.add(road, ground);
+
+    let ocean = null;
+    if (scn === 2) {
+      const oMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uDeep: { value: srgb(0x0b4b73) },
+          uShallow: { value: srgb(0x20a4a8) },
+          uSky: { value: srgb(0x7fa9d2) },
+          uSunCol: { value: srgb(0xfff0d4) },
+          uSunDir: { value: new THREE.Vector3(-0.3, 0.4, -0.85).normalize() },
+          uSunPow: { value: 1.0 },
+          uFogCol: { value: srgb(0xbccad0) },
+          uFogDensity: { value: 0.0048 }
+        },
+        vertexShader: `
+          varying vec3 vWorld;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorld = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime, uFogDensity, uSunPow;
+          uniform vec3 uDeep, uShallow, uSky, uSunCol, uSunDir, uFogCol;
+          varying vec3 vWorld;
+          float waveH(vec2 p, float t) {
+            return sin(p.x * 0.19 + t * 1.15) * 0.22
+              + sin(p.y * 0.23 - t * 0.92 + p.x * 0.08) * 0.18
+              + sin((p.x * 0.47 - p.y * 0.39) + t * 1.8) * 0.08
+              + sin((p.x * 0.91 + p.y * 0.83) - t * 2.4) * 0.04;
+          }
+          void main() {
+            vec2 p = vWorld.xz;
+            float e = 0.25;
+            float h0 = waveH(p, uTime);
+            float hx = waveH(p + vec2(e, 0.0), uTime);
+            float hz = waveH(p + vec2(0.0, e), uTime);
+            vec3 N = normalize(vec3((h0 - hx) * 1.8, 1.0, (h0 - hz) * 1.8));
+            vec3 V = normalize(cameraPosition - vWorld);
+            float fres = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+            vec3 waterCol = mix(uDeep, uShallow, clamp(0.28 + h0 * 1.1, 0.0, 0.85));
+            vec3 col = mix(waterCol, uSky * 1.08, clamp(fres * 0.85, 0.0, 0.88));
+            vec3 R = reflect(-V, N);
+            float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 120.0) * 1.9 * uSunPow;
+            float specWide = pow(max(dot(R, normalize(uSunDir)), 0.0), 18.0) * 0.18 * uSunPow;
+            col += uSunCol * (spec + specWide);
+            float foam = smoothstep(0.32, 0.49, h0);
+            col = mix(col, mix(vec3(0.85, 0.93, 0.96), uSunCol, 0.2), foam * 0.38);
+            float dist = length(cameraPosition - vWorld);
+            float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+            col = mix(col, uFogCol, clamp(fogF, 0.0, 1.0));
+            gl_FragColor = vec4(col, 0.94);
+          }
+        `,
+        transparent: true,
+        depthWrite: true
+      });
+      ocean = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 1, 1).rotateX(-Math.PI / 2), oMat);
+      ocean.frustumCulled = false;
+      scene.add(ocean);
+    }
 
     const inst = {};
     const make = (name, geo, mat, max, shadow) => {
@@ -3394,6 +3671,7 @@ if ('serviceWorker' in navigator) {
     make('fence', new THREE.BoxGeometry(0.12, 1, 0.12).translate(0, 0.5, 0), wood, 160, true);
     make('rail', new THREE.BoxGeometry(0.06, 0.09, 3).translate(0, 0.8, 0), wood, 160, false);
     make('pine', cross(4.5, 10), foliage(treeTex(1)), 600, true);
+    make('palm', cross(7.4, 11.2), foliage(palmTex()), 420, true);
     make('bush', cross(2.2, 1.6), foliage(tex(256, 192, c => leaves(c, 130, 116, 124, 74, 900, 80))), 200, false);
     make('grass', cross(0.9, 0.6), foliage(grassTex()), 1100, false);
     const stone = new THREE.DodecahedronGeometry(0.5, 1), sp = stone.attributes.position;
@@ -3402,7 +3680,7 @@ if ('serviceWorker' in navigator) {
       sp.setXYZ(i, sp.getX(i) * k * 1.3, sp.getY(i) * k * 0.7, sp.getZ(i) * k);
     }
     stone.computeVertexNormals();
-    make('rock', stone, new THREE.MeshStandardMaterial({ color: srgb(0x8b877f), roughness: 0.95, metalness: 0, flatShading: true }), 120, false);
+    make('rock', stone, new THREE.MeshStandardMaterial({ color: srgb(0x8b877f), roughness: 0.95, metalness: 0, flatShading: true }), 200, false);
     const poleM = new THREE.MeshStandardMaterial({ color: srgb(0x6b7178), roughness: 0.55, metalness: 0.2 });
     const lampM = new THREE.MeshStandardMaterial({ color: srgb(0xd7dadd), roughness: 0.35, metalness: 0.1, emissive: 0x000000 });
     make('pole', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, 6, 0], [0.3, 7.1, 0], [1.3, 7.4, 0]]
@@ -3430,7 +3708,9 @@ if ('serviceWorker' in navigator) {
       camera.aspect = w / h; camera.updateProjectionMatrix();
     };
     const ro = window.ResizeObserver ? new ResizeObserver(resize) : null;
-    const r = r3 = { dome, sun, hemi, sunSpr, moonSpr, skyCache, skyFor, ...makeMarkers(scene), track: buildTrack(), scene, renderer, road, ground, inst, ro, raf: 0, center: 0 };
+    const track = buildTrack();
+    const seaY = track.pts.reduce((mn, p) => Math.min(mn, p.y), Infinity) - 3.6;
+    const r = r3 = { dome, sun, hemi, sunSpr, moonSpr, skyCache, skyFor, ...makeMarkers(scene), track, seaY, ocean, scene, renderer, road, ground, inst, ro, raf: 0, center: 0 };
     resize(); ro?.observe(road3dEl);
 
     const athlete = makeAthlete(); scene.add(athlete.root); addCamButton();
@@ -3518,6 +3798,10 @@ if ('serviceWorker' in navigator) {
       sunDir.set(TOD[tod].vx, TOD[tod].vy, TOD[tod].vz).normalize();
       sunSpr.position.copy(camera.position).addScaledVector(sunDir, 450);
       moonSpr.position.copy(sunSpr.position);
+      if (ocean) {
+        ocean.material.uniforms.uTime.value = now * 0.001;
+        ocean.material.uniforms.uSunDir.value.copy(sunDir);
+      }
 
       cockpit.g.visible = bike && !third;
       const k = Math.tan(camera.fov * Math.PI / 360) / 0.6745; // guidão fixo na tela mesmo com o FOV variando
@@ -3552,6 +3836,7 @@ if ('serviceWorker' in navigator) {
     r3.renderer.domElement.remove();
     camBtn?.remove(); camBtn = null;
     todBtn?.remove(); todBtn = null;
+    scnBtn?.remove(); scnBtn = null;
     document.body.classList.remove('r3d');
     r3 = null;
   }
@@ -3664,6 +3949,13 @@ if ('serviceWorker' in navigator) {
   };
 
   modeSel.onchange = () => setMode(modeSel.value);
+  if (scnSel) {
+    scnSel.value = SCN[scn].key;
+    scnSel.onchange = () => {
+      const i = SCN.findIndex(s => s.key === scnSel.value);
+      if (i >= 0) setScenario(i);
+    };
+  }
   setMode(getMode());
   new MutationObserver(() => {
     if (!document.body.classList.contains('racing')) return disposeRoad3d();
