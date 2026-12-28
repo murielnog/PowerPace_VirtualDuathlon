@@ -1,8 +1,10 @@
-const CACHE = 'powerpace-v1';
-const SHELL = ['./', './index.html', './manifest.json', './powerpace.png', './powerpace.svg'];
+const CACHE = 'powerpace-v41';
+const SHELL = ['./', './index.html', './manifest.json', './powerpace.png', './powerpace.svg', './world-textures.js', './world-biomes.js', './world-props.js', './world-streaming.js', './world-cyclist.js', './world-avatar-look.js', './map3d.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));
+  e.waitUntil(
+    caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})
+  );
   self.skipWaiting();
 });
 
@@ -16,10 +18,15 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // Ignore non-http(s) schemes like chrome-extension
+  if (!req.url.startsWith('http')) return;
+
   e.respondWith(
     fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+      }
       return res;
     }).catch(() => caches.match(req))
   );
