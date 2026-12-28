@@ -119,7 +119,8 @@
     ctx.fillRect(0, 0, W, H);
     bctx.fillStyle = '#808080';
     bctx.fillRect(0, 0, W, H);
-    rctx.fillStyle = '#dadada';
+    // Roughness map calibrado na faixa 0.62–0.94 (evita reflexo azulado artificial)
+    rctx.fillStyle = '#e2e2e2';
     rctx.fillRect(0, 0, W, H);
 
     // Manchas sutis de envelhecimento / desgaste mineral neutro
@@ -132,7 +133,7 @@
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 
-      const rv = 172 + Math.floor(rng() * 54);
+      const rv = 164 + Math.floor(rng() * 68);
       const rg = rctx.createRadialGradient(x, y, 2, x, y, r);
       rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.22)`);
       rg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -140,7 +141,7 @@
       rctx.beginPath(); rctx.arc(x, y, r, 0, Math.PI * 2); rctx.fill();
     }
 
-    // Trilhos de desgaste dos pneus fosco-escuros (roughness 0.62–0.92 evita reflexo azul)
+    // Trilhos de desgaste dos pneus fosco-escuros (roughness 0.62–0.94 evita reflexo azul)
     [W * 0.27, W * 0.73].forEach(cx => {
       const g = ctx.createLinearGradient(cx - 125, 0, cx + 125, 0);
       g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -150,9 +151,9 @@
       ctx.fillRect(cx - 125, 0, 250, H);
 
       const rg = rctx.createLinearGradient(cx - 120, 0, cx + 120, 0);
-      rg.addColorStop(0, 'rgba(218,218,218,0)');
-      rg.addColorStop(0.5, 'rgba(162,162,162,0.84)');
-      rg.addColorStop(1, 'rgba(218,218,218,0)');
+      rg.addColorStop(0, 'rgba(226,226,226,0)');
+      rg.addColorStop(0.5, 'rgba(160,160,160,0.84)');
+      rg.addColorStop(1, 'rgba(226,226,226,0)');
       rctx.fillStyle = rg;
       rctx.fillRect(cx - 120, 0, 240, H);
     });
@@ -181,7 +182,7 @@
       let x = 90 + rng() * (W - 180), y = rng() * H;
       ctx.strokeStyle = 'rgba(16,17,18,0.62)';
       bctx.strokeStyle = 'rgba(92,92,92,0.52)';
-      rctx.strokeStyle = 'rgba(138,138,138,0.72)';
+      rctx.strokeStyle = 'rgba(176,176,176,0.72)';
       ctx.lineWidth = 2.4; bctx.lineWidth = 2.8; rctx.lineWidth = 3.0;
       ctx.beginPath(); bctx.beginPath(); rctx.beginPath();
       ctx.moveTo(x, y); bctx.moveTo(x, y); rctx.moveTo(x, y);
@@ -897,38 +898,39 @@
     rg.addColorStop(0.5, '#7d9e3c');
     rg.addColorStop(1, '#a6c854');
     ctx.strokeStyle = rg;
-    ctx.lineWidth = 11;
-    ctx.beginPath(); ctx.moveTo(W * 0.5, H); ctx.lineTo(W * 0.5, 12); ctx.stroke();
+    ctx.lineWidth = 15;
+    ctx.beginPath(); ctx.moveTo(W * 0.5, H); ctx.lineTo(W * 0.5, 10); ctx.stroke();
 
-    const pairs = 28;
+    const pairs = 25;
     for (let i = 0; i < pairs; i++) {
       const t = i / (pairs - 1); // 0 = base, 1 = ponta
       const y = H - 18 - t * (H - 36);
       const env = Math.sin(Math.pow(t, 0.68) * Math.PI * 0.95);
-      const span = 28 + env * (W * 0.44);
+      const span = 30 + env * (W * 0.43);
       [-1, 1].forEach(side => {
         const tipX = W * 0.5 + side * span;
-        const tipY = y - 12 - (1 - t) * 18 + (rng() - 0.5) * 5;
-        const tone = 0.90 + rng() * 0.22;
+        const tipY = y - 15 - (1 - t) * 18 + (rng() - 0.5) * 5;
+        const tone = 0.92 + rng() * 0.22;
         const lg = ctx.createLinearGradient(W * 0.5, y, tipX, tipY);
         // Verde-tropical exuberante: base clorofila rica -> meio esmeralda viva -> ponta dourada pelo sol da praia
-        lg.addColorStop(0, `rgb(${Math.round(52 * tone)},${Math.round(118 * tone)},${Math.round(28 * tone)})`);
-        lg.addColorStop(0.55, `rgb(${Math.round(92 * tone)},${Math.round(168 * tone)},${Math.round(44 * tone)})`);
-        lg.addColorStop(0.85, `rgb(${Math.round(148 * tone)},${Math.round(208 * tone)},${Math.round(62 * tone)})`);
-        lg.addColorStop(1, `rgb(${Math.round(186 * tone)},${Math.round(226 * tone)},${Math.round(88 * tone)})`);
+        lg.addColorStop(0, `rgb(${Math.round(48 * tone)},${Math.round(116 * tone)},${Math.round(26 * tone)})`);
+        lg.addColorStop(0.50, `rgb(${Math.round(88 * tone)},${Math.round(170 * tone)},${Math.round(42 * tone)})`);
+        lg.addColorStop(0.82, `rgb(${Math.round(142 * tone)},${Math.round(210 * tone)},${Math.round(60 * tone)})`);
+        lg.addColorStop(1, `rgb(${Math.round(190 * tone)},${Math.round(232 * tone)},${Math.round(92 * tone)})`);
         ctx.fillStyle = lg;
+        // Folíolo mais largo e cheio para não sumir no alphaTest à distância
         ctx.beginPath();
-        ctx.moveTo(W * 0.5, y + 7);
-        ctx.quadraticCurveTo(W * 0.5 + side * span * 0.50, y - 12, tipX, tipY);
-        ctx.quadraticCurveTo(W * 0.5 + side * span * 0.54, y + 6, W * 0.5, y - 5);
+        ctx.moveTo(W * 0.5, y + 11);
+        ctx.quadraticCurveTo(W * 0.5 + side * span * 0.48, y - 17, tipX, tipY);
+        ctx.quadraticCurveTo(W * 0.5 + side * span * 0.58, y + 9, W * 0.5, y - 9);
         ctx.closePath();
         ctx.fill();
 
-        bctx.fillStyle = '#d2d2d2';
+        bctx.fillStyle = '#d6d6d6';
         bctx.beginPath();
-        bctx.moveTo(W * 0.5, y + 4);
+        bctx.moveTo(W * 0.5, y + 7);
         bctx.lineTo(tipX, tipY);
-        bctx.lineTo(W * 0.5, y - 4);
+        bctx.lineTo(W * 0.5, y - 7);
         bctx.closePath();
         bctx.fill();
       });

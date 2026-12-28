@@ -26,7 +26,7 @@
     // Exposição global para ACESFilmicToneMapping (balanceada para dia claro contrastado)
     exposureDay: 1.08,
     exposureSunset: 1.08,
-    exposureNight: 1.16,
+    exposureNight: 1.08,
 
     // Iluminação solar cinematográfica (ângulo 3/4 lateral-frontal no dia para iluminar copas, fachadas e projetar sombras na pista)
     sun: {
@@ -46,7 +46,7 @@
     sky: {
       park:     { zenith: [0x1c, 0x5c, 0xba], horizon: [0xb8, 0xd7, 0xf2] },
       mountain: { zenith: [0x2a, 0x69, 0xba], horizon: [0xb8, 0xd4, 0xeb] },
-      coast:    { zenith: [0x16, 0x62, 0xcc], horizon: [0xb2, 0xd8, 0xf2] },
+      coast:    { zenith: [0x11, 0x5e, 0xd0], horizon: [0xb6, 0xdb, 0xf5] },
       sunset:   { zenith: [0x38, 0x42, 0x70], horizon: [0xea, 0x98, 0x62] },
       night:    { zenith: [0x09, 0x10, 0x24], horizon: [0x15, 0x21, 0x3b] }
     }
@@ -450,35 +450,35 @@
     // Litoral: areia dourada viva na praia e falésia de arenito ocre/terracota quente estratificado com restinga no topo
     let cr, cg, cb;
     if (sideDist > 0) {
-      // Lado da praia: areia seca dourada e quente -> areia úmida compactada perto da linha d'água
+      // Lado da praia: areia seca dourada e quente (linear) -> areia úmida compactada perto da linha d'água
       const wet = smoothstep(14, 30, absD);
-      const dryR = 0.82 + nWarm * 0.06 + nPatch * 0.16;
-      const dryG = 0.72 + nWarm * 0.05 + nPatch * 0.14;
-      const dryB = 0.52 + nWarm * 0.04 + nPatch * 0.10;
-      const wetR = 0.54 + nPatch * 0.12;
-      const wetG = 0.46 + nPatch * 0.10;
-      const wetB = 0.34 + nPatch * 0.08;
+      const dryR = 0.58 + nWarm * 0.07 + nPatch * 0.14;
+      const dryG = 0.43 + nWarm * 0.06 + nPatch * 0.11;
+      const dryB = 0.20 + nWarm * 0.04 + nPatch * 0.07;
+      const wetR = 0.23 + nPatch * 0.08;
+      const wetG = 0.17 + nPatch * 0.06;
+      const wetB = 0.085 + nPatch * 0.04;
       cr = lerp(dryR, wetR, wet);
       cg = lerp(dryG, wetG, wet);
       cb = lerp(dryB, wetB, wet);
     } else {
-      // Lado da falésia: areia dourada no sopé -> arenito ocre quente estratificado -> vegetação de restinga no topo
+      // Lado da falésia: areia dourada no sopé -> arenito ocre/terracota estratificado -> restinga verde-oliva no topo
       const cliffVar = Math.sin(s * 0.024 + sideDist * 0.055) * 0.14 + Math.cos(s * 0.058 - sideDist * 0.038) * 0.09;
       const footSand = 1.0 - smoothstep(5.0, 11.5, absD);
-      const topScrub = Math.max(0, Math.min(1, smoothstep(22, 48, absD) + cliffVar));
+      const topScrub = Math.max(0, Math.min(1, smoothstep(24, 50, absD) + cliffVar));
       const strataBand = Math.sin(absD * 0.48 + Math.sin(s * 0.035) * 0.8) * 0.07 + Math.cos(absD * 1.05) * 0.03;
 
-      const rockR = 0.74 + strataBand * 1.15 + nPatch * 0.22;
-      const rockG = 0.54 + strataBand * 0.75 + nPatch * 0.18;
-      const rockB = 0.36 + strataBand * 0.45 + nPatch * 0.12;
+      const rockR = 0.43 + strataBand * 1.25 + nPatch * 0.16;
+      const rockG = 0.25 + strataBand * 0.78 + nPatch * 0.11;
+      const rockB = 0.12 + strataBand * 0.42 + nPatch * 0.07;
 
-      const scrubR = 0.30 + nPatch * 0.20;
-      const scrubG = 0.42 + nPatch * 0.26;
-      const scrubB = 0.18 + nPatch * 0.14;
+      const scrubR = 0.10 + nPatch * 0.07;
+      const scrubG = 0.16 + nPatch * 0.10;
+      const scrubB = 0.045 + nPatch * 0.04;
 
-      const sandR = 0.80 + nWarm * 0.05;
-      const sandG = 0.70 + nWarm * 0.04;
-      const sandB = 0.50 + nWarm * 0.03;
+      const sandR = 0.57 + nWarm * 0.06;
+      const sandG = 0.42 + nWarm * 0.05;
+      const sandB = 0.19 + nWarm * 0.03;
 
       const faceColR = lerp(rockR, scrubR, topScrub);
       const faceColG = lerp(rockG, scrubG, topScrub);
@@ -673,7 +673,7 @@
     );
     out.nightFactor = nightFactor;
     out.sunsetFactor = sunsetFactor;
-    out.cloudCover = 0.36 + weights.mountain * 0.16 - weights.coast * 0.06;
+    out.cloudCover = 0.38 + weights.mountain * 0.08 + weights.coast * 0.08;
     out.envPreset = nightFactor > 0.45 ? 'night' : (sunsetFactor > 0.38 ? 'sunset' : 'day');
     out.phase = phase;
     return out;

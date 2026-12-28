@@ -991,23 +991,40 @@
   }
 
   function createGuardrailGeo() {
-    // Módulo W-beam metálico galvanizado de 5.32 m (leve sobreposição nas juntas em curvas/rampas) com postes ancorados (-0.68 m)
-    const beamMain = new THREE.BoxGeometry(0.11, 0.30, 5.32);
+    // Módulo de guard-rail rodoviário: feixe W-beam galvanizado (5.32 m) + postes de madeira envelhecida ancorados (-0.71 m)
+    const beamParts = [];
+    const beamMain = new THREE.BoxGeometry(0.075, 0.30, 5.32);
     beamMain.translate(-0.04, 0.72, 0);
-    const lipTop = new THREE.BoxGeometry(0.14, 0.045, 5.32);
-    lipTop.translate(-0.02, 0.87, 0);
-    const lipBot = new THREE.BoxGeometry(0.14, 0.045, 5.32);
-    lipBot.translate(-0.02, 0.57, 0);
-    const parts = [beamMain, lipTop, lipBot];
-    [-1.72, 0.0, 1.72].forEach(pz => {
-      const post = new THREE.BoxGeometry(0.10, 1.60, 0.11);
-      post.translate(0.08, 0.11, pz); // ancorado até -0.69m
-      parts.push(post);
-      const spacer = new THREE.BoxGeometry(0.12, 0.26, 0.10);
-      spacer.translate(0.03, 0.72, pz);
-      parts.push(spacer);
+    // Ressalto central do perfil W (dupla ondulação horizontal)
+    const ridge = new THREE.BoxGeometry(0.05, 0.105, 5.32);
+    ridge.translate(-0.09, 0.72, 0);
+    const lipTop = new THREE.BoxGeometry(0.115, 0.048, 5.32);
+    lipTop.translate(-0.02, 0.875, 0);
+    const lipBot = new THREE.BoxGeometry(0.115, 0.048, 5.32);
+    lipBot.translate(-0.02, 0.565, 0);
+    beamParts.push(beamMain, ridge, lipTop, lipBot);
+    // Parafusos de fixação do feixe
+    [-1.72, 0.0, 1.72].forEach(bz => {
+      const bolt = new THREE.CylinderGeometry(0.034, 0.034, 0.03, 6);
+      bolt.rotateZ(Math.PI * 0.5);
+      bolt.translate(-0.12, 0.72, bz);
+      beamParts.push(bolt);
     });
-    return mergeGeos(parts);
+    const beamGeo = mergeGeos(beamParts);
+
+    const postParts = [];
+    [-1.72, 0.0, 1.72].forEach(pz => {
+      const post = new THREE.BoxGeometry(0.15, 1.62, 0.16);
+      post.translate(0.08, 0.10, pz); // ancorado até -0.71m
+      const cap = new THREE.BoxGeometry(0.19, 0.045, 0.20);
+      cap.translate(0.08, 0.935, pz);
+      const spacer = new THREE.BoxGeometry(0.15, 0.22, 0.13);
+      spacer.translate(0.02, 0.72, pz);
+      postParts.push(post, cap, spacer);
+    });
+    const postGeo = mergeGeos(postParts);
+
+    return { beamGeo, postGeo };
   }
 
   function createStoneWallGeo() {
@@ -1072,8 +1089,6 @@
     }
 
     // Cacho de 7 cocos em tons âmbar-esverdeados na base da copa
-    const nutGeoParts = [];
-    const colTmp = new THREE.Color();
     for (let c = 0; c < 7; c++) {
       const a = (c / 7) * Math.PI * 2 + 0.35;
       const nut = new THREE.IcosahedronGeometry(0.20, 1);
@@ -1085,41 +1100,61 @@
       }));
     }
 
-    // O estipe é mantido claro e quente para brilhar ao sol do litoral sem virar silhueta preta
-    const trunkGeo = paintVerts(mergeGeos(trunkParts), (_, y) => {
+    // O estipe é mantido claro e quente para brilhar ao sol do litoral sem virar silhueta preta,
+    // preservando os tons âmbar-esverdeados dos cocos já pintados antes do merge.
+    const trunkMerged = mergeGeos(trunkParts);
+    const tPos = trunkMerged.attributes.position;
+    const tCol = trunkMerged.attributes.color;
+    const trunkCols = new Float32Array(tPos.count * 3);
+    for (let i = 0; i < tPos.count; i++) {
+      const y = tPos.getY(i);
       const ao = y < 0 ? Math.max(0.68, 0.88 + y * 0.12) : (y > totalH - 1.2 ? 0.82 : Math.min(1.08, 0.86 + y * 0.03));
-      return [ao, ao * 0.96, ao * 0.90];
-    });
+      const er = tCol ? tCol.getX(i) : 1;
+      const eg = tCol ? tCol.getY(i) : 1;
+      const eb = tCol ? tCol.getZ(i) : 1;
+      const isNut = !!tCol && (er < 0.98 || eg < 0.98 || eb < 0.98);
+      if (isNut) {
+        trunkCols[i * 3] = er * 0.96;
+        trunkCols[i * 3 + 1] = eg * 0.96;
+        trunkCols[i * 3 + 2] = eb * 0.96;
+      } else {
+        trunkCols[i * 3] = ao;
+        trunkCols[i * 3 + 1] = ao * 0.96;
+        trunkCols[i * 3 + 2] = ao * 0.90;
+      }
+    }
+    trunkMerged.setAttribute('color', new THREE.BufferAttribute(trunkCols, 3));
+    const trunkGeo = trunkMerged;
 
-    // Coroa exuberante de 16 frondas arqueadas em 3 camadas (eretas, abertas e pendentes)
+    // Coroa exuberante de 18 frondas arqueadas em 3 camadas (eretas, abertas e pendentes)
     const frondParts = [];
-    const fronds = 16;
+    const fronds = 18;
     for (let f = 0; f < fronds; f++) {
-      const az = (f / fronds) * Math.PI * 2 + (f % 2) * 0.14;
+      const az = (f / fronds) * Math.PI * 2 + (f % 2) * 0.11;
       const tier = f % 3; // 0 = ereta, 1 = aberta/média, 2 = pendente
-      const reach = tier === 0 ? 3.35 : (tier === 1 ? 4.10 : 3.65);
-      const lift = tier === 0 ? 0.95 : (tier === 1 ? 0.52 : 0.18);
-      const droop = tier === 0 ? 1.05 : (tier === 1 ? 1.45 : 1.75);
+      const reach = tier === 0 ? 3.55 : (tier === 1 ? 4.35 : 3.85);
+      const lift = tier === 0 ? 1.05 : (tier === 1 ? 0.56 : 0.20);
+      const droop = tier === 0 ? 1.08 : (tier === 1 ? 1.50 : 1.82);
 
-      const plane = new THREE.PlaneGeometry(1.08, reach, 2, 6);
+      const plane = new THREE.PlaneGeometry(1.28, reach, 2, 7);
       const pos = plane.attributes.position;
       for (let vi = 0; vi < pos.count; vi++) {
         const px = pos.getX(vi);
         const py = pos.getY(vi) + reach * 0.5; // 0 .. reach ao longo de +Y
         const t = py / reach;
         const archY = lift * Math.sin(t * Math.PI * 0.82) - droop * t * t;
-        const widthTaper = 1.0 - 0.55 * t * t;
-        const vFold = -Math.abs(px) * 0.28;
+        const widthTaper = 1.0 - 0.42 * t * t;
+        const vFold = -Math.abs(px) * 0.34 - t * 0.12;
         pos.setXYZ(vi, px * widthTaper, archY + vFold, py);
       }
       plane.computeVertexNormals();
       plane.rotateY(az);
       plane.translate(prevX, prevY + 0.08, 0);
 
-      // Frondas com matizes verde-tropical vivos e solares
+      // Frondas com matizes verde-tropical vivos e solares (camada interna mais clara)
       frondParts.push(paintVerts(plane, () => {
-        const sh = tier === 0 ? 1.12 : (tier === 1 ? 1.02 : 0.92);
-        return [sh * 0.98, sh * 1.06, sh * 0.92];
+        const sh = tier === 0 ? 1.16 : (tier === 1 ? 1.07 : 0.97);
+        return [sh * 0.98, sh * 1.08, sh * 0.90];
       }));
     }
     const canopyGeo = mergeGeos(frondParts);
@@ -1148,13 +1183,23 @@
     hoodCap.translate(1.36, 5.86, 0);
     const finial = new THREE.SphereGeometry(0.06, 6, 4);
     finial.translate(1.36, 6.00, 0);
-    const cage = new THREE.CylinderGeometry(0.19, 0.14, 0.38, 6);
-    cage.translate(1.36, 5.56, 0);
 
-    poleParts.push(baseFlare, postCol, ringA, ringB, armArch, hoodCap, finial, cage);
+    poleParts.push(baseFlare, postCol, ringA, ringB, armArch, hoodCap, finial);
 
-    // Cúpula interna emissiva da lanterna
-    const glow = new THREE.CylinderGeometry(0.12, 0.09, 0.28, 6);
+    // Armação vazada da lanterna (4 hastes finas + aro inferior) para deixar o domo emissivo visível
+    [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([bx, bz]) => {
+      const bar = new THREE.BoxGeometry(0.024, 0.36, 0.024);
+      bar.translate(1.36 + bx, 5.55, bz);
+      poleParts.push(bar);
+    });
+    const lanternRing = new THREE.TorusGeometry(0.17, 0.02, 4, 8);
+    lanternRing.rotateX(Math.PI * 0.5);
+    lanternRing.translate(1.36, 5.38, 0);
+    poleParts.push(lanternRing);
+
+    // Domo emissivo da lanterna (visível sob o chapéu cônico)
+    const glow = new THREE.SphereGeometry(0.145, 10, 8);
+    glow.scale(1.0, 1.16, 1.0);
     glow.translate(1.36, 5.55, 0);
 
     return { poleGeo: mergeGeos(poleParts), glowGeo: glow };
@@ -1195,6 +1240,16 @@
         metalness: 0.0,
         envMapIntensity: 0.14
       }),
+      palmBark: new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0xd2c2ae).convertSRGBToLinear(),
+        map: texLib.palmBark.map,
+        bumpMap: texLib.palmBark.bumpMap,
+        bumpScale: 0.18,
+        vertexColors: true,
+        roughness: 0.90,
+        metalness: 0.0,
+        envMapIntensity: 0.16
+      }),
       urbanCanopy: sway(new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: texLib.foliage.map,
@@ -1226,9 +1281,11 @@
         alphaTest: 0.45,
         side: THREE.DoubleSide,
         vertexColors: true,
-        roughness: 0.72,
+        emissive: new THREE.Color(0x18240a),
+        emissiveIntensity: 0.22,
+        roughness: 0.68,
         metalness: 0.0,
-        envMapIntensity: 0.24
+        envMapIntensity: 0.20
       }), 0.085, false),
       shrub: sway(new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -1319,16 +1376,17 @@
         metalness: 0.0,
         envMapIntensity: 0.18
       }),
-      coastalRock: srgbMat({
-        color: 0x3b4046,
+      coastalRock: new THREE.MeshStandardMaterial({
+        color: 0xfff2e2,
         map: texLib.rock,
         bumpMap: texLib.rockBump,
-        bumpScale: 0.14,
+        bumpScale: 0.16,
+        normalMap: texLib.rockNormal,
+        normalScale: new THREE.Vector2(0.95, 0.95),
         vertexColors: true,
-        flatShading: true,
-        roughness: 0.84,
-        metalness: 0.04,
-        envMapIntensity: 0.24
+        roughness: 0.90,
+        metalness: 0.0,
+        envMapIntensity: 0.20
       }),
       buildingModern: new THREE.MeshStandardMaterial({
         map: winModern.map,
@@ -1366,7 +1424,9 @@
       }),
       roof: srgbMat({ color: 0x5c6066, roughness: 0.86, metalness: 0.12, envMapIntensity: 0.35 }),
       metalDark: srgbMat({ color: 0x2a313a, roughness: 0.34, metalness: 0.86, envMapIntensity: 1.1 }),
-      steelGalv: srgbMat({ color: 0xcbd2d9, map: texLib.guardrail.map, bumpMap: texLib.guardrail.bumpMap, bumpScale: 0.045, roughness: 0.34, metalness: 0.84, envMapIntensity: 0.90 }),
+      coastIron: srgbMat({ color: 0x23292c, roughness: 0.60, metalness: 0.38, envMapIntensity: 0.42 }),
+      steelGalv: srgbMat({ color: 0xc2c3c1, map: texLib.guardrail.map, bumpMap: texLib.guardrail.bumpMap, bumpScale: 0.045, roughness: 0.66, metalness: 0.18, envMapIntensity: 0.14 }),
+      guardrailPost: srgbMat({ color: 0x8a7b68, bumpMap: texLib.barkBump, bumpScale: 0.08, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.12 }),
       concrete: srgbMat({ color: 0xa29d94, map: texLib.rock, bumpMap: texLib.rockBump, bumpScale: 0.05, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 }),
       sidewalk: srgbMat({ color: 0xbcb7ad, map: texLib.sidewalk.map, bumpMap: texLib.sidewalk.bumpMap, bumpScale: 0.06, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.16 }),
       stoneWall: srgbMat({ color: 0xd4cec2, map: texLib.stoneWall.map, bumpMap: texLib.stoneWall.bumpMap, bumpScale: 0.12, vertexColors: true, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.28 }),

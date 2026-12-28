@@ -726,7 +726,8 @@
     if (!state.renderer || !state.scene || !state.camera) return;
     if (state.composer) {
       if (state.tonePass && state.tonePass.uniforms?.uExposure) {
-        state.tonePass.uniforms.uExposure.value = state.renderer.toneMappingExposure || 1.04;
+        const exp = state.renderer.toneMappingExposure || 1.04;
+        state.tonePass.uniforms.uExposure.value = Math.min(1.10, Math.max(1.04, exp));
       }
       state.composer.render();
     } else {
@@ -840,7 +841,7 @@
         sunInt: 1.35,
         hemiInt: 0.95,
         lampGlow: 0,
-        exposure: 1.05,
+        exposure: 1.08,
         nightFactor: 0,
         sunsetFactor: 0,
         cloudCover: 0.42,
@@ -1233,7 +1234,7 @@
     state.hemi.intensity = atmos.hemiInt;
     state.sun.color.copy(atmos.sunColor);
     state.sun.intensity = atmos.sunInt;
-    state.renderer.toneMappingExposure = atmos.exposure;
+    state.renderer.toneMappingExposure = Math.min(1.10, Math.max(1.04, atmos.exposure));
 
     const ghostState = {
       isBike,

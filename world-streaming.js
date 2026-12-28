@@ -394,24 +394,24 @@
         float disc = smoothstep(0.9985, 0.9995, sunDot) * (1.42 * (1.0 - nightF * 0.45));
         col += sunCol * (mie + halo + disc);
 
-        // Nuvens cumulus volumétricas esculpidas em 2 camadas FBM com bordas prateadas
+        // Nuvens cumulus volumosas esculpidas em 3 camadas FBM com topos brancos e base azul-acinzentada
         if (dir.y > 0.015) {
-          vec2 cuv = dir.xz / (dir.y + 0.21);
-          float c1 = ppFbm(cuv * 0.68 + vec2(1.4, -0.8));
-          float c2 = ppFbm(cuv * 1.92 + vec2(-3.2, 2.1));
-          float c3 = ppFbm(cuv * 3.85 + vec2(5.1, 1.4));
-          float cShape = c1 * 0.64 + c2 * 0.28 + c3 * 0.14;
-          float thresh = 0.58 - cloudCover * 0.22;
-          float density = clamp(cShape - thresh, 0.0, 1.0);
-          float cloudAlpha = smoothstep(0.01, 0.16, density) * smoothstep(0.015, 0.14, dir.y) * 0.96;
+          vec2 cuv = dir.xz / (dir.y * 1.08 + 0.17);
+          float c1 = ppFbm(cuv * 0.50 + vec2(1.4, -0.8));
+          float c2 = ppFbm(cuv * 1.42 + vec2(-3.2, 2.1));
+          float c3 = ppFbm(cuv * 3.10 + vec2(5.1, 1.4));
+          float cShape = c1 * 0.60 + c2 * 0.27 + c3 * 0.13;
+          float thresh = 0.56 - cloudCover * 0.20;
+          float density = clamp((cShape - thresh) / 0.24, 0.0, 1.0);
+          float cloudAlpha = smoothstep(0.04, 0.45, density) * smoothstep(0.02, 0.10, dir.y) * 0.96;
 
-          vec2 sunStep = sunDir.xz * 0.085;
-          float cSun = ppFbm((cuv + sunStep) * 0.68 + vec2(1.4, -0.8));
-          float rim = clamp((c1 - cSun) * 4.9 + 0.58 + (c3 - 0.5) * 0.22, 0.22, 1.0);
-          float silverLining = pow(sunDot, 5.0) * (1.0 - smoothstep(0.08, 0.30, density)) * 0.36;
+          vec2 sunStep = sunDir.xz * 0.075;
+          float cSun = ppFbm((cuv + sunStep) * 0.50 + vec2(1.4, -0.8));
+          float rim = clamp((c1 - cSun) * 7.2 + 0.64 + (c3 - 0.5) * 0.26, 0.16, 1.0);
+          float silverLining = pow(sunDot, 5.0) * (1.0 - smoothstep(0.06, 0.26, density)) * 0.42;
 
-          vec3 cloudShadow = mix(horizonCol * 0.66, zenithCol * 0.56, 0.44);
-          vec3 cloudLit = mix(vec3(0.99, 0.995, 1.0), sunCol * 1.12, 0.34 + pow(sunDot, 3.5) * 0.46) + vec3(silverLining);
+          vec3 cloudShadow = mix(horizonCol * 0.62, mix(zenithCol, vec3(0.30, 0.38, 0.52), 0.55), 0.55);
+          vec3 cloudLit = mix(vec3(0.99, 0.995, 1.0), sunCol * 1.16, 0.30 + pow(sunDot, 3.0) * 0.42) + vec3(silverLining);
           if (nightF > 0.1) {
             cloudShadow = mix(cloudShadow, vec3(0.03, 0.05, 0.10), nightF);
             cloudLit = mix(cloudLit, vec3(0.16, 0.21, 0.33), nightF);
@@ -507,14 +507,14 @@
       normalMap: texLib.asphalt.normalMap,
       normalScale: new THREE.Vector2(0.62, 0.62),
       roughnessMap: texLib.asphalt.roughnessMap,
-      roughness: 0.78,
+      roughness: 1.0,
       metalness: 0.01,
-      envMapIntensity: 0.22,
+      envMapIntensity: 0.25,
       polygonOffset: true,
       polygonOffsetFactor: STREAM_ART_CONFIG.roadPolygonOffset,
       polygonOffsetUnits: STREAM_ART_CONFIG.roadPolygonOffsetUnits
     });
-    roadMat.customProgramCacheKey = () => 'pp_road_coast_sand_v2';
+    roadMat.customProgramCacheKey = () => 'pp_road_coast_sand_v4';
     roadMat.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -545,8 +545,8 @@
              float edgeDist = abs(vRoadUv.x - 0.5) * 2.0;
              float sandGutter = smoothstep(0.74, 0.99, edgeDist);
              float sandNoise = fract(sin(dot(vRoadUv * vec2(22.0, 110.0), vec2(12.9898, 78.233))) * 43758.5453);
-             vec3 sandColor = mix(vec3(0.72, 0.62, 0.44), vec3(0.84, 0.76, 0.58), sandNoise);
-             float sandAmount = sandGutter * (0.38 + 0.38 * sandNoise) * vRoadBiome.z;
+             vec3 sandColor = mix(vec3(0.46, 0.34, 0.18), vec3(0.62, 0.48, 0.27), sandNoise);
+             float sandAmount = sandGutter * (0.34 + 0.36 * sandNoise) * vRoadBiome.z;
              diffuseColor.rgb = mix(diffuseColor.rgb, sandColor, sandAmount);
            }`
         );
@@ -634,7 +634,7 @@
       metalness: 0.0,
       envMapIntensity: 0.16
     });
-    terMat.customProgramCacheKey = () => 'pp_ter_splat_v12_mtn';
+    terMat.customProgramCacheKey = () => 'pp_ter_splat_v14_coast';
     terMat.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -752,33 +752,38 @@
            if (vTerBiome.z > 0.02) {
              float coastW = vTerBiome.z;
              float slope = vTerDetail.z;
-             float isCliffSide = smoothstep(-2.0, -8.5, mCoord.x);
+             float isCliffSide = 1.0 - smoothstep(-9.5, -3.5, mCoord.x);
 
-             // Estratificação geológica da falésia (veios horizontais em terracota e calcário quente)
+             // Estratificação geológica da falésia (veios horizontais em terracota e calcário quente; cores lineares)
              float strataW = nMacro * 3.2 + nMid * 1.6;
-             float strataMain = terNoise(vec2(mCoord.y * 0.18, vTerDetail.w * 0.55 + strataW));
-             float strataFine = terNoise(vec2(mCoord.y * 0.65 - mCoord.x * 0.22, vTerDetail.w * 1.45 + strataW * 0.7));
-             vec3 terraCotta = mix(vec3(0.50, 0.30, 0.19), vec3(0.72, 0.46, 0.30), strataMain);
-             vec3 limestone = mix(vec3(0.64, 0.56, 0.44), vec3(0.80, 0.72, 0.56), strataFine);
-             vec3 cliffRock = mix(terraCotta, limestone, clamp(nMid * 0.58 + nMicro * 0.42, 0.0, 1.0));
+             float strataMain = terNoise(vec2(mCoord.y * 0.16, vTerDetail.w * 0.62 + strataW));
+             float strataFine = terNoise(vec2(mCoord.y * 0.60 - mCoord.x * 0.20, vTerDetail.w * 1.55 + strataW * 0.7));
+             float strataLayer = terNoise(vec2(mCoord.y * 0.05 + strataW * 0.08, vTerDetail.w * 2.35));
+             vec3 terraCotta = mix(vec3(0.22, 0.075, 0.028), vec3(0.47, 0.19, 0.070), clamp(strataMain * 0.72 + strataLayer * 0.28, 0.0, 1.0));
+             vec3 limestone = mix(vec3(0.38, 0.26, 0.135), vec3(0.63, 0.47, 0.275), clamp(strataFine * 0.68 + strataLayer * 0.32, 0.0, 1.0));
+             vec3 cliffRock = mix(terraCotta, limestone, smoothstep(0.34, 0.68, nMid * 0.48 + strataFine * 0.52));
+             cliffRock *= 0.86 + 0.26 * smoothstep(0.25, 0.75, strataLayer);
 
-             // Inclinação íngreme (normal.y <= 0.72) vs encosta suave
-             float cliffSlope = smoothstep(0.78, 0.46, slope);
-             float cliffMask = clamp(cliffSlope * 1.15 + (1.0 - slope) * 0.35, 0.0, 1.0) * isCliffSide;
+             // Rocha exposta em faces íngremes (normal.y baixo) e faixas da parede da falésia; areia nas encostas suaves
+             float cliffSlope = 1.0 - smoothstep(0.70, 0.97, slope);
+             float cliffWall = smoothstep(8.0, 12.5, -mCoord.x) * (1.0 - smoothstep(34.0, 48.0, -mCoord.x));
+             float rockPatch = smoothstep(0.28, 0.66, nMid * 0.52 + strataMain * 0.48);
+             float cliffMask = clamp(cliffSlope * 1.20 + cliffWall * (0.32 + 0.58 * rockPatch), 0.0, 1.0) * isCliffSide;
 
-             // Areia dourada seca na praia alta e areia úmida compactada perto da água
-             vec3 goldenSand = mix(vec3(0.76, 0.66, 0.44), vec3(0.85, 0.75, 0.53), nMid);
-             vec3 dampSand = mix(vec3(0.44, 0.37, 0.26), vec3(0.52, 0.43, 0.31), nMicro);
-             float wetBeach = smoothstep(18.0, 68.0, mCoord.x);
+             // Areia dourada seca na praia alta e areia úmida compactada perto da água (linear)
+             vec3 goldenSand = mix(vec3(0.46, 0.30, 0.125), vec3(0.64, 0.45, 0.205), nMid);
+             vec3 dampSand = mix(vec3(0.21, 0.15, 0.080), vec3(0.32, 0.24, 0.13), nMicro);
+             float wetBeach = smoothstep(16.0, 64.0, mCoord.x);
              vec3 beachSand = mix(goldenSand, dampSand, wetBeach);
 
-             // Vegetação de restinga verde-oliva no topo das falésias
-             vec3 restingaScrub = mix(vec3(0.28, 0.36, 0.16), vec3(0.38, 0.46, 0.22), nMacro);
-             float ridgeScrub = smoothstep(0.70, 0.88, slope) * smoothstep(14.0, 32.0, -mCoord.x);
+             // Vegetação de restinga verde-oliva em manchas no topo e nas bordas suaves da falésia
+             vec3 restingaScrub = mix(vec3(0.080, 0.120, 0.028), vec3(0.175, 0.225, 0.062), clamp(nMacro * 0.6 + nMid * 0.4, 0.0, 1.0));
+             float scrubPatch = smoothstep(0.38, 0.68, nMacro * 0.60 + nMid * 0.40);
+             float ridgeScrub = scrubPatch * smoothstep(13.0, 28.0, -mCoord.x) * (1.0 - cliffSlope * 0.55);
 
-             vec3 coastCol = mix(beachSand, restingaScrub, ridgeScrub * 0.75);
-             coastCol = mix(coastCol, cliffRock, cliffMask);
-             coastCol *= clamp(terMapTex * 1.35, vec3(0.62), vec3(1.32));
+             vec3 coastCol = mix(beachSand, restingaScrub, ridgeScrub * 0.72 * isCliffSide);
+             coastCol = mix(coastCol, cliffRock, cliffMask * (1.0 - ridgeScrub * 0.42));
+             coastCol *= clamp(terMapTex * 1.22, vec3(0.60), vec3(1.22));
 
              diffuseColor.rgb = mix(diffuseColor.rgb, coastCol, coastW * natMask);
            }
@@ -828,14 +833,14 @@
       uTime: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, -0.5).normalize() },
       uSunColor: { value: new THREE.Color(0xfff1cf).convertSRGBToLinear() },
-      uZenithColor: { value: new THREE.Color(0x1662cc).convertSRGBToLinear() },
-      uSkyColor: { value: new THREE.Color(0xb2d8f2).convertSRGBToLinear() },
-      uDeepColor: { value: new THREE.Color(0x063168).convertSRGBToLinear() },
-      uShallowColor: { value: new THREE.Color(0x0ec4b8).convertSRGBToLinear() },
+      uZenithColor: { value: new THREE.Color(0x115ed0).convertSRGBToLinear() },
+      uSkyColor: { value: new THREE.Color(0xb6dbf5).convertSRGBToLinear() },
+      uDeepColor: { value: new THREE.Color(0x052a63).convertSRGBToLinear() },
+      uShallowColor: { value: new THREE.Color(0x12c2b2).convertSRGBToLinear() },
       uFogColor: { value: new THREE.Color(0xb8def6).convertSRGBToLinear() },
       uFogDensity: { value: 0.00048 },
       uNightFactor: { value: 0 },
-      uCloudCover: { value: 0.36 }
+      uCloudCover: { value: 0.52 }
     };
     const waterMat = new THREE.ShaderMaterial({
       uniforms: waterUniforms,
@@ -872,18 +877,18 @@
         ${GLSL_SKY_FBM}
         void main() {
           vec3 V = normalize(cameraPosition - vWorldPos);
-          // Ondulações multi-escala orgânicas do oceano
+          // Ondulações multi-escala orgânicas do oceano (cristas mais vivas para reflexos solares)
           vec2 wp2 = vWorldPos.xz;
-          float nx = sin(wp2.x * 0.72 + wp2.y * 0.34 + uTime * 1.15) * 0.042
-                   + cos(wp2.y * 1.38 - wp2.x * 0.52 - uTime * 0.85) * 0.032
-                   + sin(wp2.x * 3.10 + wp2.y * 2.40 + uTime * 1.75) * 0.016;
-          float nz = cos(wp2.y * 0.88 - wp2.x * 0.38 + uTime * 0.98) * 0.042
-                   + sin(wp2.x * 1.48 + wp2.y * 0.64 + uTime * 0.74) * 0.032
-                   + cos(wp2.y * 2.95 - wp2.x * 2.15 - uTime * 1.60) * 0.016;
+          float nx = sin(wp2.x * 0.72 + wp2.y * 0.34 + uTime * 1.15) * 0.068
+                   + cos(wp2.y * 1.38 - wp2.x * 0.52 - uTime * 0.85) * 0.048
+                   + sin(wp2.x * 3.10 + wp2.y * 2.40 + uTime * 1.75) * 0.026;
+          float nz = cos(wp2.y * 0.88 - wp2.x * 0.38 + uTime * 0.98) * 0.068
+                   + sin(wp2.x * 1.48 + wp2.y * 0.64 + uTime * 0.74) * 0.048
+                   + cos(wp2.y * 2.95 - wp2.x * 2.15 - uTime * 1.60) * 0.026;
           vec3 N = normalize(vec3(nx, 1.0, nz));
 
-          float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
-          float deepMix = smoothstep(11.0, 78.0, abs(vShoreDist));
+          float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.4);
+          float deepMix = smoothstep(10.0, 82.0, abs(vShoreDist));
           vec3 waterBody = mix(uShallowColor, uDeepColor, deepMix);
 
           vec3 sunD = normalize(uSunDir);
@@ -891,21 +896,26 @@
           R.y = max(0.03, R.y);
           vec3 skyRefl = ppEvalSkyColor(R, uZenithColor, uSkyColor, sunD, uSunColor, uNightFactor, uCloudCover);
 
-          vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.88 + 0.10, 0.0, 0.95));
+          // Fresnel contido para preservar a cor turquesa/azul-profunda do mar em ângulos rasantes
+          vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.56 + 0.06, 0.0, 0.78));
           vec3 H = normalize(sunD + V);
-          float specSharp = pow(max(dot(N, H), 0.0), 220.0) * 2.4;
-          float specSheen = pow(max(dot(N, H), 0.0), 38.0) * 0.35;
+          float specSharp = pow(max(dot(N, H), 0.0), 240.0) * 3.2;
+          float specSheen = pow(max(dot(N, H), 0.0), 42.0) * 0.42;
           col += uSunColor * (specSharp + specSheen);
 
-          // Linha de arrebentação e espuma orgânica ondulante junto à beira da praia
+          // Arrebentação: espuma branca na linha d'água e faixas de ondas quebrando mais ao largo
           float shoreDistAbs = abs(vShoreDist);
           float surfWave = sin(shoreDistAbs * 0.42 - uTime * 1.6 + vWorldPos.z * 0.08) * 0.5 + 0.5;
           float surfWash = sin(shoreDistAbs * 0.88 - uTime * 2.2) * 0.5 + 0.5;
-          float surfLine = smoothstep(0.48, 0.82, surfWave * 0.7 + surfWash * 0.3) * smoothstep(36.0, 11.0, shoreDistAbs);
-          float beachContact = smoothstep(16.5, 11.5, shoreDistAbs);
-          float totalFoam = clamp(surfLine * 0.75 + beachContact * 0.55, 0.0, 1.0);
-          vec3 foamColor = vec3(0.96, 0.98, 1.0);
-          col = mix(col, foamColor, totalFoam * 0.78);
+          float shoreNear = 1.0 - smoothstep(11.0, 42.0, shoreDistAbs);
+          float surfLine = smoothstep(0.44, 0.80, surfWave * 0.68 + surfWash * 0.32) * shoreNear;
+          float beachContact = 1.0 - smoothstep(10.8, 18.5, shoreDistAbs);
+          float breakersZone = smoothstep(26.0, 38.0, shoreDistAbs) * (1.0 - smoothstep(74.0, 108.0, shoreDistAbs));
+          float breakersPhase = sin(shoreDistAbs * 0.20 - uTime * 1.15 + sin(vWorldPos.z * 0.06) * 1.7) * 0.5 + 0.5;
+          float breakers = smoothstep(0.68, 0.96, breakersPhase) * breakersZone;
+          float totalFoam = clamp(surfLine * 0.82 + beachContact * 0.68 + breakers * 0.66, 0.0, 1.0);
+          vec3 foamColor = vec3(0.96, 0.985, 1.0);
+          col = mix(col, foamColor, totalFoam * 0.88);
 
           float dist = length(cameraPosition - vWorldPos);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
@@ -932,8 +942,8 @@
       urbanCrown: 340,
       pineTrunk: 540,
       pineTop: 540,
-      palmTrunk: 240,
-      palmCrown: 240,
+      palmTrunk: 340,
+      palmCrown: 340,
       grass: 2050,
       parkLawn: 3800,
       serraSoil: 1150,
@@ -953,6 +963,7 @@
       benchMetal: 64,
       drainGrate: 90,
       guardrail: 420,
+      guardrailPost: 420,
       stoneWall: 260,
       ironFence: 140,
       boardwalkRail: 96,
@@ -1095,7 +1106,9 @@
     const gForestSoil = P.createForestSoilGeo();
     const gBrokenBranch = P.createBrokenBranchGeo();
     const gShrub = P.createShrubGeo();
-    const gGuardrail = P.createGuardrailGeo();
+    const guardrailKit = P.createGuardrailGeo();
+    const gGuardrail = guardrailKit.beamGeo;
+    const gGuardrailPost = guardrailKit.postGeo;
     const gStoneWall = P.createStoneWallGeo();
     const gIronFence = P.createIronFenceGeo();
     const gDelineator = P.createDelineatorGeo();
@@ -1219,12 +1232,13 @@
       buildingRoof: makePool(buildingKit.roofGeo, mats.roof, MAX.buildingRoof, false, false),
       lampPole: makePool(streetLampKit.poleGeo, mats.metalDark, MAX.lampPole, true, false),
       lampGlow: makePool(streetLampKit.glowGeo, mats.lampGlow, MAX.lampGlow, false, false),
-      coastLampPole: makePool(coastLampKit.poleGeo, mats.woodWeathered, MAX.coastLampPole, true, false),
+      coastLampPole: makePool(coastLampKit.poleGeo, mats.coastIron, MAX.coastLampPole, true, false),
       coastLampGlow: makePool(coastLampKit.glowGeo, mats.coastLampGlow, MAX.coastLampGlow, false, false),
       benchWood: makePool(benchKit.woodGeo, mats.wood, MAX.benchWood, true, false),
       benchMetal: makePool(benchKit.metalGeo, mats.metalDark, MAX.benchMetal, true, false),
       drainGrate: makePool(gDrain, mats.drain, MAX.drainGrate, false, false),
       guardrail: makePool(gGuardrail, mats.steelGalv, MAX.guardrail, true, false),
+      guardrailPost: makePool(gGuardrailPost, mats.guardrailPost, MAX.guardrailPost, true, false),
       stoneWall: makePool(gStoneWall, mats.stoneWall, MAX.stoneWall, true, true),
       ironFence: makePool(gIronFence, mats.ironFence, MAX.ironFence, true, false),
       boardwalkRail: makePool(boardwalkKit.woodGeo, mats.woodWeathered, MAX.boardwalkRail, true, false),
@@ -1690,23 +1704,98 @@
 
         // Litoral / Mirante: palmeiras realistas curvadas com casca anelada e copa tropical sunlit
         if (!onBridge && weights.coast > 0.08) {
-          for (let k = 0; k < 5; k++) {
-            if (B.hash(ck * 27 + k * 5.1) > weights.coast * 0.92) continue;
+          for (let k = 0; k < 9; k++) {
+            if (B.hash(ck * 27 + k * 5.1) > weights.coast * 0.94) continue;
             const sLoc = baseS + B.hash(ck * 43 + k) * CHUNK_SIZE;
-            const side = B.hash(ck * 17 + k) < 0.65 ? 1 : -1;
-            const absSd = 7.8 + Math.pow(B.hash(ck * 73 + k), STREAM_ART_CONFIG.nearBiasPower * 0.65) * (side > 0 ? 15 : 24);
+            const side = B.hash(ck * 17 + k) < 0.54 ? -1 : 1;
+            const absSd = 7.0 + Math.pow(B.hash(ck * 73 + k), 1.25) * (side > 0 ? 11.5 : 21.0);
             if (absSd > PC.lodMidMax) continue;
             const sd = side * absSd;
-            const sc = 0.88 + B.hash(ck * 31 + k) * 0.55;
+            const sc = 0.88 + B.hash(ck * 31 + k) * 0.68;
             const gy = sampleBakedMeshY(sLoc, sd) + PC.anchorTree;
-            const ry = (B.hash(ck * 67 + k) - 0.5) * 0.75;
+            const ry = (B.hash(ck * 67 + k) - 0.5) * 0.85;
             const rx = (B.hash(ck * 69 + k) - 0.5) * TILT_MAX;
             const rz = (B.hash(ck * 71 + k) - 0.5) * TILT_MAX;
             const tint = B.hash(ck * 53 + k);
             // Copas de palmeiras tropicais vibrantes e iluminadas pelo sol
-            tmpC.setHSL(0.24 + tint * 0.04, 0.20, 0.88 + tint * 0.10).convertSRGBToLinear();
+            tmpC.setHSL(0.22 + tint * 0.05, 0.34, 0.82 + tint * 0.10).convertSRGBToLinear();
             addItem('palmTrunk', sLoc, sd, gy, rx, ry, rz, sc, sc, sc, 1, 1, 1);
             addItem('palmCrown', sLoc, sd, gy, rx, ry, rz, sc, sc, sc, tmpC.r, tmpC.g, tmpC.b);
+          }
+
+          // Afloramentos de arenito/terracota estratificados encaixados na parede da falésia
+          for (let cf = 0; cf < 2; cf++) {
+            if (B.hash(ck * 351 + cf * 9.7) > weights.coast * 0.86) continue;
+            const sLoc = baseS + (cf * 0.42 + B.hash(ck * 353 + cf) * 0.38) * CHUNK_SIZE;
+            const absSd = 11.0 + Math.pow(B.hash(ck * 355 + cf), 1.1) * 18.0;
+            if (absSd > PC.lodMidMax) continue;
+            const sd = -absSd;
+            const sc = 0.72 + B.hash(ck * 357 + cf) * 0.64;
+            const sx = sc * (1.0 + B.hash(ck * 359 + cf) * 0.35);
+            const sy = sc * (0.80 + B.hash(ck * 361 + cf) * 0.42);
+            const sz = sc * (0.92 + B.hash(ck * 363 + cf) * 0.30);
+            const yC = sampleBakedMeshY(sLoc, sd);
+            const yIn = sampleBakedMeshY(sLoc, sd + 2.2);
+            const yOut = sampleBakedMeshY(sLoc, sd - 2.2);
+            const anchorY = Math.min(yC, yIn, yOut) - 0.58;
+            const ry = (B.hash(ck * 365 + cf) - 0.5) * 1.1 + (cf ? Math.PI * 0.5 : 0);
+            const slopeTilt = Math.max(-0.32, Math.min(0.32, Math.atan2((yOut - yIn) * 0.5, 2.2) * 0.45));
+            tmpC.setRGB(1.0, 0.87, 0.72).convertSRGBToLinear();
+            addItem((ck + cf) % 2 === 0 ? 'cliffA' : 'cliffB', sLoc, sd, anchorY, 0, ry, slopeTilt, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b);
+          }
+
+          // Blocos de arenito arredondados (boulders) espalhados pela falésia e praia
+          for (let cb = 0; cb < 3; cb++) {
+            if (B.hash(ck * 381 + cb * 6.3) > weights.coast * 0.90) continue;
+            const sLoc = baseS + B.hash(ck * 383 + cb) * CHUNK_SIZE;
+            const side = cb === 0 ? 1 : -1;
+            const absSd = side > 0
+              ? 15.0 + B.hash(ck * 385 + cb) * 14.0
+              : 7.4 + Math.pow(B.hash(ck * 387 + cb), 1.15) * 21.0;
+            if (absSd > PC.lodMidMax) continue;
+            const sd = side * absSd;
+            const baseSc = 0.85 + B.hash(ck * 389 + cb) * 1.10;
+            const sx = baseSc * (0.90 + B.hash(ck * 391 + cb) * 0.42);
+            const sy = baseSc * (0.66 + B.hash(ck * 393 + cb) * 0.50);
+            const sz = baseSc * (0.88 + B.hash(ck * 395 + cb) * 0.38);
+            const yC = sampleBakedMeshY(sLoc, sd);
+            const yIn = sampleBakedMeshY(sLoc, sd - side * sx * 0.9);
+            const yOut = sampleBakedMeshY(sLoc, sd + side * sx * 0.9);
+            const anchorY = Math.min(yC, yIn, yOut) + PC.anchorRock * 1.25;
+            const slopeTilt = Math.max(-0.38, Math.min(0.38, Math.atan2((yOut - yIn) * side, Math.max(1.6, sx * 1.9)) * 0.55));
+            tmpC.setRGB(0.99, 0.90, 0.82).convertSRGBToLinear();
+            addItem(COAST_ROCK_POOLS[(ck + cb) % COAST_ROCK_POOLS.length], sLoc, sd, anchorY, 0, B.hash(ck * 397 + cb) * Math.PI * 2, -side * slopeTilt, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b);
+          }
+
+          // Capim costeiro e arbustos de restinga (alpha-tested) na base da falésia e transição da praia
+          if (weights.coast > 0.25) {
+            for (let cg = 0; cg < 14; cg++) {
+              if (B.hash(ck * 301 + cg * 3.7) > weights.coast * 0.94) continue;
+              const sLoc = baseS + B.hash(ck * 303 + cg) * CHUNK_SIZE;
+              const side = (cg % 4 === 0) ? 1 : -1; // maioria na base da falésia; alguns tufos na transição da areia
+              const absSd = side < 0
+                ? 5.85 + Math.pow(B.hash(ck * 307 + cg), 1.35) * 8.6
+                : 6.20 + Math.pow(B.hash(ck * 309 + cg), 1.45) * 7.6;
+              const sd = side * absSd;
+              const sc = 0.76 + B.hash(ck * 311 + cg) * 0.72;
+              const tint = B.hash(ck * 313 + cg);
+              // Verde-oliva/dourado de restinga
+              tmpC.setHSL(0.15 + tint * 0.07, 0.30, 0.72 + tint * 0.14).convertSRGBToLinear();
+              addItem('grass', sLoc, sd, sampleBakedMeshY(sLoc, sd) - 0.07, 0, B.hash(ck * 317 + cg) * Math.PI * 2, 0, sc, sc * (0.90 + B.hash(ck * 319 + cg) * 0.45), sc, tmpC.r, tmpC.g, tmpC.b);
+            }
+            for (let cs = 0; cs < 6; cs++) {
+              if (B.hash(ck * 331 + cs * 5.3) > weights.coast * 0.94) continue;
+              const sLoc = baseS + B.hash(ck * 333 + cs) * CHUNK_SIZE;
+              const side = B.hash(ck * 335 + cs) > 0.30 ? -1 : 1;
+              const absSd = side < 0
+                ? 8.20 + B.hash(ck * 337 + cs) * 11.5
+                : 7.80 + B.hash(ck * 337 + cs) * 5.2;
+              const sd = side * absSd;
+              const sc = 0.72 + B.hash(ck * 339 + cs) * 0.62;
+              const tint = B.hash(ck * 341 + cs);
+              tmpC.setHSL(0.20 + tint * 0.05, 0.28, 0.70 + tint * 0.14).convertSRGBToLinear();
+              addItem('shrub', sLoc, sd, sampleBakedMeshY(sLoc, sd) + PC.anchorStatic, 0, B.hash(ck * 343 + cs) * Math.PI * 2, 0, sc, sc * 0.82, sc, tmpC.r, tmpC.g, tmpC.b);
+            }
           }
         }
 
@@ -2105,7 +2194,7 @@
           buildingModern: 0, buildingClassic: 0, buildingDistant: 0, buildingRoof: 0,
           lampPole: 0, lampGlow: 0, coastLampPole: 0, coastLampGlow: 0,
           benchWood: 0, benchMetal: 0,
-          drainGrate: 0, guardrail: 0, stoneWall: 0, ironFence: 0, boardwalkRail: 0,
+          drainGrate: 0, guardrail: 0, guardrailPost: 0, stoneWall: 0, ironFence: 0, boardwalkRail: 0,
           delineator: 0, sideStreet: 0,
           signCurve: 0, signRoute: 0, bridgePier: 0, bridgeRail: 0,
           rockA: 0, rockB: 0, rockC: 0, rockCoastA: 0, rockCoastB: 0, rockCoastC: 0, rockCoast: 0, cliffA: 0, cliffB: 0, brokenBranch: 0
@@ -2201,6 +2290,9 @@
                 _dummy.updateMatrix();
                 if (cIdx.guardrail < MAX.guardrail) {
                   pools.guardrail.setMatrixAt(cIdx.guardrail++, _dummy.matrix);
+                }
+                if (cIdx.guardrailPost < MAX.guardrailPost) {
+                  pools.guardrailPost.setMatrixAt(cIdx.guardrailPost++, _dummy.matrix);
                 }
               }
             }
@@ -2445,16 +2537,16 @@
         waterUniforms.uFogColor.value.copy(atmos.fog);
         waterUniforms.uFogDensity.value = atmos.fogDensity;
         waterUniforms.uNightFactor.value = nf;
-        waterUniforms.uCloudCover.value = atmos.cloudCover != null ? atmos.cloudCover : 0.36;
+        waterUniforms.uCloudCover.value = atmos.cloudCover != null ? atmos.cloudCover : 0.52;
         waterUniforms.uDeepColor.value.setRGB(
-          0.02 * (1 - nf * 0.70),
-          0.18 * (1 - nf * 0.80),
-          0.46 * (1 - nf * 0.70)
+          0.015 * (1 - nf * 0.70),
+          0.19 * (1 - nf * 0.80),
+          0.50 * (1 - nf * 0.70)
         ).convertSRGBToLinear();
         waterUniforms.uShallowColor.value.setRGB(
-          (0.05 + sf * 0.10) * (1 - nf * 0.75),
-          0.78 * (1 - nf * 0.80),
-          0.74 * (1 - nf * 0.70)
+          (0.04 + sf * 0.10) * (1 - nf * 0.75),
+          0.76 * (1 - nf * 0.80),
+          0.70 * (1 - nf * 0.70)
         ).convertSRGBToLinear();
       }
 
