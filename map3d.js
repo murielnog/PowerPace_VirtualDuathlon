@@ -740,18 +740,18 @@
     pmrem.compileCubemapShader?.();
     const presets = {
       day: {
-        zenith: [0.10, 0.36, 0.78],
-        horizon: [0.72, 0.84, 0.95],
-        ground: [0.16, 0.24, 0.10],
-        sun: [6.2, 5.8, 4.9],
+        zenith: [0.18, 0.37, 0.70],
+        horizon: [0.88, 0.80, 0.64],
+        ground: [0.22, 0.18, 0.09],
+        sun: [7.4, 6.2, 4.2],
         sunDir: [0.78, 0.53, 0.35],
         sunRadius: 4.2
       },
       sunset: {
-        zenith: [0.18, 0.22, 0.48],
-        horizon: [0.95, 0.50, 0.22],
-        ground: [0.18, 0.14, 0.11],
-        sun: [6.8, 3.8, 1.4],
+        zenith: [0.20, 0.20, 0.40],
+        horizon: [0.98, 0.48, 0.18],
+        ground: [0.20, 0.14, 0.10],
+        sun: [7.6, 3.5, 1.0],
         sunDir: [0.72, 0.35, -0.45],
         sunRadius: 5.8
       },
@@ -981,11 +981,11 @@
         640
       );
 
-      const hemi = new THREE.HemisphereLight(0x7abaff, 0x455430, 0.78);
+      const hemi = new THREE.HemisphereLight(0xd4d4c2, 0x6b5a33, 0.76);
       scene.add(hemi);
 
       const fr = RENDER_ART_CONFIG.shadowFrustum;
-      const sun = new THREE.DirectionalLight(0xfff2d9, 3.05);
+      const sun = new THREE.DirectionalLight(0xffdba0, 3.15);
       sun.castShadow = !isSw;
       sun.shadow.mapSize.set(RENDER_ART_CONFIG.shadowMapSize, RENDER_ART_CONFIG.shadowMapSize);
       sun.shadow.camera.near = RENDER_ART_CONFIG.shadowNear;

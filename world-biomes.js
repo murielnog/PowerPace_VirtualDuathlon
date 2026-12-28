@@ -28,26 +28,26 @@
     exposureSunset: 1.08,
     exposureNight: 1.08,
 
-    // Iluminação solar cinematográfica (ângulo 3/4 lateral-frontal no dia para iluminar copas, fachadas e projetar sombras na pista)
+    // Iluminação solar cinematográfica (sol dourado quente em todos os biomas; ângulo 3/4 lateral-frontal)
     sun: {
-      day:    { pos: [115, 78, 52],   color: [1.00, 0.95, 0.85], intensity: 3.05 },
-      sunset: { pos: [-148, 30, -44], color: [1.00, 0.58, 0.26], intensity: 3.15 },
+      day:    { pos: [115, 78, 52],   color: [1.00, 0.86, 0.58], intensity: 3.15 },
+      sunset: { pos: [-148, 30, -44], color: [1.00, 0.50, 0.16], intensity: 3.25 },
       night:  { pos: [-78, 138, -36], color: [0.62, 0.74, 0.95], intensity: 0.86 }
     },
 
-    // HemisphereLight: céu azul claro / rebote verde-quente do solo (impede encostas sombreadas pretas)
+    // HemisphereLight: céu quente suave / rebote ocre do solo (evita sombras azuladas/pálidas)
     hemi: {
-      day:    { sky: [0.54, 0.78, 1.00], ground: [0.35, 0.37, 0.24], intensity: 0.80 },
-      sunset: { sky: [0.56, 0.58, 0.76], ground: [0.40, 0.28, 0.18], intensity: 0.72 },
+      day:    { sky: [0.68, 0.78, 0.92], ground: [0.42, 0.35, 0.20], intensity: 0.76 },
+      sunset: { sky: [0.64, 0.52, 0.58], ground: [0.44, 0.27, 0.14], intensity: 0.72 },
       night:  { sky: [0.14, 0.20, 0.36], ground: [0.06, 0.07, 0.08], intensity: 0.36 }
     },
 
-    // Céu por bioma (sRGB 0-255, azul vibrante natural em dia claro ensolarado)
+    // Céu por bioma (sRGB 0-255): azul mais quente no zênite e horizontes claros dourados/creme
     sky: {
-      park:     { zenith: [0x1c, 0x5c, 0xba], horizon: [0xb8, 0xd7, 0xf2] },
-      mountain: { zenith: [0x2a, 0x69, 0xba], horizon: [0xb8, 0xd4, 0xeb] },
-      coast:    { zenith: [0x11, 0x5e, 0xd0], horizon: [0xb6, 0xdb, 0xf5] },
-      sunset:   { zenith: [0x38, 0x42, 0x70], horizon: [0xea, 0x98, 0x62] },
+      park:     { zenith: [0x1d, 0x5d, 0xb8], horizon: [0xdd, 0xd8, 0xc2] },
+      mountain: { zenith: [0x2b, 0x68, 0xb2], horizon: [0xdc, 0xd3, 0xba] },
+      coast:    { zenith: [0x15, 0x60, 0xcc], horizon: [0xe4, 0xdc, 0xc4] },
+      sunset:   { zenith: [0x3c, 0x44, 0x6e], horizon: [0xf0, 0x9a, 0x58] },
       night:    { zenith: [0x09, 0x10, 0x24], horizon: [0x15, 0x21, 0x3b] }
     }
   };
@@ -630,17 +630,17 @@
     const coastDay = weights.coast * dayFactor;
     let hSkyR = hemiCfg.day.sky[0], hSkyG = hemiCfg.day.sky[1], hSkyB = hemiCfg.day.sky[2];
     let hGndR = hemiCfg.day.ground[0], hGndG = hemiCfg.day.ground[1], hGndB = hemiCfg.day.ground[2];
-    let hemiInt = lerp(hemiCfg.day.intensity, 0.88, Math.max(mtnDay, coastDay * 0.95));
+    let hemiInt = lerp(hemiCfg.day.intensity, 0.84, Math.max(mtnDay, coastDay * 0.95));
 
     // Rebote quente florestal na serra
-    hGndR = lerp(hGndR, 0.40, mtnDay * 0.65);
-    hGndG = lerp(hGndG, 0.42, mtnDay * 0.65);
-    hGndB = lerp(hGndB, 0.29, mtnDay * 0.65);
+    hGndR = lerp(hGndR, 0.44, mtnDay * 0.65);
+    hGndG = lerp(hGndG, 0.38, mtnDay * 0.65);
+    hGndB = lerp(hGndB, 0.22, mtnDay * 0.65);
 
     // Rebote dourado de areia quente no litoral (ilumina copas de palmeiras e falésias por baixo, evitando silhuetas pretas)
-    hGndR = lerp(hGndR, 0.48, coastDay * 0.85);
+    hGndR = lerp(hGndR, 0.54, coastDay * 0.85);
     hGndG = lerp(hGndG, 0.44, coastDay * 0.85);
-    hGndB = lerp(hGndB, 0.32, coastDay * 0.85);
+    hGndB = lerp(hGndB, 0.25, coastDay * 0.85);
 
     if (sunsetFactor > 0) {
       hSkyR = lerp(hSkyR, hemiCfg.sunset.sky[0], sunsetFactor);

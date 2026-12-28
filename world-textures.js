@@ -1218,60 +1218,232 @@
     const c = makeCanvas(W, H), ctx = c.getContext('2d');
     const cb = makeCanvas(W, H), bctx = cb.getContext('2d');
 
-    // Base de arenito / rocha granítica quente e texturizada
-    ctx.fillStyle = '#a69a8b';
+    // Base de gnaisse/granito cinza-neutra levemente quente (funciona em parque, serra e blocos costeiros)
+    ctx.fillStyle = '#918f89';
     ctx.fillRect(0, 0, W, H);
     bctx.fillStyle = '#808080';
     bctx.fillRect(0, 0, W, H);
 
-    // Estratos minerais ondulados com variação de espessura e tonalidade
-    for (let y = 0; y < H; y += 18) {
-      const v = 136 + Math.floor((rng() - 0.5) * 54);
-      const warm = rng() * 18;
-      ctx.fillStyle = `rgba(${v + warm},${v + warm * 0.5},${v - warm * 0.5},0.36)`;
-      ctx.fillRect(0, y, W, 8 + rng() * 16);
-      const bv = 80 + Math.floor(rng() * 105);
-      bctx.fillStyle = `rgba(${bv},${bv},${bv},0.48)`;
-      bctx.fillRect(0, y, W, 7 + rng() * 14);
-    }
-
-    // Fissuras e fraturas lineares angulares simulando rocha natural erodida
-    for (let f = 0; f < 36; f++) {
-      let fx = rng() * W, fy = rng() * H;
-      const fLen = 28 + rng() * 75;
-      const fAng = (rng() - 0.5) * 0.75 + (rng() > 0.5 ? 0 : Math.PI);
-      ctx.strokeStyle = 'rgba(44,36,28,0.55)';
-      ctx.lineWidth = 1.5 + rng() * 2.2;
-      bctx.strokeStyle = 'rgba(22,22,22,0.72)';
-      bctx.lineWidth = 2.0 + rng() * 2.5;
-      ctx.beginPath(); bctx.beginPath();
-      ctx.moveTo(fx, fy); bctx.moveTo(fx, fy);
-      const steps = 4;
-      for (let s = 1; s <= steps; s++) {
-        const seg = fLen / steps;
-        fx += Math.cos(fAng) * seg + (rng() - 0.5) * 6;
-        fy += Math.sin(fAng) * seg + (rng() - 0.5) * 4;
-        ctx.lineTo(fx, fy); bctx.lineTo(fx, fy);
+    // Manchas minerais suaves de grande escala (sem bordas duras), com repetição contínua nas bordas
+    function softBlob(target, x, y, r, rgb, alpha) {
+      for (let ox = -W; ox <= W; ox += W) {
+        for (let oy = -H; oy <= H; oy += H) {
+          const bx = x + ox, by = y + oy;
+          if (bx + r < 0 || bx - r > W || by + r < 0 || by - r > H) continue;
+          const g = target.createRadialGradient(bx, by, 0, bx, by, r);
+          g.addColorStop(0, `rgba(${rgb},${alpha})`);
+          g.addColorStop(0.55, `rgba(${rgb},${alpha * 0.6})`);
+          g.addColorStop(1, `rgba(${rgb},0)`);
+          target.fillStyle = g;
+          target.beginPath(); target.arc(bx, by, r, 0, Math.PI * 2); target.fill();
+        }
       }
-      ctx.stroke(); bctx.stroke();
+    }
+    for (let i = 0; i < 52; i++) {
+      const x = rng() * W, y = rng() * H, r = 26 + rng() * 74;
+      const pick = rng();
+      if (pick < 0.36) {
+        softBlob(ctx, x, y, r, '166,163,156', 0.15);
+        softBlob(bctx, x, y, r, '138,138,138', 0.08);
+      } else if (pick < 0.72) {
+        softBlob(ctx, x, y, r, '99,101,103', 0.16);
+        softBlob(bctx, x, y, r, '118,118,118', 0.08);
+      } else {
+        softBlob(ctx, x, y, r, '68,67,66', 0.11);
+        softBlob(bctx, x, y, r, '110,110,110', 0.07);
+      }
     }
 
-    // Grumos minerais, arenito e cristais de quartzo
-    for (let i = 0; i < 460; i++) {
-      const x = rng() * W, y = rng() * H, r = 3 + rng() * 24;
-      const v = 110 + Math.floor(rng() * 105);
-      const wTone = rng() * 22;
-      ctx.fillStyle = `rgba(${v + wTone},${v + wTone * 0.6},${v - wTone * 0.4},0.32)`;
+    // Foliação/estratos de gnaisse sutis: ondas periódicas em X para emendar sem costura
+    function traceBand(target, baseY, amp, phase, cycles, thick) {
+      target.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const yy = baseY + Math.sin(phase + (x / W) * Math.PI * 2 * cycles) * amp
+          + Math.sin(phase * 1.7 + (x / W) * Math.PI * 2 * cycles * 2) * amp * 0.35;
+        if (x === 0) target.moveTo(x, yy); else target.lineTo(x, yy);
+      }
+      for (let x = W; x >= 0; x -= 16) {
+        const yy = baseY + thick + Math.sin(phase + (x / W) * Math.PI * 2 * cycles) * amp
+          + Math.sin(phase * 1.7 + (x / W) * Math.PI * 2 * cycles * 2) * amp * 0.35;
+        target.lineTo(x, yy);
+      }
+      target.closePath(); target.fill();
+    }
+    function traceVein(target, y, amp, phase, cycles) {
+      target.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const yy = y + Math.sin(phase + (x / W) * Math.PI * 2 * cycles) * amp
+          + Math.sin(phase * 1.7 + (x / W) * Math.PI * 2 * cycles * 2) * amp * 0.35;
+        if (x === 0) target.moveTo(x, yy); else target.lineTo(x, yy);
+      }
+      target.stroke();
+    }
+    for (let y = 0; y < H; y += 19) {
+      const bandH = 7 + rng() * 14;
+      const amp = 2.0 + rng() * 3.4;
+      const phase = rng() * Math.PI * 2;
+      const cycles = 1 + Math.floor(rng() * 2);
+      const dark = rng() > 0.5;
+      const v = dark ? 94 + Math.floor(rng() * 24) : 156 + Math.floor(rng() * 24);
+      const warm = Math.floor(rng() * 7);
+      ctx.fillStyle = `rgba(${v + warm},${v + Math.floor(warm * 0.55)},${v - Math.floor(warm * 0.25)},${0.14 + rng() * 0.08})`;
+      traceBand(ctx, y, amp, phase, cycles, bandH);
+      const bv = dark ? 112 : 144;
+      bctx.fillStyle = `rgba(${bv},${bv},${bv},0.10)`;
+      traceBand(bctx, y, amp, phase, cycles, bandH);
+    }
+
+    // Veios claros de quartzo/calcário: poucos, finos e de baixo contraste
+    for (let i = 0; i < 11; i++) {
+      const y0 = (i + 0.5) * (H / 11) + (rng() - 0.5) * 16;
+      const amp = 2.4 + rng() * 4.2;
+      const phase = rng() * Math.PI * 2;
+      const cycles = 1 + Math.floor(rng() * 2);
+      const lw = 0.8 + rng() * 1.3;
+      ctx.strokeStyle = `rgba(214,212,205,${0.12 + rng() * 0.08})`;
+      ctx.lineWidth = lw;
+      traceVein(ctx, y0, amp, phase, cycles);
+      bctx.strokeStyle = 'rgba(154,154,154,0.15)';
+      bctx.lineWidth = lw;
+      traceVein(bctx, y0, amp, phase, cycles);
+    }
+
+    // Fissuras angulares (poucos segmentos retos com mudanças de direção), repetidas nas bordas
+    function drawFracture(pts, width, alpha) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const px = pts[i][0], py = pts[i][1];
+        if (px < minX) minX = px; if (px > maxX) maxX = px;
+        if (py < minY) minY = py; if (py > maxY) maxY = py;
+      }
+      for (let ox = -W; ox <= W; ox += W) {
+        for (let oy = -H; oy <= H; oy += H) {
+          if (maxX + ox < -4 || minX + ox > W + 4 || maxY + oy < -4 || minY + oy > H + 4) continue;
+          ctx.strokeStyle = `rgba(47,45,43,${alpha})`;
+          ctx.lineWidth = width;
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const px = pts[i][0] + ox, py = pts[i][1] + oy;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          // Lábio claro sutil ao lado da fissura (lasca)
+          ctx.strokeStyle = 'rgba(214,212,206,0.11)';
+          ctx.lineWidth = Math.max(0.6, width * 0.65);
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const px = pts[i][0] + ox + 1.1, py = pts[i][1] + oy + 1.1;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          bctx.strokeStyle = `rgba(28,28,28,${Math.min(0.72, alpha * 1.15)})`;
+          bctx.lineWidth = width * 1.25;
+          bctx.lineCap = 'round'; bctx.lineJoin = 'round';
+          bctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const px = pts[i][0] + ox, py = pts[i][1] + oy;
+            if (i === 0) bctx.moveTo(px, py); else bctx.lineTo(px, py);
+          }
+          bctx.stroke();
+        }
+      }
+    }
+    for (let f = 0; f < 42; f++) {
+      let fx = rng() * W, fy = rng() * H;
+      let ang = rng() * Math.PI;
+      const len = 32 + rng() * 118;
+      const segs = 2 + Math.floor(rng() * 2);
+      const pts = [[fx, fy]];
+      for (let s = 0; s < segs; s++) {
+        const turn = (rng() - 0.5) * 0.85;
+        ang += turn;
+        const seg = (len / segs) * (0.78 + rng() * 0.44);
+        fx += Math.cos(ang) * seg;
+        fy += Math.sin(ang) * seg;
+        pts.push([fx, fy]);
+        if (s === 0 && len > 78) {
+          const bang = ang + (rng() > 0.5 ? 1 : -1) * (0.5 + rng() * 0.4);
+          const blen = len * (0.20 + rng() * 0.18);
+          drawFracture([[fx, fy], [fx + Math.cos(bang) * blen, fy + Math.sin(bang) * blen]], 0.75, 0.30);
+        }
+      }
+      drawFracture(pts, 0.8 + rng() * 0.9, 0.36 + rng() * 0.12);
+    }
+
+    // Grãos minerais médios (quartzo, feldspato, biotita) com bordas suaves
+    for (let i = 0; i < 300; i++) {
+      const x = rng() * W, y = rng() * H, r = 1.8 + rng() * 5.4;
+      const pick = rng();
+      if (pick < 0.36) {
+        softBlob(ctx, x, y, r, '212,208,199', 0.16 + rng() * 0.12);
+        softBlob(bctx, x, y, r, '156,156,156', 0.06);
+      } else if (pick < 0.68) {
+        softBlob(ctx, x, y, r, '176,167,152', 0.10 + rng() * 0.09);
+        softBlob(bctx, x, y, r, '144,144,144', 0.05);
+      } else {
+        softBlob(ctx, x, y, r, '63,62,60', 0.13 + rng() * 0.11);
+        softBlob(bctx, x, y, r, '104,104,104', 0.06);
+      }
+    }
+
+    // Grão fino de granito (quartzo/feldspato claro + mica escura): dá definição de perto sem virar bolinhas
+    for (let i = 0; i < 5000; i++) {
+      const x = rng() * W, y = rng() * H;
+      const r = 0.5 + rng() * 1.45;
+      const pick = rng();
+      let cr, cg, cb, ca, bv, ba;
+      if (pick < 0.40) {
+        const v = 194 + rng() * 40;
+        cr = v; cg = v * 0.99; cb = v * 0.955; ca = 0.18 + rng() * 0.22;
+        bv = 164 + rng() * 38; ba = 0.07 + rng() * 0.08;
+      } else if (pick < 0.72) {
+        const v = 124 + rng() * 38;
+        cr = v + 4; cg = v; cb = v - 4; ca = 0.11 + rng() * 0.13;
+        bv = 120 + rng() * 22; ba = 0.045 + rng() * 0.055;
+      } else {
+        const v = 40 + rng() * 30;
+        cr = v; cg = v; cb = v; ca = 0.20 + rng() * 0.22;
+        bv = 52 + rng() * 30; ba = 0.07 + rng() * 0.08;
+      }
+      ctx.fillStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${ca})`;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      const bv = 52 + Math.floor(rng() * 155);
-      bctx.fillStyle = `rgba(${bv},${bv},${bv},0.42)`;
+      bctx.fillStyle = `rgba(${bv | 0},${bv | 0},${bv | 0},${ba})`;
       bctx.beginPath(); bctx.arc(x, y, r, 0, Math.PI * 2); bctx.fill();
+    }
+    // Pedriscos angulares escuros (biotita/anfibólio)
+    for (let i = 0; i < 170; i++) {
+      const x = rng() * W, y = rng() * H, s = 1.2 + rng() * 2.6;
+      ctx.fillStyle = `rgba(49,47,45,${0.16 + rng() * 0.16})`;
+      ctx.fillRect(x, y, s, s * (0.6 + rng() * 0.7));
+      bctx.fillStyle = `rgba(62,62,62,${0.08 + rng() * 0.08})`;
+      bctx.fillRect(x, y, s, s * (0.6 + rng() * 0.7));
+    }
+
+    // Líquen em manchas irregulares e suaves (verde-oliva acinzentado, sem aspecto de musgo saturado)
+    for (let i = 0; i < 24; i++) {
+      const cx = rng() * W, cy = rng() * H;
+      const size = 10 + rng() * 24;
+      const tone = rng() > 0.5 ? '146,148,126' : '128,132,113';
+      const blobs = 6 + Math.floor(rng() * 6);
+      for (let k = 0; k < blobs; k++) {
+        const rad = size * (0.35 + rng() * 0.55);
+        const bx = cx + (rng() - 0.5) * size * 1.5;
+        const by = cy + (rng() - 0.5) * size * 1.5;
+        softBlob(ctx, bx, by, rad, tone, 0.06 + rng() * 0.07);
+        softBlob(bctx, bx, by, rad, '132,132,132', 0.035);
+      }
+    }
+    for (let i = 0; i < 150; i++) {
+      const x = rng() * W, y = rng() * H, r = 0.7 + rng() * 1.8;
+      ctx.fillStyle = `rgba(163,162,145,${0.14 + rng() * 0.10})`;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
 
     return {
       map: configureTex(c, true, maxAniso, 1, 1),
       bumpMap: configureTex(cb, false, maxAniso, 1, 1),
-      normalMap: buildNormalFromBump(cb, 3.4, maxAniso, 1, 1)
+      normalMap: buildNormalFromBump(cb, 2.5, maxAniso, 1, 1)
     };
   }
 

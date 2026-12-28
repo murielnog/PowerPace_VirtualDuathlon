@@ -720,10 +720,10 @@
   function createRockVariations() {
     // 6 variações de rochas: 3 de montanha/parque (fraturadas e graníticas) + 3 blocos de arenito/terracota costeira desgastados pelo mar
     const defs = [
-      // Inland / Parque / Serra (0, 1, 2)
-      { type: 'dodeca', r: 1.0, detail: 2, seed: 1.3, sx: 1.28, sy: 0.86, sz: 1.08, coast: false },
-      { type: 'icosa',  r: 1.0, detail: 2, seed: 4.7, sx: 1.36, sy: 0.78, sz: 1.02, coast: false },
-      { type: 'icosa',  r: 1.0, detail: 2, seed: 8.2, sx: 1.10, sy: 0.95, sz: 1.18, coast: false },
+      // Inland / Parque / Serra (0, 1, 2): granito/gnaisse fraturado, lajes estratificadas e quinas lascadas
+      { type: 'dodeca', r: 1.0, detail: 3, seed: 1.3, sx: 1.32, sy: 0.96, sz: 1.10, coast: false, tiltX: 0.09, tiltZ: -0.08 },
+      { type: 'icosa',  r: 1.0, detail: 3, seed: 4.7, sx: 1.42, sy: 0.98, sz: 1.04, coast: false, tiltX: -0.13, tiltZ: 0.11 },
+      { type: 'icosa',  r: 1.0, detail: 3, seed: 8.2, sx: 1.14, sy: 1.06, sz: 1.22, coast: false, tiltX: 0.06, tiltZ: 0.15 },
       // Litoral / Mirante (3, 4, 5): blocos de arenito/terracota esculpidos pelo mar com normal suave e ancoragem profunda
       { type: 'icosa',  r: 1.0, detail: 2, seed: 12.6, sx: 1.65, sy: 0.82, sz: 1.38, coast: true, subSeed: 1 },
       { type: 'dodeca', r: 1.0, detail: 2, seed: 16.4, sx: 2.15, sy: 0.72, sz: 1.48, coast: true, subSeed: 2 },
@@ -750,7 +750,43 @@
           pos.setXYZ(i, vx, vy, vz);
         }
       } else {
-        displaceOrganic(g, d.seed, 0.22, -0.78);
+        // Rocha granítica/gnaisse: lajes horizontais, fraturas oblíquas angulares e base ancorada
+        const pos = g.attributes.position;
+        const ca = Math.cos(d.seed * 1.7), sa = Math.sin(d.seed * 1.7);
+        const cuts = [
+          [ 0.82,  0.30,  0.48, 0.56, 0.30],
+          [-0.78,  0.16,  0.56, 0.60, 0.32],
+          [ 0.24,  0.88, -0.42, 0.58, 0.38],
+          [-0.38,  0.42, -0.82, 0.58, 0.36],
+          [ 0.05,  0.99,  0.10, 0.66, 0.46]
+        ];
+        for (let i = 0; i < pos.count; i++) {
+          let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          const n1 = Math.sin(vx * 2.1 + d.seed * 1.7) * Math.cos(vy * 2.3 - vz * 1.9 + d.seed);
+          const n2 = Math.sin(vz * 3.7 + vx * 1.8 - d.seed * 0.9) * 0.45;
+          const strata = Math.sin(vy * 6.6 + d.seed * 0.8) * 0.075 + Math.cos(vx * 3.1 + vz * 2.6 + d.seed) * 0.055;
+          const fracture = Math.sin(vx * 5.6 - vz * 4.8 + vy * 2.2 + d.seed) * 0.045;
+          const n = 1.0 + 0.14 * (n1 + n2) + strata + fracture;
+          vx *= n;
+          vz *= n;
+          vy *= 1.0 + 0.10 * n1 + strata * 0.30;
+          // Planos de fratura oblíquos: lascas angulares em vez de superfície arredondada
+          for (let ci = 0; ci < cuts.length; ci++) {
+            const cs = cuts[ci];
+            const nx = cs[0] * ca - cs[2] * sa;
+            const nz = cs[0] * sa + cs[2] * ca;
+            const p = vx * nx + vy * cs[1] + vz * nz;
+            if (p > cs[3]) {
+              const k = (p - cs[3]) * (1 - cs[4]);
+              vx -= nx * k; vy -= cs[1] * k; vz -= nz * k;
+            }
+          }
+          // Base profundamente ancorada (achatada por compressão, mantendo a silhueta irregular)
+          if (vy < -0.18) vy = -0.18 + (vy + 0.18) * 0.42;
+          pos.setXYZ(i, vx, vy, vz);
+        }
+        g.rotateX(d.tiltX || 0);
+        g.rotateZ(d.tiltZ || 0);
       }
 
       g.scale(d.sx, d.sy, d.sz);
@@ -778,11 +814,20 @@
           const bl = bBase * (1.0 - topSand) + 0.45 * topSand;
           colTmp.setRGB(r, gr, bl).convertSRGBToLinear();
         } else {
-          const mossT = Math.max(0, Math.min(1, (ny - 0.58) / 0.24));
-          const grain = 0.90 + Math.sin(vy * 5.2 + vx * 3.1 - vz * 2.4 + d.seed) * 0.10;
-          const r = (0.58 * (1 - mossT) + 0.27 * mossT) * grain;
-          const gr = (0.56 * (1 - mossT) + 0.44 * mossT) * grain;
-          const b = (0.51 * (1 - mossT) + 0.17 * mossT) * grain;
+          const mossRaw = Math.max(0, Math.min(1, (ny - 0.62) / 0.28));
+          const patch = Math.max(0, Math.min(1, (Math.sin(vx * 2.4 + vy * 2.8 + d.seed * 1.3) * Math.cos(vz * 2.1 - d.seed) + 0.25) / 0.85));
+          const mossT = Math.min(0.32, mossRaw * (0.14 + 0.86 * patch));
+          const strataTone = 0.93 + Math.sin(vy * 5.2 + d.seed) * 0.065 + Math.cos(vx * 2.9 + vz * 2.3 + d.seed) * 0.045;
+          const lichen = Math.max(0, Math.min(1, (Math.sin(vx * 4.3 + vy * 4.9 - vz * 3.7 + d.seed * 2.1) * Math.cos(vy * 2.7 + vx * 1.3) - 0.25) / 0.45)) * 0.48;
+          const crevice = Math.max(0.74, Math.min(1.04, 0.80 + ny * 0.12 + (vy + 0.30) * 0.10));
+          const grain = strataTone * crevice;
+          // Granito claro cinza-quente com líquen pálido discreto e musgo oliva contido nos topos
+          let r = (0.68 * (1 - mossT) + 0.33 * mossT) * grain;
+          let gr = (0.67 * (1 - mossT) + 0.38 * mossT) * grain;
+          let b = (0.63 * (1 - mossT) + 0.25 * mossT) * grain;
+          r = r * (1 - lichen * 0.24) + 0.78 * lichen * 0.24;
+          gr = gr * (1 - lichen * 0.24) + 0.77 * lichen * 0.24;
+          b = b * (1 - lichen * 0.24) + 0.70 * lichen * 0.24;
           colTmp.setRGB(r, gr, b).convertSRGBToLinear();
         }
         cols[i * 3] = colTmp.r;
@@ -825,9 +870,21 @@
           // Lajes horizontais estratificadas + quinas fraturadas finas (sem aspecto de blocos lisos)
           const strata = Math.sin(vy * 6.5 + b.seed) * 0.14 + Math.cos(vx * 3.8 - vz * 3.2 + b.seed) * 0.16;
           const micro = Math.sin(vx * 9.5 + vy * 7.2 + b.seed) * 0.055;
-          vx *= (1.0 + strata + micro);
-          vz *= (1.0 - strata * 0.65 + micro);
+          const crack = Math.sin(vx * 4.4 - vz * 4.9 + vy * 2.6 + b.seed * 1.6) * 0.08;
+          vx *= (1.0 + strata + micro + crack);
+          vz *= (1.0 - strata * 0.65 + micro + crack * 0.8);
           vy = vy < -0.15 ? vy * 1.35 - 0.55 : vy * (0.94 + Math.sin(vx * 5.4 + b.seed) * 0.11);
+          // Fratura oblíqua + planos axiais: silhueta de lajes graníticas angulares
+          const cb = Math.cos(b.seed * 1.4), sb = Math.sin(b.seed * 1.4);
+          const cutN = [0.80 * cb - 0.45 * sb, 0.34, 0.80 * sb + 0.45 * cb];
+          const cutP = vx * cutN[0] + vy * cutN[1] + vz * cutN[2];
+          if (cutP > 0.62) {
+            const k = (cutP - 0.62) * 0.62;
+            vx -= cutN[0] * k; vy -= cutN[1] * k; vz -= cutN[2] * k;
+          }
+          if (vx > 0.48) vx = 0.48 + (vx - 0.48) * 0.60;
+          if (vz > 0.44) vz = 0.44 + (vz - 0.44) * 0.62;
+          if (vy > 0.52) vy = 0.52 + (vy - 0.52) * 0.62;
           pos.setXYZ(i, vx, vy, vz);
         }
         g.scale(b.sx, b.sy, b.sz);
@@ -845,12 +902,23 @@
         const vy = pos.getY(i);
         const vx = pos.getX(i);
         const vz = pos.getZ(i);
-        const mossT = Math.max(0, Math.min(1, (ny - 0.52) / 0.28));
-        const strataGrain = 0.84 + Math.sin(vy * 3.8 + vx * 1.6 + idx) * 0.14 + Math.cos(vz * 2.9 - vy * 2.2) * 0.08;
-        const creviceAO = Math.max(0.56, Math.min(1.06, 0.70 + (vy + 0.6) * 0.16));
-        const r = (0.55 * (1 - mossT) + 0.24 * mossT) * strataGrain * creviceAO;
-        const gr = (0.53 * (1 - mossT) + 0.39 * mossT) * strataGrain * creviceAO;
-        const bl = (0.48 * (1 - mossT) + 0.15 * mossT) * strataGrain * creviceAO;
+        const mossRaw = Math.max(0, Math.min(1, (ny - 0.62) / 0.28));
+        const patch = Math.max(0, Math.min(1, (Math.sin(vx * 1.9 + vy * 2.2 + vz * 1.6 + idx * 1.7) + 1) * 0.5));
+        const mossT = Math.min(0.45, mossRaw * (0.16 + 0.84 * patch));
+        const strataGrain = 0.92 + Math.sin(vy * 3.8 + vx * 1.6 + idx) * 0.085 + Math.cos(vz * 2.9 - vy * 2.2) * 0.045;
+        const strataVein = Math.max(0, Math.min(1, (Math.sin(vy * 8.2 + vx * 1.9 + idx * 2.3) - 0.45) / 0.5)) * 0.26;
+        const lichen = Math.max(0, Math.min(1, (Math.sin(vx * 3.6 + vy * 4.8 + vz * 2.7 + idx) - 0.50) / 0.45)) * 0.50;
+        const creviceAO = Math.max(0.68, Math.min(1.04, 0.70 + (vy + 0.6) * 0.14 + ny * 0.05));
+        // Granito claro cinza-quente com veios neutralizados, líquen acinzentado e musgo oliva claro contido
+        let r = (0.62 * (1 - mossT) + 0.40 * mossT) * strataGrain * creviceAO;
+        let gr = (0.60 * (1 - mossT) + 0.43 * mossT) * strataGrain * creviceAO;
+        let bl = (0.56 * (1 - mossT) + 0.29 * mossT) * strataGrain * creviceAO;
+        r = r * (1 - strataVein * 0.16) + 0.74 * strataVein * 0.16;
+        gr = gr * (1 - strataVein * 0.16) + 0.72 * strataVein * 0.16;
+        bl = bl * (1 - strataVein * 0.16) + 0.66 * strataVein * 0.16;
+        r = r * (1 - lichen * 0.24) + 0.72 * lichen * 0.24;
+        gr = gr * (1 - lichen * 0.24) + 0.72 * lichen * 0.24;
+        bl = bl * (1 - lichen * 0.24) + 0.62 * lichen * 0.24;
         colTmp.setRGB(r, gr, bl).convertSRGBToLinear();
         cols[i * 3] = colTmp.r;
         cols[i * 3 + 1] = colTmp.g;
@@ -1303,6 +1371,7 @@
         map: texLib.grass,
         alphaTest: 0.42,
         side: THREE.DoubleSide,
+        vertexColors: true,
         roughness: 0.84,
         metalness: 0.0,
         envMapIntensity: 0.18
@@ -1320,6 +1389,7 @@
         map: texLib.groundFlora,
         alphaTest: 0.42,
         side: THREE.DoubleSide,
+        vertexColors: true,
         roughness: 0.82,
         metalness: 0.0,
         envMapIntensity: 0.18
@@ -1345,17 +1415,19 @@
         envMapIntensity: 0.20
       }),
       rock: new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0xc6d2e2).convertSRGBToLinear(),
         map: texLib.rock,
         bumpMap: texLib.rockBump,
-        bumpScale: 0.24,
+        bumpScale: 0.22,
         normalMap: texLib.rockNormal,
-        normalScale: new THREE.Vector2(1.15, 1.15),
+        normalScale: new THREE.Vector2(1.12, 1.12),
         vertexColors: true,
-        roughness: 0.92,
+        roughness: 0.94,
         metalness: 0.0,
-        envMapIntensity: 0.16
+        envMapIntensity: 0.12
       }),
       forestSoil: new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0xcfd4cc).convertSRGBToLinear(),
         map: texLib.forestSoil.map,
         bumpMap: texLib.forestSoil.bumpMap,
         bumpScale: 0.26,
