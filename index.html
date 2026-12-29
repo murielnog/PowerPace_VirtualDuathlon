@@ -675,7 +675,7 @@ body.countdown .hud-mid{pointer-events:none}
          </select>
         </label>
        </div>
-       <p class="hint">Usado no cálculo de gasto calórico (Mifflin-St Jeor + ACSM / ciclismo) e na estimativa de watts sem sensor de potência.</p>
+       <p class="hint">Calorias estimadas pelo trabalho realizado (potência/kJ na bike e custo líquido ACSM na corrida). O perfil também ajusta a estimativa de watts sem sensor de potência.</p>
       </details>
       <details>
        <summary>Intervals.icu (opcional)</summary>
@@ -683,7 +683,17 @@ body.countdown .hud-mid{pointer-events:none}
         <input id="ik" placeholder="API Key" autocomplete="off"><input id="ia" placeholder="Athlete ID (0 = você)" value="0"><button id="isave" type="button">Salvar e testar</button>
        </div>
        <p id="istatus" role="status"></p>
-       <p class="hint">Gere sua API Key em <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> (seção Developer). Todas as etapas são enviadas ao finalizar a prova.</p>
+       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">
+        <button id="ifind-tests" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Buscar testes enviados</button>
+       </div>
+       <div id="itests-box" hidden style="margin:6px 0 10px;padding:10px;border:1px solid var(--line,rgba(255,255,255,.15));border-radius:10px;background:rgba(255,255,255,.03)">
+        <div id="itests-list" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto;margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+         <button id="idel-tests" type="button" class="del ghost" style="font-size:.78rem;padding:6px 10px">Apagar selecionados</button>
+         <button id="icancel-tests" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Fechar</button>
+        </div>
+       </div>
+       <p class="hint">Gere sua API Key em <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> (seção Developer). O envio é manual: ao final da prova (ou no Histórico), clique em <strong>Enviar ao Intervals.icu</strong> quando quiser subir.</p>
       </details>
       <details>
        <summary>Ordem dos HUDs na prova</summary>
@@ -1355,6 +1365,71 @@ async function uploadToIntervals(item) {
     throw err;
   }
   return r.json().catch(() => ({ ok: true }));
+}
+
+function getLocalTestExternalIds() {
+  const map = new Map();
+  const h = load('hist', []);
+  h.forEach(r => {
+    if (!r?.test || !Array.isArray(r.legs)) return;
+    r.legs.forEach((l, i) => {
+      const ext = `powerpace-${r.id}-${i + 1}-${l.k === 'bike' ? 'bike' : 'run'}`;
+      map.set(ext, r.id);
+    });
+  });
+  return map;
+}
+
+async function fetchIntervalsTestActivities() {
+  const { key, athlete } = getIntervalsCreds();
+  if (!key) throw new Error('Configure sua API Key primeiro.');
+  const now = new Date();
+  let oldestMs = now.getTime() - 365 * 86400 * 1000;
+  load('hist', []).forEach(r => {
+    const ms = safeDateMs(r?.id);
+    if (r?.test && Number.isFinite(ms) && ms > 0 && ms < oldestMs) {
+      oldestMs = ms - 86400 * 1000;
+    }
+  });
+  const oldest = new Date(oldestMs).toISOString().slice(0, 10);
+  const newest = new Date(now.getTime() + 86400 * 1000).toISOString().slice(0, 10);
+  const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athlete)}/activities?oldest=${oldest}&newest=${newest}`;
+  const r = await fetchWithTimeout(url, {
+    method: 'GET',
+    headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + key) }
+  }, 25000);
+  if (!r.ok) throw new Error(`Intervals.icu HTTP ${r.status}`);
+  const list = await r.json();
+  if (!Array.isArray(list)) return [];
+  const localTests = getLocalTestExternalIds();
+  return list.filter(act => {
+    const ext = String(act?.external_id || '');
+    const name = String(act?.name || '');
+    const desc = String(act?.description || '');
+    if (ext && localTests.has(ext)) return true;
+    if (ext.startsWith('powerpace-') && (/\bTESTE\b/i.test(desc) || /\bTESTE\b/i.test(name))) return true;
+    if (/^TESTE-powerpace-/i.test(name)) return true;
+    return false;
+  }).map(act => ({
+    id: act.id,
+    externalId: String(act.external_id || ''),
+    raceId: localTests.get(String(act.external_id || '')) ?? null,
+    name: String(act.name || act.type || 'Atividade'),
+    date: String(act.start_date_local || act.start_date || '').slice(0, 16).replace('T', ' '),
+    distKm: Number(act.distance) > 0 ? (Number(act.distance) / 1000).toFixed(2) : '',
+    movingSec: Number(act.moving_time || act.elapsed_time) || 0
+  }));
+}
+
+async function deleteIntervalsActivity(activityId) {
+  const { key } = getIntervalsCreds();
+  if (!key) throw new Error('Sem API Key configurada.');
+  const r = await fetchWithTimeout(`https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + key) }
+  }, 20000);
+  if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+  return true;
 }
 
 function queueRaceIntervals(race) {
@@ -2078,7 +2153,7 @@ function beginCountdown(seconds, reuseState) {
     s = {
       k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0,
       ws: 0, wn: 0, wEstAny: false, lastW: undefined,
-      kcal: 0, kcalActive: 0,
+      kcal: 0, kcalActive: 0, workKj: 0,
       last: Date.now(),
       ...goalInfo
     };
@@ -2091,7 +2166,7 @@ function beginCountdown(seconds, reuseState) {
   $('c').textContent = '0';
   $('d').textContent = (s.d || 0).toFixed(2);
   $('t').textContent = fmt(s.t || 0);
-  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+  if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
   if ($('w')) $('w').textContent = '--';
   if ($('wbox')) $('wbox').classList.remove('est');
   updateGoalHud();
@@ -2239,6 +2314,7 @@ function step() {
     });
     s.kcal = (s.kcal || 0) + cal.kcal;
     s.kcalActive = (s.kcalActive || 0) + cal.kcalActive;
+    s.workKj = (s.workKj || 0) + (cal.workKj || 0);
   }
 
   s.pts.push([
@@ -2254,7 +2330,7 @@ function step() {
   $('v').textContent = v.toFixed(1);
   $('c').textContent = cad;
   $('h').textContent = live && val.hr ? val.hr : '--';
-  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+  if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
 
   if (s.k === 'run') {
     $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
@@ -2300,8 +2376,10 @@ const leg = () => ({
   hr: s.hn ? Math.round(s.hs / s.hn) : '',
   w: s.wn ? Math.round(s.ws / s.wn) : '',
   wEst: !!s.wEstAny,
-  kcal: Math.round(s.kcal || 0),
+  kcal: Math.round(s.kcalActive || 0),
   kcalActive: Math.round(s.kcalActive || 0),
+  kcalTotal: Math.round(s.kcal || 0),
+  workKj: Math.round(s.workKj || 0),
   goalMode: s.goalMode || 'distance',
   goalSec: s.goalSec || 0,
   goalKm: s.goalKm || 0,
@@ -2365,8 +2443,9 @@ function renderSummaryIntervals(race) {
   if (!stEl || !btn || !race) return;
   const { key } = getIntervalsCreds();
   const ic = race.ic || {};
+  btn.disabled = false;
   if (!key) {
-    stEl.textContent = 'Intervals.icu: sem chave configurada';
+    stEl.textContent = 'Intervals.icu: configure sua API Key em 1 · Início para enviar';
     btn.hidden = true;
   } else if (ic.status === 'synced') {
     stEl.textContent = `Intervals.icu: sincronizada (${ic.sent || race.legs.length}/${race.legs.length})`;
@@ -2383,11 +2462,16 @@ function renderSummaryIntervals(race) {
     btn.textContent = 'Tentar novamente';
     btn.hidden = false;
   } else {
-    stEl.textContent = 'Intervals.icu: pronta para enviar';
+    stEl.textContent = race.test
+      ? 'Intervals.icu: envio manual (prova de teste — não enviada)'
+      : 'Intervals.icu: pronta para enviar manualmente';
     btn.textContent = 'Enviar ao Intervals.icu';
     btn.hidden = false;
   }
-  btn.onclick = () => { queueRaceIntervals(race); };
+  btn.onclick = () => {
+    btn.disabled = true;
+    queueRaceIntervals(race);
+  };
 }
 
 function showRaceSummary(race) {
@@ -2414,8 +2498,9 @@ function showRaceSummary(race) {
     const row = document.createElement('div'); row.className = 'rs-leg';
     const nm = document.createElement('strong'); nm.textContent = `${i + 1}. ${NAME[l.k]}`;
     const det = document.createElement('span');
-    det.textContent = `${(+l.d || 0).toFixed(2)} km · ${fmt(l.t)} · ${Math.round(l.kcal || 0)} kcal` +
-      (l.k === 'bike' && l.w ? ` · ${l.wEst ? '~' : ''}${l.w} W` : '');
+    det.textContent = `${(+l.d || 0).toFixed(2)} km · ${fmt(l.t)} · ${Math.round(l.kcalActive ?? l.kcal ?? 0)} kcal` +
+      (l.k === 'bike' && l.w ? ` · ${l.wEst ? '~' : ''}${l.w} W` : '') +
+      (l.k === 'bike' && l.workKj > 0 ? ` · ${l.workKj} kJ` : '');
     row.append(nm, det);
     return row;
   }));
@@ -2439,7 +2524,6 @@ function finishRace() {
   on = false;
   clearRaceState();
   syncPushState();
-  queueRaceIntervals(completed);
   showRaceSummary(completed);
 }
 
@@ -2593,7 +2677,8 @@ function hist() {
       }
       if (l.hr) items.push(`FC <b>${l.hr}</b> bpm`);
       if (l.w) items.push(`Pot <b>${l.wEst ? '~' : ''}${l.w}</b> W${l.wEst ? ' (est.)' : ''}`);
-      if (l.kcal) items.push(`Kcal <b>${Math.round(l.kcal)}</b>`);
+      if (l.kcal || l.kcalActive) items.push(`Kcal <b>${Math.round(l.kcalActive ?? l.kcal ?? 0)}</b>`);
+      if (l.k === 'bike' && l.workKj > 0) items.push(`Trab <b>${l.workKj}</b> kJ`);
       if (l.goalMode === 'time' && l.goalSec > 0) items.push(`Meta <b>${fmt(l.goalSec)}</b>`);
       else if (l.goalKm > 0) items.push(`Meta <b>${l.goalKm} km</b>`);
       stats.innerHTML = items.map(x => `<span>${x}</span>`).join('');
@@ -2622,6 +2707,8 @@ function hist() {
     } else if (ic.status === 'error' || ic.status === 'auth_error') {
       sTag.classList.add('err');
       sTag.textContent = `Intervals: ${ic.error || 'Erro'}`;
+    } else if (ic.status === 'deleted') {
+      sTag.textContent = `Intervals: Removida`;
     } else if (!hasKey) {
       sTag.textContent = `Intervals: Sem chave`;
     } else {
@@ -2715,6 +2802,7 @@ function restoreRaceState() {
     }
     if (s.kcal == null) s.kcal = 0;
     if (s.kcalActive == null) s.kcalActive = 0;
+    if (s.workKj == null) s.workKj = 0;
     const savedPhase = st.phase || 'live';
     if (savedPhase === 'countdown' && Number(st.countdownLeft) > 0) {
       const elapsedSec = Math.max(0, Math.round((Date.now() - (st.savedAt || Date.now())) / 1000));
@@ -2729,7 +2817,7 @@ function restoreRaceState() {
     const isRun = l.k === 'run';
     $('pbox').hidden = !isRun;
     $('wbox').hidden =  isRun;
-    if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+    if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
     updateGoalHud();
     $('pause').textContent = paused ? 'Continuar' : 'Pausar';
     if (isYtBg() && videoId !== l.id) loadVideo(l.id, 120);
@@ -2771,6 +2859,93 @@ $('isave').onclick = async () => {
   hist();
   if (resAuth.ok) flushIntervals();
 };
+(() => {
+  const findBtn = $('ifind-tests');
+  const box = $('itests-box');
+  const listEl = $('itests-list');
+  const delBtn = $('idel-tests');
+  const cancelBtn = $('icancel-tests');
+  if (!findBtn || !box || !listEl || !delBtn || !cancelBtn) return;
+
+  let foundTests = [];
+  const updateDelLabel = () => {
+    const n = listEl.querySelectorAll('input[type="checkbox"]:checked').length;
+    delBtn.textContent = n ? `Apagar selecionados (${n})` : 'Apagar selecionados';
+    delBtn.disabled = n === 0;
+  };
+
+  cancelBtn.onclick = () => { box.hidden = true; };
+
+  findBtn.onclick = async () => {
+    findBtn.disabled = true;
+    box.hidden = true;
+    setIntervalsStatus('Buscando atividades de teste no Intervals.icu…', '');
+    try {
+      foundTests = await fetchIntervalsTestActivities();
+      if (!foundTests.length) {
+        setIntervalsStatus('Nenhuma atividade de teste do PowerPace encontrada no Intervals.icu.', 'ok');
+        return;
+      }
+      listEl.replaceChildren(...foundTests.map((it, idx) => {
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:.82rem;cursor:pointer';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.dataset.idx = String(idx);
+        cb.style.marginTop = '3px';
+        cb.onchange = updateDelLabel;
+        const txt = document.createElement('span');
+        const parts = [it.date, it.name];
+        if (it.distKm) parts.push(`${it.distKm} km`);
+        if (it.movingSec > 0) parts.push(fmt(it.movingSec));
+        txt.textContent = parts.filter(Boolean).join(' · ');
+        lbl.append(cb, txt);
+        return lbl;
+      }));
+      updateDelLabel();
+      box.hidden = false;
+      setIntervalsStatus(`${foundTests.length} atividade(s) de teste encontrada(s). Confira e clique em Apagar selecionados.`, '');
+    } catch (e) {
+      setIntervalsStatus(`Erro ao buscar testes: ${e?.message || 'falha de rede'}.`, 'err');
+    } finally {
+      findBtn.disabled = false;
+    }
+  };
+
+  delBtn.onclick = async () => {
+    const picked = [...listEl.querySelectorAll('input[type="checkbox"]:checked')]
+      .map(cb => foundTests[Number(cb.dataset.idx)])
+      .filter(Boolean);
+    if (!picked.length) return;
+    delBtn.disabled = true;
+    findBtn.disabled = true;
+    let ok = 0;
+    let fail = 0;
+    const deletedRaceIds = new Set();
+    for (const it of picked) {
+      try {
+        await deleteIntervalsActivity(it.id);
+        ok++;
+        if (it.raceId != null) deletedRaceIds.add(String(it.raceId));
+        else {
+          const m = /^powerpace-(\d+)-/.exec(it.externalId);
+          if (m) deletedRaceIds.add(m[1]);
+        }
+      } catch {
+        fail++;
+      }
+    }
+    deletedRaceIds.forEach(rid => setRaceSyncMeta(rid, { status: 'deleted', sent: 0, error: '' }));
+    box.hidden = true;
+    findBtn.disabled = false;
+    setIntervalsStatus(
+      fail ? `${ok} removida(s) para a lixeira do Intervals.icu; ${fail} falha(s).`
+           : `${ok} atividade(s) de teste removida(s) (enviadas para a lixeira do Intervals.icu).`,
+      fail ? 'err' : 'ok'
+    );
+  };
+})();
 ['prof-w', 'prof-h', 'prof-a', 'prof-sex'].forEach(id => {
   const el = $(id);
   if (el) el.addEventListener('change', saveAthleteProfile);
@@ -3287,20 +3462,20 @@ if ('serviceWorker' in navigator) {
 })();
 /* Estrada 3D progressiva em 4 camadas (streaming, biomas, marcos, Fog of War) */
 </script>
-<script src="training-metrics.js?v=48"></script>
-<script src="world-textures.js?v=48"></script>
-<script src="world-biomes.js?v=48"></script>
-<script src="world-props.js?v=48"></script>
-<script src="world-streaming.js?v=48"></script>
-<script src="world-cyclist.js?v=48"></script>
-<script src="world-avatar-look.js?v=48"></script>
+<script src="training-metrics.js?v=49"></script>
+<script src="world-textures.js?v=49"></script>
+<script src="world-biomes.js?v=49"></script>
+<script src="world-props.js?v=49"></script>
+<script src="world-streaming.js?v=49"></script>
+<script src="world-cyclist.js?v=49"></script>
+<script src="world-avatar-look.js?v=49"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" crossorigin="anonymous"></script>
-<script src="map3d.js?v=48"></script>
+<script src="map3d.js?v=49"></script>
 <script>
 /* Mostrar/ocultar o painel do simulador durante a prova */
 (() => {

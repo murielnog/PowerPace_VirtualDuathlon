@@ -63,11 +63,25 @@ test('estimateCalories matches cycling efficiency and ACSM running cost', () => 
 
   const zeroSec = T.estimateCalories({ sport: 'run', seconds: 0, speedKmh: 12 });
   assert.equal(zeroSec.kcal, 0);
+  assert.equal(zeroSec.workKj, 0);
+
+  // Stopped athlete burns zero work calories
+  const stoppedRun = T.estimateCalories({ sport: 'run', seconds: 600, speedKmh: 0 });
+  const stoppedBike = T.estimateCalories({ sport: 'bike', seconds: 600, speedKmh: 0, watts: 0 });
+  assert.equal(stoppedRun.kcalActive, 0);
+  assert.equal(stoppedBike.kcalActive, 0);
+  assert.equal(stoppedBike.workKj, 0);
+
+  // Bike without cadence/power sensor still estimates calories from mechanical work
+  const bikeNoCad = T.estimateCalories({ sport: 'bike', seconds: 3600, speedKmh: 30, watts: 0, grade: 0, profile: { weightKg: 70 } });
+  assert.ok(bikeNoCad.workKj > 500 && bikeNoCad.workKj < 800, `Expected plausible kJ for 30km/h/1h, got ${bikeNoCad.workKj}`);
+  assert.ok(bikeNoCad.kcalActive > 500 && bikeNoCad.kcalActive < 800, `Expected plausible work kcal for 30km/h/1h, got ${bikeNoCad.kcalActive}`);
 
   // Demo 10x elapsed time scales linearly
   const t1 = T.estimateCalories({ sport: 'bike', seconds: 10, watts: 200 });
   const t10 = T.estimateCalories({ sport: 'bike', seconds: 100, watts: 200 });
   assert.ok(Math.abs(t10.kcal - t1.kcal * 10) < 1e-6);
+  assert.ok(Math.abs(t10.workKj - t1.workKj * 10) < 1e-6);
 });
 
 test('parseDuration, formatDuration, parseGoal and goalProgress work as expected', () => {

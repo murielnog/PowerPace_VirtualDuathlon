@@ -104,24 +104,40 @@
 
   /**
    * Estimate energy expenditure for an elapsed interval.
-   * Returns { kcal, kcalActive, kcalRest } in floating-point kcal.
+   * Returns { kcal, kcalActive, kcalRest, workKj } in floating-point kcal/kJ.
    */
   function estimateCalories(opts) {
     const o = opts || {};
     const seconds = Number(o.seconds);
     if (!Number.isFinite(seconds) || seconds <= 0) {
-      return { kcal: 0, kcalActive: 0, kcalRest: 0 };
+      return { kcal: 0, kcalActive: 0, kcalRest: 0, workKj: 0 };
     }
     const p = migrateProfile(o.profile);
     const bmr = computeBmr(p);
     const kcalRest = (bmr / 1440 / 60) * seconds;
     let kcalActive = 0;
+    let workKj = 0;
 
     if (o.sport === 'bike') {
       const watts = Number(o.watts);
-      const w = Number.isFinite(watts) && watts > 0 ? watts : 0;
-      // P / (0.239 * 4184) = P / 999.976 ≈ P / 1000 kcal/s
-      kcalActive = (w * seconds) / 1000;
+      let effWatts = Number.isFinite(watts) && watts > 0 ? watts : 0;
+      // Fallback mecânico: se não houver sensor de potência/cadência, estima pelo trabalho contra rolamento, aero e gravidade.
+      if (effWatts <= 0) {
+        const speedKmh = Number(o.speedKmh);
+        if (Number.isFinite(speedKmh) && speedKmh >= 0.5) {
+          const v = speedKmh / 3.6;
+          const gradeRaw = Number(o.grade);
+          const grade = Number.isFinite(gradeRaw) ? clamp(gradeRaw, -CONSTANTS.MAX_GRADE, CONSTANTS.MAX_GRADE) : 0;
+          const mass = p.weightKg + CONSTANTS.BIKE_MASS_KG;
+          const fRoll = CONSTANTS.CRR * mass * CONSTANTS.G * v;
+          const fAero = 0.5 * CONSTANTS.RHO * CONSTANTS.CDA * v * v * v;
+          const fGrav = mass * CONSTANTS.G * grade * v;
+          effWatts = clamp(Math.max(0, (fRoll + fAero + fGrav) / CONSTANTS.ETA_DRIVE), 0, CONSTANTS.MAX_WATTS);
+        }
+      }
+      workKj = (effWatts * seconds) / 1000;
+      // Trabalho mecânico (kJ) convertido pela eficiência bruta (~23.9% => ~1 kcal por kJ)
+      kcalActive = workKj / (CONSTANTS.CYCLING_GROSS_EFFICIENCY * 4.184);
     } else {
       const speedKmh = Number(o.speedKmh);
       if (Number.isFinite(speedKmh) && speedKmh >= 0.3) {
@@ -131,7 +147,7 @@
         const vo2Total = speedKmh < CONSTANTS.WALK_SPEED_KMH
           ? CONSTANTS.ACSM_REST_VO2 + 0.1 * vMMin + 1.8 * vMMin * grade
           : CONSTANTS.ACSM_REST_VO2 + 0.2 * vMMin + 0.9 * vMMin * grade;
-        // Subtract resting VO2 (3.5) so resting expenditure (kcalRest) is never double-counted.
+        // Apenas trabalho líquido realizado (sem TMB/repouso)
         const vo2Active = Math.max(0, vo2Total - CONSTANTS.ACSM_REST_VO2);
         const kcalPerMin = (vo2Active * p.weightKg / 1000) * 5.0;
         kcalActive = kcalPerMin * (seconds / 60);
@@ -141,7 +157,8 @@
     return {
       kcal: kcalActive + kcalRest,
       kcalActive,
-      kcalRest
+      kcalRest,
+      workKj
     };
   }
 
