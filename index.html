@@ -684,10 +684,12 @@ body.countdown .hud-mid{pointer-events:none}
        </div>
        <p id="istatus" role="status"></p>
        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">
-        <button id="ifind-tests" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Buscar testes enviados</button>
+        <button id="ifind-tests" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Buscar atividades do PowerPace</button>
+        <button id="ifind-all" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Listar últimos 30 dias</button>
        </div>
        <div id="itests-box" hidden style="margin:6px 0 10px;padding:10px;border:1px solid var(--line,rgba(255,255,255,.15));border-radius:10px;background:rgba(255,255,255,.03)">
-        <div id="itests-list" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto;margin-bottom:8px"></div>
+        <div id="itests-meta" style="font-size:.74rem;opacity:.78;margin-bottom:6px"></div>
+        <div id="itests-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin-bottom:8px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
          <button id="idel-tests" type="button" class="del ghost" style="font-size:.78rem;padding:6px 10px">Apagar selecionados</button>
          <button id="icancel-tests" type="button" class="ghost" style="font-size:.78rem;padding:6px 10px">Fechar</button>
@@ -1367,32 +1369,35 @@ async function uploadToIntervals(item) {
   return r.json().catch(() => ({ ok: true }));
 }
 
-function getLocalTestExternalIds() {
+function getLocalHistExternalIds() {
   const map = new Map();
   const h = load('hist', []);
   h.forEach(r => {
-    if (!r?.test || !Array.isArray(r.legs)) return;
+    if (!Array.isArray(r?.legs)) return;
     r.legs.forEach((l, i) => {
       const ext = `powerpace-${r.id}-${i + 1}-${l.k === 'bike' ? 'bike' : 'run'}`;
-      map.set(ext, r.id);
+      map.set(ext, { raceId: r.id, isTest: !!r.test });
     });
   });
   return map;
 }
 
-async function fetchIntervalsTestActivities() {
+async function fetchIntervalsActivities(opts) {
+  const includeAll = !!(opts && opts.includeAll);
   const { key, athlete } = getIntervalsCreds();
   if (!key) throw new Error('Configure sua API Key primeiro.');
   const now = new Date();
-  let oldestMs = now.getTime() - 365 * 86400 * 1000;
-  load('hist', []).forEach(r => {
-    const ms = safeDateMs(r?.id);
-    if (r?.test && Number.isFinite(ms) && ms > 0 && ms < oldestMs) {
-      oldestMs = ms - 86400 * 1000;
-    }
-  });
+  let oldestMs = now.getTime() - (includeAll ? 30 : 730) * 86400 * 1000;
+  if (!includeAll) {
+    load('hist', []).forEach(r => {
+      const ms = safeDateMs(r?.id);
+      if (Number.isFinite(ms) && ms > 0 && ms < oldestMs) {
+        oldestMs = ms - 86400 * 1000;
+      }
+    });
+  }
   const oldest = new Date(oldestMs).toISOString().slice(0, 10);
-  const newest = new Date(now.getTime() + 86400 * 1000).toISOString().slice(0, 10);
+  const newest = new Date(now.getTime() + 2 * 86400 * 1000).toISOString().slice(0, 10);
   const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athlete)}/activities?oldest=${oldest}&newest=${newest}`;
   const r = await fetchWithTimeout(url, {
     method: 'GET',
@@ -1400,25 +1405,41 @@ async function fetchIntervalsTestActivities() {
   }, 25000);
   if (!r.ok) throw new Error(`Intervals.icu HTTP ${r.status}`);
   const list = await r.json();
-  if (!Array.isArray(list)) return [];
-  const localTests = getLocalTestExternalIds();
-  return list.filter(act => {
+  if (!Array.isArray(list)) return { items: [], total: 0 };
+  const localMap = getLocalHistExternalIds();
+  const active = list.filter(act => !act?.deleted);
+  const mapped = active.map(act => {
     const ext = String(act?.external_id || '');
     const name = String(act?.name || '');
     const desc = String(act?.description || '');
-    if (ext && localTests.has(ext)) return true;
-    if (ext.startsWith('powerpace-') && (/\bTESTE\b/i.test(desc) || /\bTESTE\b/i.test(name))) return true;
-    if (/^TESTE-powerpace-/i.test(name)) return true;
-    return false;
-  }).map(act => ({
-    id: act.id,
-    externalId: String(act.external_id || ''),
-    raceId: localTests.get(String(act.external_id || '')) ?? null,
-    name: String(act.name || act.type || 'Atividade'),
-    date: String(act.start_date_local || act.start_date || '').slice(0, 16).replace('T', ' '),
-    distKm: Number(act.distance) > 0 ? (Number(act.distance) / 1000).toFixed(2) : '',
-    movingSec: Number(act.moving_time || act.elapsed_time) || 0
-  }));
+    const dev = String(act?.device_name || '');
+    const src = String(act?.source || '');
+    const fileType = String(act?.file_type || '').toLowerCase();
+    const localMeta = ext ? localMap.get(ext) : null;
+    const isExtPP = /^powerpace-/i.test(ext);
+    const hasPPText = /powerpace/i.test(`${ext} ${name} ${desc} ${dev}`);
+    const hasTestTag = /\bTESTE\b/i.test(`${name} ${desc}`) || /^TESTE-powerpace-/i.test(name);
+    const isLikelyTcxPP = src.toUpperCase() === 'UPLOAD' && fileType === 'tcx' && /virtual duathlon|corrida|ciclismo|meta dist|meta tempo/i.test(`${name} ${desc}`);
+    const isTest = !!(localMeta?.isTest || ((isExtPP || hasPPText) && hasTestTag) || /^TESTE-powerpace-/i.test(name));
+    const isPowerPace = !!(isTest || localMeta || isExtPP || hasPPText || isLikelyTcxPP);
+    const tag = isTest ? 'TESTE' : isPowerPace ? 'PowerPace' : (src || fileType.toUpperCase() || '');
+    return {
+      id: act.id,
+      externalId: ext,
+      raceId: localMeta?.raceId ?? null,
+      type: String(act?.type || ''),
+      name: name || String(act?.type || 'Atividade'),
+      date: String(act?.start_date_local || act?.start_date || '').slice(0, 16).replace('T', ' '),
+      distKm: Number(act?.distance) > 0 ? (Number(act.distance) / 1000).toFixed(2) : '',
+      movingSec: Number(act?.moving_time || act?.elapsed_time) || 0,
+      isTest,
+      isPowerPace,
+      tag
+    };
+  });
+  const items = includeAll ? mapped : mapped.filter(it => it.isPowerPace);
+  items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return { items, total: active.length };
 }
 
 async function deleteIntervalsActivity(activityId) {
@@ -2861,11 +2882,13 @@ $('isave').onclick = async () => {
 };
 (() => {
   const findBtn = $('ifind-tests');
+  const findAllBtn = $('ifind-all');
   const box = $('itests-box');
+  const metaEl = $('itests-meta');
   const listEl = $('itests-list');
   const delBtn = $('idel-tests');
   const cancelBtn = $('icancel-tests');
-  if (!findBtn || !box || !listEl || !delBtn || !cancelBtn) return;
+  if (!findBtn || !findAllBtn || !box || !listEl || !delBtn || !cancelBtn) return;
 
   let foundTests = [];
   const updateDelLabel = () => {
@@ -2876,22 +2899,35 @@ $('isave').onclick = async () => {
 
   cancelBtn.onclick = () => { box.hidden = true; };
 
-  findBtn.onclick = async () => {
+  async function runSearch(includeAll) {
     findBtn.disabled = true;
+    findAllBtn.disabled = true;
     box.hidden = true;
-    setIntervalsStatus('Buscando atividades de teste no Intervals.icu…', '');
+    setIntervalsStatus(includeAll ? 'Listando atividades dos últimos 30 dias no Intervals.icu…' : 'Buscando atividades do PowerPace no Intervals.icu…', '');
     try {
-      foundTests = await fetchIntervalsTestActivities();
+      const res = await fetchIntervalsActivities({ includeAll });
+      foundTests = res.items;
       if (!foundTests.length) {
-        setIntervalsStatus('Nenhuma atividade de teste do PowerPace encontrada no Intervals.icu.', 'ok');
+        setIntervalsStatus(
+          includeAll
+            ? 'Nenhuma atividade encontrada nos últimos 30 dias.'
+            : `Nenhuma atividade marcada como PowerPace entre ${res.total} atividade(s) lida(s). Tente "Listar últimos 30 dias".`,
+          includeAll ? 'ok' : ''
+        );
         return;
+      }
+      if (metaEl) {
+        const pre = foundTests.filter(it => it.isTest).length;
+        metaEl.textContent = includeAll
+          ? `Mostrando ${foundTests.length} atividade(s) dos últimos 30 dias. Marque manualmente as que deseja apagar.`
+          : `${foundTests.length} atividade(s) do PowerPace encontrada(s) (${pre} marcada(s) como TESTE e pré-selecionada(s)).`;
       }
       listEl.replaceChildren(...foundTests.map((it, idx) => {
         const lbl = document.createElement('label');
-        lbl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:.82rem;cursor:pointer';
+        lbl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:.8rem;cursor:pointer;line-height:1.35';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = true;
+        cb.checked = it.isTest;
         cb.dataset.idx = String(idx);
         cb.style.marginTop = '3px';
         cb.onchange = updateDelLabel;
@@ -2899,19 +2935,24 @@ $('isave').onclick = async () => {
         const parts = [it.date, it.name];
         if (it.distKm) parts.push(`${it.distKm} km`);
         if (it.movingSec > 0) parts.push(fmt(it.movingSec));
+        if (it.tag) parts.push(`[${it.tag}]`);
         txt.textContent = parts.filter(Boolean).join(' · ');
         lbl.append(cb, txt);
         return lbl;
       }));
       updateDelLabel();
       box.hidden = false;
-      setIntervalsStatus(`${foundTests.length} atividade(s) de teste encontrada(s). Confira e clique em Apagar selecionados.`, '');
+      setIntervalsStatus(`${foundTests.length} atividade(s) listada(s). Selecione as de teste e clique em Apagar selecionados.`, '');
     } catch (e) {
-      setIntervalsStatus(`Erro ao buscar testes: ${e?.message || 'falha de rede'}.`, 'err');
+      setIntervalsStatus(`Erro ao buscar atividades: ${e?.message || 'falha de rede'}.`, 'err');
     } finally {
       findBtn.disabled = false;
+      findAllBtn.disabled = false;
     }
-  };
+  }
+
+  findBtn.onclick = () => runSearch(false);
+  findAllBtn.onclick = () => runSearch(true);
 
   delBtn.onclick = async () => {
     const picked = [...listEl.querySelectorAll('input[type="checkbox"]:checked')]
@@ -2920,6 +2961,7 @@ $('isave').onclick = async () => {
     if (!picked.length) return;
     delBtn.disabled = true;
     findBtn.disabled = true;
+    findAllBtn.disabled = true;
     let ok = 0;
     let fail = 0;
     const deletedRaceIds = new Set();
@@ -2929,7 +2971,7 @@ $('isave').onclick = async () => {
         ok++;
         if (it.raceId != null) deletedRaceIds.add(String(it.raceId));
         else {
-          const m = /^powerpace-(\d+)-/.exec(it.externalId);
+          const m = /^powerpace-(\d+)-/i.exec(it.externalId);
           if (m) deletedRaceIds.add(m[1]);
         }
       } catch {
@@ -2939,9 +2981,10 @@ $('isave').onclick = async () => {
     deletedRaceIds.forEach(rid => setRaceSyncMeta(rid, { status: 'deleted', sent: 0, error: '' }));
     box.hidden = true;
     findBtn.disabled = false;
+    findAllBtn.disabled = false;
     setIntervalsStatus(
       fail ? `${ok} removida(s) para a lixeira do Intervals.icu; ${fail} falha(s).`
-           : `${ok} atividade(s) de teste removida(s) (enviadas para a lixeira do Intervals.icu).`,
+           : `${ok} atividade(s) removida(s) (enviadas para a lixeira do Intervals.icu).`,
       fail ? 'err' : 'ok'
     );
   };

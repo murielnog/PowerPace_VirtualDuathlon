@@ -1,4 +1,4 @@
-const CACHE = 'powerpace-v50';
+const CACHE = 'powerpace-v51';
 const SHELL = ['./', './index.html', './manifest.json', './powerpace.png', './powerpace.svg', './training-metrics.js', './world-textures.js', './world-biomes.js', './world-props.js', './world-streaming.js', './world-cyclist.js', './world-avatar-look.js', './map3d.js'];
 
 self.addEventListener('install', e => {
