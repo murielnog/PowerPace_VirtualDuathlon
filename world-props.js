@@ -1693,9 +1693,11 @@
       }
     }
 
-    const signTex = createBannerTexture('LITORAL', 'MIRANTE DO ATLÂNTICO · KM 7', 0x38bdf8, '#0c1a27');
+    const signTex = createBannerTexture('LITORAL', 'MIRANTE DO ATLÂNTICO · ORLA', 0x38bdf8, '#0c1a27');
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 2.65), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
     sign.position.set(0, 10.6, 1.25); g.add(sign);
+    const signBack = sign.clone();
+    signBack.position.z = -1.25; signBack.rotation.y = Math.PI; g.add(signBack);
     const beacon = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.32, 0.85), glow);
     beacon.position.set(0, 9.05, 0); g.add(beacon);
 
@@ -1721,9 +1723,11 @@
     const strip = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.44, 2.8), glow);
     strip.position.set(0, 9.85, 0); g.add(strip);
 
-    const signTex = createBannerTexture('CHEGADA 10 KM', 'VOLTA COMPLETA · POWERPACE', 0xc6f02b, '#121512');
+    const signTex = createBannerTexture('FAROL DO MIRANTE', 'COSTA ATLÂNTICA · POWERPACE', 0x38bdf8, '#0e161d');
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(11.8, 2.95), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
     sign.position.set(0, 11.2, 1.38); g.add(sign);
+    const signBack = sign.clone();
+    signBack.position.z = -1.38; signBack.rotation.y = Math.PI; g.add(signBack);
 
     // Banners animados pendurados nos pilares laterais
     const flags = [];
@@ -1772,6 +1776,223 @@
     g.userData.rotatingHead = rotatingHead;
     g.userData.flags = flags;
     g.userData._ownedTextures = [signTex];
+    return g;
+  }
+
+  function createCheckerStrip(width) {
+    const W = 512, H = 96;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const cols = 16, rows = 3;
+    const cw = W / cols, ch = H / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        ctx.fillStyle = (r + col) % 2 === 0 ? '#f8fafc' : '#111518';
+        ctx.fillRect(col * cw, r * ch, cw, ch);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.72,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width || 8.8, 1.35), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.position.y = 0.024;
+    mesh.receiveShadow = true;
+    mesh.userData._ownedTextures = [tex];
+    return mesh;
+  }
+
+  function createTransitionPortal(mats, fromLabel, toLabel, accentHex, theme) {
+    // Portal leve de transição de bioma nos pontos reais de blend (2850 / 6850 / 9850)
+    const g = new THREE.Group();
+    const isCoast = theme === 'coast';
+    const isPark = theme === 'park';
+    const primaryMat = isCoast
+      ? srgbMat({ color: 0xecf2f7, roughness: 0.36, metalness: 0.18 })
+      : isPark
+        ? mats.metalDark
+        : srgbMat({ color: 0x6f6a61, roughness: 0.88, metalness: 0.04 });
+    const secondaryMat = isCoast
+      ? srgbMat({ color: 0x1e4a6d, roughness: 0.34, metalness: 0.72 })
+      : isPark
+        ? srgbMat({ color: 0x3b424c, roughness: 0.38, metalness: 0.65 })
+        : mats.wood;
+    const glow = srgbMat({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.65, roughness: 0.25 });
+    const planterMat = srgbMat({ color: isCoast ? 0xd9cfc0 : 0x5d5a53, roughness: 0.90 });
+    const bushMat = srgbMat({ color: isCoast ? 0x3c7d55 : isPark ? 0x457c32 : 0x2f6840, roughness: 0.85 });
+
+    [-7.1, 7.1].forEach((x, idx) => {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.2, 2.3), primaryMat);
+      foot.position.set(x, 0.35, 0); foot.castShadow = true; foot.receiveShadow = true; g.add(foot);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.15, 8.6, 1.25), primaryMat);
+      col.position.set(x, 4.9, 0); col.castShadow = true; g.add(col);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.2, 0.32), secondaryMat);
+      brace.position.set(x + (idx === 0 ? 0.62 : -0.62), 4.9, 0.56); g.add(brace);
+
+      // Floreira lateral leve com vegetação temática
+      const px = x + (idx === 0 ? -1.45 : 1.45);
+      const pot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.4), planterMat);
+      pot.position.set(px, 0.35, 0.6); pot.receiveShadow = true; g.add(pot);
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), bushMat);
+      foliage.scale.set(1.0, 0.78, 1.0);
+      foliage.position.set(px, 1.02, 0.6); g.add(foliage);
+
+      // Luminária temática no topo lateral
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), glow);
+      bulb.position.set(x, 9.6, 0); g.add(bulb);
+    });
+
+    if (isCoast) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.42, 8, 28, Math.PI), primaryMat);
+      arch.position.set(0, 7.6, 0); g.add(arch);
+      [-3.5, 0, 3.5].forEach(cx => {
+        const hTop = 7.6 + Math.sqrt(Math.max(0, 7.6 * 7.6 - cx * cx));
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, Math.max(0.3, hTop - 8.6), 6), secondaryMat);
+        cable.position.set(cx, 8.6 + (hTop - 8.6) * 0.5, 0); g.add(cable);
+      });
+    } else if (!isPark) {
+      // Treliça rústica serra
+      const beamTop = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.52, 1.8), secondaryMat);
+      beamTop.position.set(0, 9.6, 0); g.add(beamTop);
+      for (let i = -5; i <= 5; i += 2.5) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.22), primaryMat);
+        strut.position.set(i, 8.8, 0.55); strut.rotation.z = (i % 5 === 0) ? 0.5 : -0.5; g.add(strut);
+      }
+    }
+
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(15.6, 1.55, 1.45), secondaryMat);
+    beam.position.set(0, 8.4, 0); beam.castShadow = true; g.add(beam);
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.24, 1.62), glow);
+    ledStrip.position.set(0, 7.55, 0); g.add(ledStrip);
+
+    const signTex = createBannerTexture(fromLabel + ' → ' + toLabel, 'TRANSIÇÃO DE SETOR · POWERPACE', accentHex, isCoast ? '#0d1a26' : '#111614');
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 2.55), signMat);
+    signFront.position.set(0, 8.5, 0.84); g.add(signFront);
+    const signBack = signFront.clone();
+    signBack.position.z = -0.84; signBack.rotation.y = Math.PI; g.add(signBack);
+
+    // Faixa sutil de aviso no asfalto antes do portal
+    const stripeMat = srgbMat({
+      color: accentHex,
+      emissive: accentHex,
+      emissiveIntensity: 0.2,
+      roughness: 0.7,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const roadStripe = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 0.45), stripeMat);
+    roadStripe.rotation.x = -Math.PI * 0.5;
+    roadStripe.position.set(0, 0.022, 6.0);
+    g.add(roadStripe);
+
+    // Bandeiras animadas laterais
+    const flags = [];
+    const flagMat = srgbMat({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.18, side: THREE.DoubleSide, roughness: 0.55 });
+    [-5.95, 5.95].forEach((fx, i) => {
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.5, 2, 4), flagMat);
+      f.position.set(fx, 5.6, 0.35);
+      f.userData.phase = i * 1.9 + 0.4;
+      g.add(f);
+      flags.push(f);
+    });
+
+    g.userData.beaconMat = glow;
+    g.userData.flags = flags;
+    g.userData._ownedTextures = [signTex];
+    return g;
+  }
+
+  function createStartFinishGate(kind, accentHex) {
+    // Pórtico dinâmico de Largada / Chegada (altura >= 6.8 m)
+    const isStart = kind === 'start';
+    const g = new THREE.Group();
+    const steel = srgbMat({ color: 0x1a1f25, roughness: 0.34, metalness: 0.82 });
+    const concrete = srgbMat({ color: 0x8f9499, roughness: 0.88, metalness: 0.04 });
+    const accent = accentHex || (isStart ? 0xc6f02b : 0xfacc15);
+    const glowMat = srgbMat({ color: accent, emissive: accent, emissiveIntensity: 0.85, roughness: 0.22 });
+
+    // Sapatas de concreto + pilares em treliça
+    [-6.6, 6.6].forEach(x => {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.8), concrete);
+      foot.position.set(x, 0.45, 0); foot.castShadow = true; foot.receiveShadow = true; g.add(foot);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.75, 7.2, 0.85), steel);
+      col.position.set(x, 4.0, 0); col.castShadow = true; g.add(col);
+      // Detalhes checkered nos pilares
+      for (let r = 0; r < 6; r++) {
+        const sq = new THREE.Mesh(
+          new THREE.BoxGeometry(0.80, 0.55, 0.90),
+          srgbMat({ color: r % 2 === 0 ? 0xf8fafc : 0x111518, roughness: 0.6 })
+        );
+        sq.position.set(x, 1.2 + r * 0.65, 0);
+        g.add(sq);
+      }
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 6.6, 0.92), glowMat);
+      strip.position.set(x + (x < 0 ? 0.36 : -0.36), 4.0, 0);
+      g.add(strip);
+    });
+
+    // Trave superior + contraventamento diagonal
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.42, 1.1), steel);
+    topBar.position.set(0, 7.95, 0); g.add(topBar);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.42, 1.1), steel);
+    botBar.position.set(0, 6.35, 0); g.add(botBar);
+    for (let i = -5; i <= 5; i += 2) {
+      const diag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.16), steel);
+      diag.position.set(i, 7.15, 0.45);
+      diag.rotation.z = (i % 4 === 0) ? 0.62 : -0.62;
+      g.add(diag);
+    }
+
+    const ledTop = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.20, 1.18), glowMat);
+    ledTop.position.set(0, 8.20, 0); g.add(ledTop);
+    const ledBot = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.20, 1.18), glowMat);
+    ledBot.position.set(0, 6.12, 0); g.add(ledBot);
+
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(7.8, 2.05, 0.32), steel);
+    backing.position.set(0, 7.18, 0); g.add(backing);
+
+    const initTex = createBannerTexture(isStart ? 'LARGADA' : 'CHEGADA', isStart ? 'PREPARE-SE' : 'META DA ETAPA', accent, '#0d1115');
+    const signMat = new THREE.MeshBasicMaterial({ map: initTex, side: THREE.DoubleSide });
+    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.86), signMat);
+    signFront.position.set(0, 7.18, 0.24); g.add(signFront);
+    const signBack = signFront.clone();
+    signBack.position.z = -0.24; signBack.rotation.y = Math.PI; g.add(signBack);
+
+    // 5 pares de luzes de largada (acendem/apagam em contagem)
+    const startLights = [];
+    if (isStart) {
+      const lampGeo = new THREE.SphereGeometry(0.22, 10, 8);
+      for (let i = 0; i < 5; i++) {
+        const lx = -2.4 + i * 1.2;
+        const lm = srgbMat({ color: 0x331111, emissive: 0xef4444, emissiveIntensity: 0.05, roughness: 0.25 });
+        const sFront = new THREE.Mesh(lampGeo, lm);
+        sFront.position.set(lx, 5.75, 0.32);
+        const sBack = new THREE.Mesh(lampGeo, lm);
+        sBack.position.set(lx, 5.75, -0.32);
+        g.add(sFront, sBack);
+        startLights.push(lm);
+      }
+    }
+
+    g.userData = {
+      kind,
+      signMat,
+      glowMat,
+      startLights,
+      lastBannerKey: '',
+      _ownedTextures: [initTex]
+    };
     return g;
   }
 
@@ -1897,6 +2118,9 @@
     createPortalLandmark,
     createViaductLandmark,
     createCoastArchLandmark,
-    createFinishLighthouseLandmark
+    createFinishLighthouseLandmark,
+    createTransitionPortal,
+    createStartFinishGate,
+    createCheckerStrip
   };
 })();

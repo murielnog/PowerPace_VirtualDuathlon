@@ -1641,26 +1641,186 @@
     return t;
   }
 
-  function buildKmBannerTex(label, sub, isMajor) {
-    const W = 512, H = 160;
+  function drawBiomeGlyph(ctx, biomeId, cx, cy, r, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (biomeId === 'mountain') {
+      ctx.beginPath();
+      ctx.moveTo(-r, r * 0.65);
+      ctx.lineTo(-r * 0.2, -r * 0.65);
+      ctx.lineTo(r * 0.35, r * 0.15);
+      ctx.lineTo(r * 0.65, -r * 0.3);
+      ctx.lineTo(r, r * 0.65);
+      ctx.closePath();
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    } else if (biomeId === 'coast') {
+      for (let row = -1; row <= 1; row++) {
+        const y = row * r * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(-r, y);
+        ctx.quadraticCurveTo(-r * 0.5, y - r * 0.35, 0, y);
+        ctx.quadraticCurveTo(r * 0.5, y + r * 0.35, r, y);
+        ctx.stroke();
+      }
+    } else {
+      // Park / urban tree + horizon
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.2, r * 0.52, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.24;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.32);
+      ctx.lineTo(0, r * 0.78);
+      ctx.moveTo(-r * 0.65, r * 0.78);
+      ctx.lineTo(r * 0.65, r * 0.78);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderKmBannerCanvas(label, sub, isMajor, opts) {
+    const o = opts || {};
+    const biomeId = o.biomeId || 'park';
+    const accent = o.accent || (isMajor ? '#facc15' : (biomeId === 'mountain' ? '#34d399' : biomeId === 'coast' ? '#38bdf8' : '#c6f02b'));
+    const W = 1024, H = 320;
     const c = makeCanvas(W, H), ctx = c.getContext('2d');
-    ctx.fillStyle = isMajor ? '#181e12' : '#161a20';
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    if (isMajor) {
+      grad.addColorStop(0, '#1e1a0c');
+      grad.addColorStop(0.5, '#141712');
+      grad.addColorStop(1, '#261f0d');
+    } else {
+      grad.addColorStop(0, '#0f1419');
+      grad.addColorStop(0.5, '#171d24');
+      grad.addColorStop(1, '#0d1116');
+    }
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = isMajor ? '#c6f02b' : '#38bdf8';
-    ctx.fillRect(0, 0, W, 12);
-    ctx.fillRect(0, H - 12, W, 12);
+
+    // Top & bottom metallic/accent bars
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, W, 16);
+    ctx.fillRect(0, H - 16, W, 16);
+
+    // Subtle side accent chevrons
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.16;
+    for (let i = 0; i < 3; i++) {
+      const ox = W - 120 + i * 32;
+      ctx.beginPath();
+      ctx.moveTo(ox, 16);
+      ctx.lineTo(ox + 18, 16);
+      ctx.lineTo(ox - 26, H - 16);
+      ctx.lineTo(ox - 44, H - 16);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Frame stroke
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 24, W - 24, H - 48);
+
+    // Biome icon on left
+    drawBiomeGlyph(ctx, biomeId, 118, H / 2, 46, accent);
+
+    // Major milestone badge ("MARCO")
+    if (isMajor) {
+      const bx = W - 204, by = 40, bw = 160, bh = 52;
+      ctx.fillStyle = accent;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = '#12130e';
+      ctx.font = '800 30px "Barlow Condensed", "Arial Narrow", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MARCO', bx + bw / 2, by + bh / 2 + 2);
+    }
+
+    // Main title & subtitle
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isMajor ? '#c6f02b' : '#ffffff';
-    ctx.font = '800 64px Barlow Condensed, sans-serif';
-    ctx.fillText(label, W / 2, sub ? 66 : H / 2);
+    ctx.fillStyle = isMajor ? accent : '#f8fafc';
+    ctx.font = '800 116px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.fillText(String(label || ''), W / 2 + 12, sub ? 132 : H / 2 + 4);
     if (sub) {
-      ctx.fillStyle = '#d3dce4';
-      ctx.font = '600 26px Barlow, sans-serif';
-      ctx.fillText(sub, W / 2, 118);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 38px "Barlow", "Helvetica Neue", sans-serif';
+      ctx.fillText(String(sub), W / 2 + 12, 232);
     }
+
     const t = new THREE.CanvasTexture(c);
     t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  function renderGateBannerCanvas(title, sub, accentHex, stateText, isCheckered) {
+    const W = 1024, H = 280;
+    const c = makeCanvas(W, H), ctx = c.getContext('2d');
+    const accent = typeof accentHex === 'number'
+      ? '#' + accentHex.toString(16).padStart(6, '0')
+      : (accentHex || '#c6f02b');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#101419');
+    grad.addColorStop(1, '#080b0e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Checkered left/right trim stripes
+    if (isCheckered !== false) {
+      const sq = 28;
+      for (let side = 0; side < 2; side++) {
+        const sx = side === 0 ? 0 : W - sq * 3;
+        for (let r = 0; r < Math.ceil(H / sq); r++) {
+          for (let col = 0; col < 3; col++) {
+            ctx.fillStyle = (r + col) % 2 === 0 ? '#f8fafc' : '#111518';
+            ctx.fillRect(sx + col * sq, r * sq, sq, sq);
+          }
+        }
+      }
+    }
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, W, 14);
+    ctx.fillRect(0, H - 14, W, 14);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (stateText) {
+      ctx.fillStyle = accent;
+      ctx.font = '800 128px "Barlow Condensed", "Arial Narrow", sans-serif';
+      ctx.fillText(String(stateText), W / 2, 114);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 40px "Barlow", "Helvetica Neue", sans-serif';
+      ctx.fillText(String(sub || title || ''), W / 2, 214);
+    } else {
+      ctx.fillStyle = accent;
+      ctx.font = '800 112px "Barlow Condensed", "Arial Narrow", sans-serif';
+      ctx.fillText(String(title || ''), W / 2, sub ? 112 : H / 2);
+      if (sub) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 38px "Barlow", "Helvetica Neue", sans-serif';
+        ctx.fillText(String(sub), W / 2, 212);
+      }
+    }
+
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
     t.needsUpdate = true;
     return t;
   }
@@ -1689,6 +1849,48 @@
     const roadSign = buildRoadSignAtlas(maxAniso);
     const contactShadow = buildContactShadow();
 
+    const bannerCache = new Map();
+    const MAX_BANNER_CACHE = 48;
+    const retiredBanners = [];
+
+    function getCachedBanner(key, factory) {
+      if (bannerCache.has(key)) {
+        const hit = bannerCache.get(key);
+        bannerCache.delete(key);
+        bannerCache.set(key, hit);
+        return hit;
+      }
+      const tex = factory();
+      tex.userData = tex.userData || {};
+      tex.userData._ppCached = true;
+      bannerCache.set(key, tex);
+      while (bannerCache.size > MAX_BANNER_CACHE) {
+        const oldestKey = bannerCache.keys().next().value;
+        const oldest = bannerCache.get(oldestKey);
+        bannerCache.delete(oldestKey);
+        retiredBanners.push(oldest);
+        // Defer dispose slightly? Safe in single-threaded JS if gantry swaps synchronously, keep small pool.
+        if (retiredBanners.length > 16) {
+          const drop = retiredBanners.shift();
+          if (drop && drop.dispose) drop.dispose();
+        }
+      }
+      return tex;
+    }
+
+    function buildKmBannerTex(label, sub, isMajor, opts) {
+      const o = opts || {};
+      const accent = o.accent || '';
+      const biomeId = o.biomeId || '';
+      const key = `km|${label}|${sub || ''}|${isMajor ? 1 : 0}|${accent}|${biomeId}`;
+      return getCachedBanner(key, () => renderKmBannerCanvas(label, sub, isMajor, o));
+    }
+
+    function buildGateBannerTex(title, sub, accentHex, stateText, isCheckered) {
+      const key = `gate|${title || ''}|${sub || ''}|${accentHex || ''}|${stateText || ''}|${isCheckered === false ? 0 : 1}`;
+      return getCachedBanner(key, () => renderGateBannerCanvas(title, sub, accentHex, stateText, isCheckered));
+    }
+
     return {
       asphalt,
       terrain,
@@ -1715,7 +1917,12 @@
       roadSign,
       contactShadow,
       buildKmBannerTex,
+      buildGateBannerTex,
       dispose() {
+        bannerCache.forEach(t => { if (t && t.dispose) t.dispose(); });
+        bannerCache.clear();
+        retiredBanners.forEach(t => { if (t && t.dispose) t.dispose(); });
+        retiredBanners.length = 0;
         [
           asphalt.map, asphalt.bumpMap, asphalt.normalMap, asphalt.roughnessMap,
           terrain.map, terrain.bumpMap, terrain.normalMap,

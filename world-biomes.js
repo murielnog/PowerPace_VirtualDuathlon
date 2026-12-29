@@ -96,11 +96,14 @@
 
   // Marcos visuais notáveis (visíveis a 800m–1km de distância)
   const LANDMARKS = [
-    { dist: 1560, type: 'tower',   name: 'Torre do Parque',      side: 1, offset: 78 },
-    { dist: 3000, type: 'portal',  name: 'Portal da Serra',      side: 0, offset: 0  },
-    { dist: 5000, type: 'viaduct', name: 'Viaduto da Neblina',   side: 0, offset: 0  },
-    { dist: 7000, type: 'arch',    name: 'Mirante do Atlântico', side: 0, offset: 0  },
-    { dist: 9800, type: 'finish',  name: 'Farol & Chegada 10K',  side: 0, offset: 0  }
+    { dist: 1560, type: 'tower',      name: 'Torre do Parque',      side: 1, offset: 78 },
+    { dist: 2850, type: 'transition', name: 'Transição · Serra',    side: 0, offset: 0, fromLabel: 'PARQUE / CIDADE',  toLabel: 'SERRA / FLORESTA', accent: 0x34d399, theme: 'mountain' },
+    { dist: 3000, type: 'portal',     name: 'Portal da Serra',      side: 0, offset: 0  },
+    { dist: 5000, type: 'viaduct',    name: 'Viaduto da Neblina',   side: 0, offset: 0  },
+    { dist: 6850, type: 'transition', name: 'Transição · Litoral',  side: 0, offset: 0, fromLabel: 'SERRA / FLORESTA', toLabel: 'LITORAL / MIRANTE', accent: 0x38bdf8, theme: 'coast' },
+    { dist: 7000, type: 'arch',       name: 'Mirante do Atlântico', side: 0, offset: 0  },
+    { dist: 9800, type: 'finish',     name: 'Farol do Mirante',     side: 0, offset: 0  },
+    { dist: 9850, type: 'transition', name: 'Transição · Parque',   side: 0, offset: 0, fromLabel: 'LITORAL',          toLabel: 'PARQUE / CIDADE',   accent: 0xc6f02b, theme: 'park' }
   ];
 
   // Bifurcações / rotas alternativas

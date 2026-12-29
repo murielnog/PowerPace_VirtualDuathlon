@@ -1,0 +1,364 @@
+# Plano de implementação — PowerPace Virtual Duathlon
+
+> **Modo plano:** nada foi alterado no repositório. O plano abaixo parte do estado atual (`bcaf4c9` + alterações não commitadas da refatoração visual do Litoral/Serra/Parque), preserva o sistema de streaming, o HUD, a ponte `creek_km8`, o farol, as bifurcações, o sync de sala e a compatibilidade com Three.js r128.
+
+---
+
+## 0. Achados do código que condicionam o plano
+
+- **Potência BLE não chega ao HUD:** `parse()` grava watts em `x.w`, mas `step()` só lê `val.bike.power` (usado no modo demo). Além disso, `s.pts` grava apenas `[t, d, hr, c]` e `tcx()` espera um 5º campo `w` que nunca é preenchido.
+- **Intervals.icu já existe, mas é parcial e tem bug:** `INTERVALS_KEY`/`INTERVALS_ATHLETE` são `const` capturados no boot (salvar a chave na tela não atualiza o uploader sem reload), o envio é feito **etapa a etapa** em `finishLeg`, não há status/erro na UI, e `tcx()` gera `<Calories>0</Calories>` e velocidade média repetida em todos os trackpoints.
+- **Metas atuais são só em km** (`grun`, `gbike`, `grun2`), com `s.goal` numérico e barra `s.d/s.goal`.
+- **Fluxo de etapa:** `startLeg()` já inicia `step()` imediatamente; existe contagem apenas da **transição** (`left = tsec * 60`), não há contagem de largada nem estado de chegada.
+- **Arcos/portais ativos:** os construtores ativos estão em `world-props.js` (`createPortalLandmark`, `createCoastArchLandmark`, `createFinishLighthouseLandmark`, `createViaductLandmark`), chamados por `world-streaming.js` via `P.*`. `world-streaming.js` ainda tem cópias mortas dos mesmos construtores (linhas ~102–247), que devem ser removidas para evitar divergência.
+- **Arcos de km:** `gantryPool` em `world-streaming.js` (3 pórticos reciclados) + banners em `world-textures.js` (`buildKmBannerTex`).
+- **Outros atletas:** hoje existem apenas 2 fantasmas (`PR` e `PACER`) com `createGhostAvatar`, posicionados por `placeGhost()` a partir de `ghostState`. Não há simulação de pelotão.
+- **HUD:** a ordem é validada por tamanho exato (`saved.length === def.length`); ao adicionar um novo indicador (kcal) é preciso migrar ordens salvas.
+- **Cache:** `sw.js` usa `CACHE = 'powerpace-v41'`; qualquer alteração de assets exige bump da versão.
+
+---
+
+## 1. Arquitetura proposta e contratos entre módulos
+
+Para permitir trabalho paralelo de subagentes sem conflitos, definir primeiro dois contratos.
+
+### 1.1 Novo módulo puro: `training-metrics.js`
+
+Script clássico (como os demais), expondo `window.PPTraining`, sem DOM nem Three.js, testável em Node:
+
+```js
+window.PPTraining = {
+  // Potência estimada por velocidade + cadência (+ inclinação opcional)
+  estimateBikePower({ speedKmh, grade, cadenceRpm, weightKg, prevWatts, dt }),
+
+  // Calorias por etapa: BMR (Mifflin-St Jeor) + gasto ativo
+  estimateCalories({ sport, seconds, speedKmh, grade, watts, profile }),
+
+  // Metas
+  parseGoal({ mode, value }),          // 'time' (segundos) | 'distance' (km)
+  goalProgress({ goalMode, target, t, d }),
+  formatDuration(sec), parseDuration(str),
+
+  // Utilidades de persistência/ordem de HUD
+  migrateProfile(raw), migrateHudOrder(saved, defaults)
+};
+```
+
+Constantes documentadas: eficiência de transmissão `0.97`, `Crr=0.004`, `CdA=0.36 m²`, massa da bike `8 kg`, `rho=1.226`, fator de cadência em torno de `88 rpm`, eficiência bruta ciclismo `23.9%`, custo energético de corrida ACSM.
+
+### 1.2 Extensão da API do mapa 3D (`window.ppMap3d`)
+
+```js
+ppMap3d.setStage({
+  active, phase: 'countdown' | 'live' | 'finish',
+  startDist,                 // distância absoluta da linha de largada da etapa
+  finishDist,                // número absoluto (meta km) ou null (meta tempo)
+  remainingSec, avgSpeedMs,  // usados para posicionar a chegada quando finishDist=null
+  countdownSec, label
+});
+ppMap3d.setCompetitors({ enabled, sport, count, seed });
+ppMap3d.getTelemetry();      // { grade, speedKmh, rivalRank, rivalCount }
+```
+
+`map3d.js` continua lendo velocidade/cadência do HUD (`#v`, `#c`, `#cu`) como hoje, e passa `grade` real do percurso para a estimativa de watts via `getTelemetry()`. O congelamento durante a contagem usa classe `body.countdown` (equivalente a `paused` para o avanço do mundo 3D, mas mantendo o render e a câmera vivos).
+
+### 1.3 Serviços fora do `road3d`
+
+Contagem de largada, linha de chegada (overlay/estado), meta por tempo, calorias, watts e Intervals.icu devem funcionar em **todos os fundos** (`road3d`, `canvas`, `minimal`, `youtube`). Apenas os elementos 3D (arcos, rival, gantries) ficam restritos ao `road3d`.
+
+---
+
+## 2. Funcionalidades — especificação detalhada
+
+### 2.1 Estimativa de watts por cadência e velocidade
+
+**Regra de seleção da fonte (bike):**
+1. Se houver potência BLE fresca (`x.w > 0` e `now - x.at < 5000 ms`) → usar valor medido (`powerSource='sensor'`).
+2. Caso contrário → estimar por física + cadência (`powerSource='estimated'`), com suavização EMA (`dt` real).
+
+**Modelo físico base (massa ciclista + bike):**
+- `v = speedKmh / 3.6`
+- `grade` em fração (vindo de `ppMap3d.getTelemetry()` no 3D, `0` nos outros modos ou derivado de GPX se disponível), limitado a `[-0.15, 0.15]`
+- `P_estrada = (Crr*m*g*v + 0.5*rho*CdA*v³ + m*g*grade*v) / η_drive`
+- Se `v < 0.5 km/h` ou `cadência < 5 rpm` → **0 W** (rolando/parado)
+- **Fator de cadência:** alvo ~88 rpm; penalizar cadências muito baixas/altas e premiar janela 80–100 rpm, por exemplo:
+  - `f_cad = clamp(0.62 + 0.38 * exp(-((cad - 88)/60)²), 0.55, 1.10)` (valores exatos documentados e testados; cadência 0 tratada antes)
+  - `P = P_estrada * f_cad`
+- Limitar a `[0, 1200] W`, arredondar para HUD.
+- Em subidas fortes, se `grade` não estiver disponível, o modelo continua funcionando só com velocidade/cadência (caso `canvas`/`minimal`/`youtube`).
+
+**Correção do caminho BLE:**
+- Unificar leitura em `getBikePower()` que lê `val.bike.power` (demo) **ou** `val.bike.w`/`x.w` (sensor) com timestamp.
+- `parse()` continua preenchendo `x.w`; `step()` consome e registra o valor no ponto da série.
+- HUD: exibir `~215` (ou sufixo discreto `est.`) quando estimado e `215` quando medido; adicionar `title`/indicador visual de fonte.
+- Demo: manter `val.bike.power = v*8` como medição simulada (ou opção "sem potência" para testar estimativa; `#drop` já permite simular sensor desconectado).
+
+**Testes unitários (`training-metrics.test.mjs`):**
+- 0 km/h e cadência 0 → 0 W.
+- 30 km/h plano, 90 rpm, 70 kg → faixa plausível (~140–190 W).
+- Subida aumenta potência; descida reduz (clamp ≥ 0).
+- Cadência 90 > cadência 50 no mesmo cenário.
+- EMA não oscila em degrau brusco.
+
+---
+
+### 2.2 Calorias com peso, idade e altura
+
+**UI — novo bloco “Perfil do atleta”** na tela 1 (card Prova, `<details>` ou card próprio, ao lado de Intervals.icu):
+- Campos: **Peso (kg)**, **Altura (cm)**, **Idade (anos)**, **Sexo** (opcional: Masculino / Feminino / Preferir não informar — usado só no BMR; neutro = média dos dois).
+- Defaults: 70 kg, 175 cm, 35 anos, neutro. Validação de faixas (peso 30–200, altura 120–220, idade 10–100) e persistência em `localStorage.ppProfile`.
+- Snapshot do perfil em `res.profile` no início da prova (mudanças no perfil no meio da prova não alteram o cálculo em andamento).
+
+**Modelo de energia:**
+- **BMR (Mifflin-St Jeor):**
+  - homem: `10·peso + 6.25·altura − 5·idade + 5`
+  - mulher: `10·peso + 6.25·altura − 5·idade − 161`
+  - neutro: média das duas constantes (`−78`)
+  - componente de repouso por segundo: `BMR / 1440 / 60` kcal/s.
+- **Corrida (ativo):** ACSM por passo/velocidade:
+  - `v_m_min = speedKmh * 1000 / 60`
+  - `VO2 = 3.5 + 0.2·v_m_min + 0.9·v_m_min·grade` (ml/kg/min; para caminhada usar fórmula equivalente `0.1·v + 1.8·v·grade + 3.5`)
+  - `kcal_min = VO2 · peso / 1000 · 5.0`
+- **Bike (ativo):** usando potência medida ou estimada de 2.1:
+  - `kcal_ativo ≈ P · t_segundos / 1000` (derivado de `P / (0.239 · 4184)`, ≈ 1 kcal por kJ mecânico; inclui eficiência de 23.9%).
+- **Total da etapa:** `kcal = kcal_ativo + kcal_repouso`, acumulado por segundo simulado (respeitando multiplicador `f` do modo demo e pausas). Guardar também `kcalActive` para transparência.
+- Arredondar para inteiro no HUD/histórico; precisão interna em float.
+
+**Exibição e dados:**
+- Novo indicador de HUD `k` (`kcal`) adicionado aos defaults de corrida e bike (`run: [v,c,h,p,d,t,k]`, `bike: [v,c,w,h,d,t,k]`), com preview e labels no editor de ordem.
+- Migração de ordens salvas: se o array salvo antigo tiver os 6 itens antigos válidos, anexar `k` ao final em vez de descartar a personalização.
+- `s.kcal` live e por etapa; `leg()`/`save()` guardam `kcal`, `kcalActive`, `w`, `wEst`; histórico mostra `Kcal <b>…</b>` e `Pot <b>…</b> W` (com “est.” quando estimada); CSV ganha colunas `kcal;watts;fonte_potencia`; TCX recebe `<Calories>` e notas; Intervals.icu recebe o TCX com esses dados.
+
+**Testes:** bike 200 W por 1 h ≈ 720 kcal ativas; corrida 10 km/h 60 kg ≈ ~600 kcal/h ativas; perfil diferente altera BMR; pausa não acumula; demo 10x multiplica tempo simulado corretamente.
+
+---
+
+### 2.3 Outros ciclistas e corredores (atletas de IA)
+
+**Objetivo:** dar sensação de prova real com pelotão visível, leve o suficiente para manter 60 FPS (e não travar SwiftShader).
+
+**Simulação (`map3d.js`):**
+- No `state`, array `competitors` (6–8 atletas) com `{ id, name, number, color, s, lane, baseMs, phase, drift, seed }`.
+- Velocidade base por esporte atual:
+  - corrida: 2.8–3.8 m/s (~10–13,7 km/h, variação por atleta);
+  - bike: 7.2–9.2 m/s (~26–33 km/h).
+- Atualização por frame em `stepWorld`: `s += (baseMs * (1 + 0.06*sin(t*freq + fase))) * dt * mult`; mesma lógica de reciclagem dos fantasmas para manter atletas numa janela útil (`[-120 m, +180 m]`), sem “teleportes” visíveis — ao reciclar, reposicionar atrás/acima da janela fora do campo de visão do jogador.
+- Ao trocar de etapa (run ↔ bike), converter o pelotão para o esporte atual (bike visível ou não), ajustar faixas e velocidades; no `setDist()` reposicionar ao redor da nova distância.
+- Faixas: manter roda/atleta dentro da pista; usar `lane` em `[-2.6, -1.65, 1.65, 2.6]` (evitar sobrepor o jogador no centro e os fantasmas PR/Pacer em ±1.65 — deslocar ligeiramente ou usar 4 faixas distintas; colisão visual simples).
+- Determinismo: seed derivada de `res.id`/sessão para nomes/cores estáveis durante a prova.
+- **Ranking ao vivo (opcional, barato):** `ppMap3d.getTelemetry().rivalRank` calculado pela distância percorrida na etapa; novo chip discreto no HUD `P3/7` (pode ser incluído como métrica extra ou chip no topo).
+
+**Renderização (`world-streaming.js`):**
+- Criar `createRivalAvatar(colorHex, labelText, number)` — variante **opaca** (opacity ~0.96, sem emissive fantasma) do avatar low-poly existente, com jersey colorido, capacete/cabeça, pernas/braços animados e bike low-poly visível só no modo bike. Reutilizar geometrias/materiais compartilhados; 6–8 instâncias em pool, sem clonar GLTF.
+- `placeGhost` generalizado para `placeRival(mesh, info)` a partir de `ghostState.rivals`; `animateGhost` adaptado para opacidade/velocidade e esporte.
+- Tags de nome/número via `CanvasTexture` compartilhada por atleta (criar uma vez, destruir no `dispose`), sem sombras caras; castShadow apenas se o custo de QA permitir (provável: apenas receiveShadow).
+- Minimapa: pontos discretos dos rivais (cor do jersey) além dos fantasmas PR/Pacer.
+- Botão de controle no HUD 3D: `Atletas ON/OFF` ao lado de `Pacers`, persistido em `localStorage.pp3d_rivals` (default ligado); quando desligado, esconde o pelotão e para a simulação.
+
+**Testes/QA:** ambos os modos mostram corredores e ciclistas; não há sobreposição com o jogador; sem erros de console; contagem de draw calls estável.
+
+---
+
+### 2.4 Largada com contagem regressiva de 10 s + linha de chegada
+
+**Máquina de estados da etapa (em `index.html`):**
+`countdown (10s)` → `live` → `finish` → (próxima etapa ou resumo final).
+
+- `startLeg()` passa a chamar `beginCountdown(10)` em vez de iniciar `step()` direto. A largada ocorre antes de cada etapa (inclusive após o tempo de transição).
+- Durante `countdown`:
+  - `step()` **não** avança `s.t`, `s.d`, `s.pts`, nem kcal; sensores continuam lendo e o HUD mostra velocidade 0 (ou leitura ao vivo sem acumular; decidir por 0 para clareza).
+  - Overlay grande em `#stage`: `LARGADA EM 10…9…8…` com numeral animado, nome da etapa e barra de progresso circular; funciona em todos os fundos. Aos 0 s: `VÁ!` por ~1,2 s e então inicia `step()`, vídeo e som.
+  - 3D: `ppMap3d.setStage({ phase:'countdown', countdownSec, startDist })` e `document.body.classList.add('countdown')`; mundo congelado na linha de largada.
+  - Botão `Pular contagem` visível **apenas no modo demo** para testes/QA (e opcionalmente em `prefers-reduced-motion`); a contagem normal sempre roda 10 s.
+  - Persistência em `activeRace` (`phase`, `countdownLeft`, `startDist`) e no sync de sala (`syncPushState`): viewer vê a mesma contagem; restaurar página no meio da contagem volta ao segundo correto.
+- Durante `live`: comportamento atual, com os novos acúmulos (kcal, potência, meta).
+- Ao atingir a meta:
+  - **Meta por tempo:** `s.t` limitado a `goalSec` no instante da chegada; dispara `finish`.
+  - **Meta por km (legado):** `s.d >= goal`; dispara `finish`.
+  - **Sem meta:** botão “Terminar etapa” mantém o diálogo de confirmação atual (sem cruzar portão de chegada).
+- Estado `finish`:
+  - Congela cronômetro e movimento do atleta; 3D avança ~1,5 s para cruzar a linha e para.
+  - Overlay “CHEGADA” com resumo da etapa (tempo, distância, kcal, potência média/estimada, FC média) + chime.
+  - Após ~2,5 s: se houver próxima etapa → `show('trans')` (fluxo atual de transição); se for a última → `finishRace()`: salva, fecha prova, exibe modal de resumo geral e agenda sincronização Intervals.icu.
+  - Última etapa não deve abrir o `#confirm` antigo ao cruzar a chegada; o botão manual continua abrindo confirmação.
+
+**Elementos 3D (`world-props.js` + `world-streaming.js` + `map3d.js`):**
+- Novos construtores em `world-props.js`:
+  - `createStartFinishGate(kind, accentHex)` — pórtico robusto (treliça/pilares com sapatas, altura ≥ 6,5 m, largura cobrindo a pista), placa frontal e traseira `LARGADA` / `CHEGADA` via `buildKmBannerTex`/novo `buildGateBannerTex`, LEDs emissivos, faixas checkered nas laterais, luzes de largada (5 pares vermelhos que apagam na ordem / placa numérica digital no painel central durante a contagem, `VÁ!` em verde).
+  - `createCheckerStrip()` — faixa quadriculada no asfalto (plano fino com `polygonOffset`/y+0.02) atravessando a pista.
+- `world-streaming.js`:
+  - Pool fixo de 2 portões (`startGate`, `finishGate`) + 2 faixas checkered, adicionados ao `group` e reciclados; texturas de painel dinâmicas com dispose correto.
+  - `updateStreaming` recebe `stageInfo` (via `ghostState`/novo parâmetro ou `setStageInfo` interno) e posiciona:
+    - `startGate` em `startDist` (amostragem por `sampleAtDist` + yaw, mesma lógica dos landmarks, com wrap do loop); visível na contagem e até ~60 m depois de passar.
+    - `finishGate` em `finishDist` quando a meta é em km; quando a meta é em tempo, em `sDist + max(0, avgSpeedMs * remainingSec)` atualizado suavemente (o portão “se aproxima” conforme o tempo restante cai), visível a partir de ~250 m antes do alvo.
+    - Painel do `startGate` mostra a contagem (`10…1`, `VÁ!`); painel do `finishGate` mostra `CHEGADA · META` e acende ao cruzar.
+  - Portão de chegada só aparece quando há meta; sem meta permanece oculto.
+  - Ajustar o landmark fixo de 9800 m para não conflitar: manter o farol como atração cênica e trocar o texto `CHEGADA 10 KM` por algo como `FAROL DO MIRANTE · KM 9,8`, deixando a chegada real para o portão dinâmico.
+
+**Riscos e decisões:**
+- Em modo `youtube`/`canvas`/`minimal`, contagem e “CHEGADA” são overlay DOM + pausa do cronômetro.
+- Se o usuário quiser pular a contagem em algum modo, o padrão é sempre 10 s; somente demo/QA tem atalho.
+- Restaurar `activeRace` antigo (sem `phase`): assumir `phase='live'` e meta em km (compatibilidade).
+
+---
+
+### 2.5 Meta de tempo em vez de km
+
+**UI (tela 1, card Prova):**
+- Substituir os campos de meta por:
+  - `Meta corrida (min)` `trun`
+  - `Meta bike (min)` `tbike`
+  - `Meta corrida final (min)` `trun2`
+  - Step 1 min (aceitar decimais ou formato `mm:ss`; usar `parseDuration` para aceitar `30` ou `30:00`).
+- Presets de distância são substituídos por presets de **tempo** (exemplos a validar com o usuário na entrega): Sem meta; Super Sprint `12 / 25 / 8 min`; Sprint `20 / 45 / 12 min`; Olímpico `40 / 80 / 20 min`; Powerman Short `45 / 120 / 40 min`; Powerman Classic `70 / 240 / 90 min`. Também permitir “Meta por distância (legado)” em `<details>` avançado, opcional, para não quebrar quem ainda quer km.
+- Default: modo **tempo**; `value 0 = sem meta`.
+
+**Estado e regras:**
+- `s.goalMode = 'time' | 'distance'`, `s.goalSec` (segundos) ou `s.goalKm` (km), `s.goal = alvo numérico` para compatibilidade.
+- `startLeg()` lê o alvo da etapa conforme modo; segunda corrida usa `trun2` com fallback `trun`.
+- `step()`:
+  - tempo: `s.t += dt*f`; ao atingir `goalSec`, clamp e finish;
+  - distância: lógica atual;
+  - barra `goalbar`: `s.t / goalSec` no modo tempo, `s.d / goalKm` no modo distância.
+- HUD `#hud-goal`: `Meta 30:00 · restam 12:34` (ou `Meta 30:00`) — atualizar a cada segundo sem causar reflow pesado.
+- `leg()` guarda `goalMode`, `goalSec`/`goalKm`, `goalAchieved`; histórico/CSV exibem a meta; `restoreRaceState()` e `syncPushState()` transportam os novos campos com migração para corridas antigas.
+- Transição entre etapas continua baseada em `tsec` (min), independente da meta.
+
+**Testes:** 0 = sem meta; 1 min em demo 60x conclui etapa; barra/hud atualizam; restaurar estado no meio da meta por tempo mantém cronômetro; legado em km continua funcionando.
+
+---
+
+### 2.6 Melhorar visual dos arcos de quilometragem e transição de bioma
+
+**Arcos de km (`world-streaming.js` + `world-textures.js`):**
+- `gantryPool` (3 reciclados) redesenhado:
+  - Pilares em treliça com sapatas de concreto, altura compatível com a pista, contraventamento diagonal, refletores/LEDs laterais;
+  - Painel central maior com moldura metálica, placa frente e verso, faixas temáticas por bioma (Parque verde-limão, Serra esmeralda, Litoral azul);
+  - Bandeirolas/lâmpadas laterais e detalhes de iluminação que respondem a `atmos.lampGlow`; pulsação reforçada no marco (já existe `flash`);
+  - **Marcos a cada 5 km** (5, 10, 15…) com tratamento “major” (dourado, mais alto, mais luzes); km comum com acento do bioma e texto `KM 4 · SERRA / FLORESTA` (ou nome do bioma + elevação).
+- `buildKmBannerTex` reescrita em `world-textures.js`:
+  - Canvas 1024×320 (ou 768×240 para performance), tipografia Barlow com fallback, gradiente escuro, linha de acento, ícone/glifo por bioma, selo “MARCO” apenas em major, texto nítido em primeira e segunda linha;
+  - Cache interno por chave (`label|sub|major|accent`) com limite e descarte no `dispose` para evitar recriação de textura a cada frame/loop; atualizar `texLib.dispose()`.
+
+**Portais de transição de bioma (`world-props.js` + `world-biomes.js` + `world-streaming.js`):**
+- Remover os construtores duplicados/mortos de `world-streaming.js` (linhas ~102–247) e manter os ativos de `world-props.js` como única fonte.
+- Reposicionar/reestilizar os portais para o **ponto real de transição** (a blend de 300 m ocorre em 2700–3000, 6700–7000 e 9700–10000):
+  - `2850` — Parque → Serra: portal de pedra/madeira com treliça, vegetação pendente, placas `PARQUE / CIDADE → SERRA / FLORESTA`, luzes esmeraldas;
+  - `6850` — Serra → Litoral: arco branco/azul estilo orla com cabos, placas `SERRA / FLORESTA → LITORAL / MIRANTE`, luzes azuis;
+  - `9850` — Litoral → Parque (loop): pórtico urbano/moderno com palmeiras estilizadas, placas `LITORAL → PARQUE / CIDADE`, acento verde-limão;
+  - Manter `3000`/`7000` como marcos cênicos temáticos (torre/portal/arco/farol) ou integrar os novos pórticos à lista `LANDMARKS` com novos tipos (`transition`), ajustando `world-biomes.js` e o mapeamento em `world-streaming.js`.
+- Elementos extras leves: bandeiras animadas (reaproveitar `userData.flags`), floreiras/vasos, postes de luz temáticos, faixa de aviso no asfalto antes do portal; tudo compartilhando materiais/geometrias para não inflar draw calls.
+- Toast/feedback na passagem (já existe para `curBiome.id !== lastBiomeId` em `map3d.js`): enriquecer com subtítulo “Transição de setor” e talvez um flash suave na cor do bioma; som de transição distinto do chime de km se desejado.
+- Ajustar textos de `createPortalLandmark`/`createCoastArchLandmark`/`createFinishLighthouseLandmark` para não prometerem “KM 3/7/10” fixos quando a prova starts em bioma diferente ou tem metas próprias; usar textos genéricos/temáticos e deixar km/chegada para gantries/portão dinâmico.
+
+**QA visual:** capturar em Chrome headless (isolado, SwiftShader) nas distâncias 950/2100/2850/3000/3950/6850/7000/7950/9850, dia e ocaso, verificando nitidez de texto, ausência de z-fighting, colisão com terreno/portal, sem erros no console e sem impacto excessivo de FPS.
+
+---
+
+### 2.7 Sincronização com Intervals.icu ao fim da atividade
+
+**Fluxo alvo:**
+- Remover o upload por etapa em `finishLeg`; **acumular as etapas** e, ao concluir a última etapa (`finishRace()`), enfileirar todas as etapas da prova para envio.
+- Para cada etapa, gerar TCX completo com:
+  - timestamps reais por ponto (já existem em `pts[0]`, corrigindo base/legado);
+  - `<Calories>` com o kcal real da etapa;
+  - velocidade por trackpoint calculada por `Δdistância/Δt` (não mais média repetida);
+  - cadência de corrida (`RunCadence` = spm/2) e bike (`Cadence`), FC, `Watts` por ponto quando houver potência (medida ou estimada — sinalizar nos `<Notes>` “Potência estimada por cadência/velocidade”);
+  - `<Notes>` com distância, tempo, FC média, potência média/fonte, kcal, meta e bioma inicial, e tag de teste se `res.test`;
+  - `external_id` estável `powerpace-${res.id}-${i+1}-${leg.k}` e nome de arquivo consistente.
+- Se o usuário encerrar manualmente no meio da prova (ex.: última etapa concluída), o envio também ocorre ao fechar a prova; para provas de uma etapa só, o comportamento é o mesmo do fluxo final.
+- **Fila persistente e robusta:**
+  - `intervalsQueue` existente ganha campos `status`, `attempts`, `lastError`; enviar em ordem, remover da fila só em `2xx`;
+  - `flushIntervals` com trava de concorrência (`flushing`), leitura **dinâmica** da chave/atleta do `localStorage` a cada chamada (corrigir bug do `const`), `AbortController` com timeout ~25 s, retry com backoff (ex.: 30 s → 2 min → 5 min) e reenvio em evento `online`;
+  - tratar `401/403` como erro de credencial (não ficar tentando infinitamente; mostrar mensagem), `409/422` de duplicidade como já enviado/remover;
+  - não apagar itens da fila em erro transitório.
+
+**UI e feedback:**
+- Bloco Intervals.icu na tela 1: campos API Key/Athlete ID (mostrar estado salvo), botão **Salvar e testar** (chamada leve de validação, ex.: buscar atleta ou testar auth; mensagem clara de sucesso/erro 401/404/rede) e link/hint de onde obter a API key.
+- No resumo final da prova e no histórico: status por prova (`Sincronizada`, `Na fila`, `Erro — tentar novamente`, `Sem chave configurada`), botão `Enviar ao Intervals.icu` / `Tentar novamente` e contagem de etapas enviadas.
+- Não confundir com o botão `Sincronizar` de sala existente (`#syncbtn`); usar IDs novos (`isave`, `istatus`, `isync-race`).
+- Atualizar README (seção Intervals) e `sw.js` cache para `v42` (ou versão seguinte), incluindo `training-metrics.js` no `SHELL` se criado.
+
+**Testes:**
+- Extrair `tcx()`/builder de payload para função testável (ou `training-metrics.js`/`intervals-format.js`): verificar XML bem-formado, `<Calories>`, `Watts`, timestamps, `external_id`.
+- Teste com `fetch` mockado: sucesso → fila esvaziada e status; 401 → erro mantido e mensagem; offline/erro 500 → permanece na fila e retenta.
+- QA manual/headless: simular prova de 1 etapa em demo até a chegada e confirmar chamada `multipart/form-data` ao endpoint correto.
+
+---
+
+## 3. Arquivos afetados
+
+| Arquivo | Alterações |
+|---|---|
+| **Novo** `training-metrics.js` | Potência estimada, calorias/BMR/ACSM, metas tempo/km, utilidades de migração |
+| **Novo** `training-metrics.test.mjs` | Testes unitários das fórmulas e parsing |
+| `index.html` | Perfil do atleta, watts estimados, kcal/HUD, meta por tempo, contagem 10 s, estado `finish`, resumo, Intervals.icu no fim da prova, TCX/CSV/histórico, sync de sala, migração de dados, chamadas à API `ppMap3d.setStage/setCompetitors` |
+| `map3d.js` | Estado da etapa/portões, simulação e reciclagem de rivais, `setStage`, `setCompetitors`, `getTelemetry` (grade/ranking), congelamento durante contagem, passagem de `grade`/rivais ao `world-streaming` |
+| `world-streaming.js` | Remoção de construtores mortos, pool de portões largada/chegada e faixas checkered, renderização dos rivais, novos gantries de km, integração dos portais de transição, cleanup/dispose |
+| `world-props.js` | `createStartFinishGate`, `createCheckerStrip`, upgrade dos portais/arcos/farol/viaduto e placas temáticas |
+| `world-textures.js` | `buildKmBannerTex` / `buildGateBannerTex` redesenhados com cache e dispose |
+| `world-biomes.js` | Posições/definições de marcos de transição (2850/6850/9850) e textos temáticos, se necessário |
+| `sw.js` | Bump do cache e inclusão de `training-metrics.js` no `SHELL` |
+| `README.md` | Documentar perfil/calorias, meta por tempo, contagem/chegada, atletas IA e Intervals.icu |
+| Testes | Executar `world-biomes.test.mjs`, `world-cyclist.test.mjs`, novo `training-metrics.test.mjs` |
+
+---
+
+## 4. Ordem de execução e roteamento para subagentes
+
+Para evitar conflitos de edição e aproveitar especialidades, dividir em fases com contratos §1 já acordados.
+
+### Fase 0 — Pré-requisito visual (rápida, pode rodar em paralelo)
+- **Subagente QA visual (somente leitura no repo; scripts em `/tmp/opencode`):** concluir a verificação da rodada 3 já pendente (Litoral 8650/9400, Serra 4500/5600, Parque 800) com servidor/Chrome isolados (portas 8898/9223), registrar medições e possíveis ressalvas que entram no polimento dos arcos/portais. Não bloqueia as demais fases, mas evita retrabalho visual.
+
+### Fase 1 — Núcleo de métricas (paralelizável)
+- **Subagente “Fisiologia & Matemática”** (dono exclusivo de `training-metrics.js` e `training-metrics.test.mjs`):
+  - Implementar contratos §1.1 (potência, calorias, metas, utilidades);
+  - Escrever testes Node cobrindo fórmulas e casos-limite;
+  - Entregar constantes documentadas e exemplos numéricos para o integrador.
+- **Subagente “Mundo 3D/Visual”** (dono de `world-props.js`, `world-streaming.js`, `world-textures.js`, `world-biomes.js`; pode começar em paralelo):
+  - Remover duplicatas mortas;
+  - Implementar portões dinâmicos largada/chegada + faixas, portais de transição e novos gantries/banners;
+  - Implementar avatar de rival opaco e pools;
+  - Manter interface combinada com `map3d.js` (não editar `map3d.js` nesta fase ou deixar para o mesmo agente em fase seguinte).
+
+### Fase 2 — Integração 3D e fluxo de prova
+- **Subagente “Integração 3D”** (dono de `map3d.js` + ajustes finais de interface em `world-streaming.js` se necessário):
+  - Implementar `setStage`, `setCompetitors`, `getTelemetry`, simulação de rivais, congelamento por `body.countdown`, ranking no minimapa/HUD;
+  - Ligar `stageInfo` ao `updateStreaming`.
+- **Subagente “App & Intervals”** (dono de `index.html`, `sw.js`, `README.md`; consome `window.PPTraining` e API `ppMap3d`):
+  - Perfil do atleta, kWh/watts estimados, kcal no HUD/histórico/CSV/TCX;
+  - Meta por tempo (com legado em km), estado `countdown/finish`, overlay de largada/chegada, resumo final, persistência/restore/sync;
+  - Sincronização Intervals.icu no fim da prova, correções de chave dinâmica/fila/status/retry e TCX aprimorado;
+  - Bump do Service Worker.
+  - Pode iniciar a estrutura de UI/estado em paralelo usando stubs do contrato, integrando `training-metrics.js` ao final da Fase 1.
+
+### Fase 3 — QA visual e funcional
+- **Subagente QA visual headless (sem editar repo):**
+  - Servidor + Chrome isolados; testar `road3d` (Parque/Serra/Litoral) com novas distâncias de portais/arcos, contagem de largada, linha de chegada (meta km e meta tempo), pelotão em corrida e bike, HUD kcal/potência estimada/chip de meta/ranking;
+  - Testar também `canvas`/`minimal` para contagem e chegada;
+  - Mock de `fetch` para Intervals.icu: capturar multipart/TCX, checar `<Calories>`, `Watts`, `external_id`, status na UI;
+  - Reportar erros de console, artefatos, leaks de textura e problemas de performance SwiftShader.
+- **Subagente “Auditoria técnica” (read-only):**
+  - Revisar diff completo em busca de regressões r128/GLSL, ordem do HUD, race state/sync, fila Intervals, memory leaks (`dispose` de texturas/portões/rivais);
+  - Rodar todos os testes Node e checagem de sintaxe (`new Function`/`node --check`);
+  - Validar acessibilidade básica (labels dos novos inputs, contraste do overlay de contagem, botões).
+
+### Fase 4 — Correções e encerramento
+- Aplicar somente achados críticos/médios do QA e da auditoria;
+- Reexecutar testes e QA visual final;
+- Encerrar processos de background;
+- **Não fazer commit/push** sem pedido explícito do usuário.
+
+---
+
+## 5. Critérios de aceite
+
+1. **Watts:** pedalando na bike sem sensor de potência, HUD mostra potência estimada coerente com velocidade/cadência (ex.: ~30 km/h, 90 rpm ≈ 140–190 W; parado ou cadência 0 → 0 W), marcada como estimada; com sensor, mostra valor medido; histórico/TCX salvam a potência e a fonte.
+2. **Calorias:** perfil peso/idade/altura (e sexo opcional) salvo localmente; HUD e histórico mostram kcal crescente e coerente; TCX/CSV/Intervals recebem kcal.
+3. **Atletas:** ciclistas e corredores de IA visíveis no 3D em ambas as etapas, com cores/nomes distintos, animação adequada ao esporte, sem sobreposição com jogador/fantasmas, controláveis por toggle.
+4. **Largada/chegada:** contagem regressiva de 10 s visível antes de cada etapa (sem acumular tempo/distância/calorias); “VÁ!” inicia a etapa; linha de largada e de chegada aparecem no 3D quando aplicável; meta atingida (tempo ou km) mostra “CHEGADA”, cruza a linha e finaliza a etapa automaticamente; última etapa exibe resumo e dispara Intervals.
+5. **Arcos/transição:** arcos de km redesenhados e nítidos (comuns e major 5 km), portais de transição em 2850/6850/9850 com identidade temática e placas corretas frente/verso, sem z-fighting, sem erro de console, impacto de performance aceitável.
+6. **Meta por tempo:** campos em minutos, presets por tempo, HUD/barra restam corretos, finalização exata no tempo, persistência/restauração e sync compatíveis; corridas antigas em km continuam abrindo.
+7. **Intervals.icu:** ao concluir a prova, todas as etapas são enviadas com TCX completo (calorias, potência, cadência, FC, velocidade por ponto), status visível e retroalimentado, retries sem duplicar, chave salva vale sem reload, erros de credencial claros.
+8. **Regressões:** `world-biomes.test.mjs`, `world-cyclist.test.mjs`, `training-metrics.test.mjs` verdes; sem erros no runtime 3D; Three.js r128 preservado; `sw.js` atualizado.

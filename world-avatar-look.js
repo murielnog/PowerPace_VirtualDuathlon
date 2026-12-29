@@ -58,7 +58,32 @@
     return tex;
   }
 
-  function createBibTexture(renderer) {
+  function toHexStr(hex) {
+    return '#' + (hex >>> 0).toString(16).padStart(6, '0');
+  }
+
+  function resolvePalette(opts) {
+    const o = opts || {};
+    return {
+      jersey:    o.jersey    !== undefined ? o.jersey    : 0x222e3d,
+      jerseyDk:  o.jerseyDk  !== undefined ? o.jerseyDk  : 0x161c26,
+      shorts:    o.shorts    !== undefined ? o.shorts    : 0x14181f,
+      accent:    o.accent    !== undefined ? o.accent    : 0xc6f02b,
+      secondary: o.secondary !== undefined ? o.secondary : 0x27c3b4,
+      skin:      o.skin      !== undefined ? o.skin      : 0xd69871,
+      hair:      o.hair      !== undefined ? o.hair      : 0x241a15,
+      sock:      o.sock      !== undefined ? o.sock      : 0xeff3f9,
+      number:    o.number    != null       ? String(o.number) : '042',
+      brand:     o.brand     != null       ? String(o.brand)  : 'POWERPACE'
+    };
+  }
+
+  function linColor(hex) {
+    return new THREE.Color(hex).convertSRGBToLinear();
+  }
+
+  function createBibTexture(renderer, palette) {
+    const p = resolvePalette(palette);
     const W = 512, H = 512;
     const c = document.createElement('canvas');
     c.width = W;
@@ -67,32 +92,32 @@
 
     ctx.clearRect(0, 0, W, H);
 
-    // Cartão do número de prova "042" com borda sutil
+    // Cartão do número de prova com borda sutil
     ctx.fillStyle = '#f5f7fa';
     ctx.fillRect(24, 36, W - 48, H - 72);
     ctx.strokeStyle = '#d3dbe3';
     ctx.lineWidth = 6;
     ctx.strokeRect(24, 36, W - 48, H - 72);
 
-    // Faixa superior PowerPace
+    // Faixa superior
     ctx.fillStyle = '#161d26';
     ctx.fillRect(24, 36, W - 48, 92);
-    ctx.fillStyle = '#c6f02b';
+    ctx.fillStyle = toHexStr(p.accent);
     ctx.fillRect(24, 122, W - 48, 14);
 
-    ctx.fillStyle = '#c6f02b';
+    ctx.fillStyle = toHexStr(p.accent);
     ctx.font = '800 50px Barlow Condensed, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('POWERPACE', W / 2, 82);
+    ctx.fillText(p.brand.slice(0, 12), W / 2, 82);
 
     // Número grande de prova
     ctx.fillStyle = '#10151c';
     ctx.font = '800 246px Barlow Condensed, Arial, sans-serif';
-    ctx.fillText('042', W / 2, 298);
+    ctx.fillText(p.number.slice(0, 4), W / 2, 298);
 
     // Barra inferior de categoria + alfinetes nos 4 cantos
-    ctx.fillStyle = '#22bdb0';
+    ctx.fillStyle = toHexStr(p.secondary);
     ctx.fillRect(24, H - 68, W - 48, 32);
 
     ctx.fillStyle = '#9aa7b4';
@@ -118,18 +143,27 @@
     }
   `;
 
-  function createSurfaceMaterial(weaveTex, bibTex) {
+  function createSurfaceMaterial(weaveTex, bibTex, palette) {
+    const pal = resolvePalette(palette);
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.65,
       metalness: 0.02,
       skinning: true
     });
-    mat.customProgramCacheKey = () => 'pp_avatar_surface_v3';
+    mat.customProgramCacheKey = () => 'pp_avatar_surface_v4';
 
     mat.onBeforeCompile = shader => {
       shader.uniforms.uWeaveTex = { value: weaveTex };
       shader.uniforms.uBibTex = { value: bibTex };
+      shader.uniforms.uJersey = { value: linColor(pal.jersey) };
+      shader.uniforms.uJerseyDk = { value: linColor(pal.jerseyDk) };
+      shader.uniforms.uShorts = { value: linColor(pal.shorts) };
+      shader.uniforms.uLime = { value: linColor(pal.accent) };
+      shader.uniforms.uTeal = { value: linColor(pal.secondary) };
+      shader.uniforms.uSkin = { value: linColor(pal.skin) };
+      shader.uniforms.uHair = { value: linColor(pal.hair) };
+      shader.uniforms.uSock = { value: linColor(pal.sock) };
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -151,6 +185,14 @@
           `#include <common>
           uniform sampler2D uWeaveTex;
           uniform sampler2D uBibTex;
+          uniform vec3 uJersey;
+          uniform vec3 uJerseyDk;
+          uniform vec3 uShorts;
+          uniform vec3 uLime;
+          uniform vec3 uTeal;
+          uniform vec3 uSkin;
+          uniform vec3 uHair;
+          uniform vec3 uSock;
           varying vec3 vBindPos;
           varying vec3 vBindNorm;
           ${GLSL_SUIT_COMMON}
@@ -166,15 +208,15 @@
             float weave = texture2D(uWeaveTex, wUv).r;
             float grain = (weave - 0.5) * 0.16;
 
-            // Paleta atlética Pro PowerPace (sRGB -> Linear)
-            vec3 colJersey   = ppSrgbToLin(vec3(0.135, 0.180, 0.240)); // azul-grafite profundo
-            vec3 colJerseyDk = ppSrgbToLin(vec3(0.085, 0.110, 0.148)); // costura / bolso
-            vec3 colShorts   = ppSrgbToLin(vec3(0.080, 0.095, 0.120)); // lycra carbono fosca
-            vec3 colLime     = ppSrgbToLin(vec3(0.776, 0.941, 0.169)); // #c6f02b PowerPace
-            vec3 colTeal     = ppSrgbToLin(vec3(0.155, 0.765, 0.705)); // #27c3b4 turquesa aero
-            vec3 colSkin     = ppSrgbToLin(vec3(0.840, 0.595, 0.445)); // pele atlética aquecida
-            vec3 colHair     = ppSrgbToLin(vec3(0.140, 0.100, 0.082)); // castanho-escuro natural
-            vec3 colSock     = ppSrgbToLin(vec3(0.935, 0.955, 0.975)); // meia aero branca
+            // Paleta atlética por atleta (uniforms já em espaço linear)
+            vec3 colJersey   = uJersey;
+            vec3 colJerseyDk = uJerseyDk;
+            vec3 colShorts   = uShorts;
+            vec3 colLime     = uLime;
+            vec3 colTeal     = uTeal;
+            vec3 colSkin     = uSkin;
+            vec3 colHair     = uHair;
+            vec3 colSock     = uSock;
             vec3 colSole     = ppSrgbToLin(vec3(0.955, 0.968, 0.980)); // entressola espuma branca
             vec3 colSilver   = ppSrgbToLin(vec3(0.780, 0.830, 0.880)); // refletivo prata
 
@@ -386,17 +428,23 @@
    * Mapeia as articulações (Beta_Joints) para o mesmo tecido/pele/meia
    * de cada região anatômica, eliminando o aspecto de "esferas metálicas".
    */
-  function createJointsMaterial(weaveTex) {
+  function createJointsMaterial(weaveTex, palette) {
+    const pal = resolvePalette(palette);
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.72,
       metalness: 0.02,
       skinning: true
     });
-    mat.customProgramCacheKey = () => 'pp_avatar_joints_v3';
+    mat.customProgramCacheKey = () => 'pp_avatar_joints_v4';
 
     mat.onBeforeCompile = shader => {
       shader.uniforms.uWeaveTex = { value: weaveTex };
+      shader.uniforms.uJersey = { value: linColor(pal.jersey) };
+      shader.uniforms.uJerseyDk = { value: linColor(pal.jerseyDk) };
+      shader.uniforms.uShorts = { value: linColor(pal.shorts) };
+      shader.uniforms.uSkin = { value: linColor(pal.skin) };
+      shader.uniforms.uSock = { value: linColor(pal.sock) };
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -415,6 +463,11 @@
           '#include <common>',
           `#include <common>
           uniform sampler2D uWeaveTex;
+          uniform vec3 uJersey;
+          uniform vec3 uJerseyDk;
+          uniform vec3 uShorts;
+          uniform vec3 uSkin;
+          uniform vec3 uSock;
           varying vec3 vBindPos;
           ${GLSL_SUIT_COMMON}
 
@@ -425,11 +478,11 @@
             float weave = texture2D(uWeaveTex, vec2(p.x * 13.0 + p.z * 9.0, p.y * 14.0)).r;
             float grain = (weave - 0.5) * 0.14;
 
-            vec3 colJersey   = ppSrgbToLin(vec3(0.135, 0.180, 0.240));
-            vec3 colJerseyDk = ppSrgbToLin(vec3(0.085, 0.110, 0.148));
-            vec3 colShorts   = ppSrgbToLin(vec3(0.080, 0.095, 0.120));
-            vec3 colSkin     = ppSrgbToLin(vec3(0.840, 0.595, 0.445));
-            vec3 colSock     = ppSrgbToLin(vec3(0.935, 0.955, 0.975));
+            vec3 colJersey   = uJersey;
+            vec3 colJerseyDk = uJerseyDk;
+            vec3 colShorts   = uShorts;
+            vec3 colSkin     = uSkin;
+            vec3 colSock     = uSock;
 
             outCol = colSkin * (1.0 + grain * 0.18);
             outRough = 0.62;
@@ -532,7 +585,8 @@
    * - Viseira esportiva (Corrida) / Capacete aero ventilado com LED (Bike)
    * - Relógio GPS esportivo no punho esquerdo
    */
-  function attachGearLayers(botRoot) {
+  function attachGearLayers(botRoot, palette) {
+    const pal = resolvePalette(palette);
     const bones = {};
     botRoot.traverse(o => {
       if (o.isBone) {
@@ -548,11 +602,11 @@
     const mats = {
       shell: trackMat(srgbMat({ color: 0x1d2530, roughness: 0.26, metalness: 0.35 })),
       vent: trackMat(srgbMat({ color: 0x0d1117, roughness: 0.85, metalness: 0.05 })),
-      lime: trackMat(srgbMat({ color: 0xc6f02b, roughness: 0.26, metalness: 0.18 })),
-      teal: trackMat(srgbMat({ color: 0x22bdb0, emissive: 0x12786e, emissiveIntensity: 0.45, roughness: 0.28 })),
+      lime: trackMat(srgbMat({ color: pal.accent, roughness: 0.26, metalness: 0.18 })),
+      teal: trackMat(srgbMat({ color: pal.secondary, emissive: pal.secondary, emissiveIntensity: 0.30, roughness: 0.28 })),
       visor: trackMat(srgbMat({ color: 0x143844, emissive: 0x0b2430, emissiveIntensity: 0.25, roughness: 0.08, metalness: 0.88 })),
       strap: trackMat(srgbMat({ color: 0x161b22, roughness: 0.82, metalness: 0.04 })),
-      hair: trackMat(srgbMat({ color: 0x241a15, roughness: 0.50, metalness: 0.05 })),
+      hair: trackMat(srgbMat({ color: pal.hair, roughness: 0.50, metalness: 0.05 })),
       rearLed: trackMat(srgbMat({ color: 0xff2b3c, emissive: 0xff2030, emissiveIntensity: 1.5, roughness: 0.2 }))
     };
 
@@ -690,32 +744,36 @@
    * Aplica materiais texturizados em camadas e equipamentos sobre o Xbot.glb
    * mantendo intactas todas as proporções, geometria e esqueleto originais.
    */
-  function enhanceCharacter(botRoot, renderer) {
-    const weaveTex = createWeaveTexture(renderer);
-    const bibTex = createBibTexture(renderer);
-    const surfaceMat = createSurfaceMaterial(weaveTex, bibTex);
-    const jointsMat = createJointsMaterial(weaveTex);
+  function enhanceCharacter(botRoot, renderer, opts) {
+    const o = opts || {};
+    const pal = resolvePalette(o);
+    const ownsWeave = !o.weaveTex;
+    const weaveTex = o.weaveTex || createWeaveTexture(renderer);
+    const bibTex = createBibTexture(renderer, pal);
+    const surfaceMat = createSurfaceMaterial(weaveTex, bibTex, pal);
+    const jointsMat = createJointsMaterial(weaveTex, pal);
 
-    botRoot.traverse(o => {
-      if (!o.isMesh) return;
-      const matName = o.material?.name || '';
-      const meshName = o.name || '';
+    botRoot.traverse(obj => {
+      if (!obj.isMesh) return;
+      const matName = obj.material?.name || '';
+      const meshName = obj.name || '';
       if (matName.includes('Joints') || meshName.includes('Joints')) {
-        o.material = jointsMat;
+        obj.material = jointsMat;
       } else {
-        o.material = surfaceMat;
+        obj.material = surfaceMat;
       }
-      o.castShadow = true;
-      o.receiveShadow = true;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
     });
 
-    const gear = attachGearLayers(botRoot);
+    const gear = attachGearLayers(botRoot, pal);
 
     return {
+      weaveTex,
       setBikeMode: isBike => gear.setBikeMode(isBike),
       dispose() {
         gear.dispose();
-        weaveTex.dispose();
+        if (ownsWeave) weaveTex.dispose();
         bibTex.dispose();
         surfaceMat.dispose();
         jointsMat.dispose();
@@ -724,6 +782,7 @@
   }
 
   window.PPWorldAvatarLook = {
-    enhanceCharacter
+    enhanceCharacter,
+    createWeaveTexture
   };
 })();

@@ -174,16 +174,45 @@ body.r3d #bg-road3d::after{content:"";position:absolute;inset:0;pointer-events:n
 .s2-gpx-opt[open] summary{color:var(--y);margin-bottom:8px}
 .s2-gpx-opt .hint{margin:6px 0}
 .s2-gpx-opt .chk{margin-top:8px;font-size:.8rem;color:var(--txt)}
-#elev-bar{position:absolute;left:18px;top:244px;z-index:2;height:72px;width:214px;background:rgba(14,16,18,.86);
+#elev-bar{position:absolute;left:18px;top:198px;z-index:2;height:72px;width:196px;background:rgba(14,16,18,.86);
   border:1px solid var(--line2);border-left:3px solid var(--y);border-radius:10px;padding:6px 10px;pointer-events:none}
 #elev-bar canvas{width:100%;height:44px;display:block}
 #elev-info{display:flex;justify-content:space-between;font:700 .68rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 #elev-info b{color:var(--y)}
-#map3d-minimap{position:absolute;left:18px;top:68px;z-index:3;width:214px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:10px;padding:7px 9px;pointer-events:none}
+#map3d-minimap{position:absolute;left:18px;top:68px;z-index:3;width:150px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:8px;padding:5px 6px;pointer-events:auto;transition:width .18s ease,padding .18s ease}
 #map3d-minimap[hidden]{display:none}
-#map3d-minimap canvas{width:100%;height:auto;display:block;border-radius:6px;margin:4px 0}
-.mm-head,.mm-foot{display:flex;justify-content:space-between;align-items:center;font:700 .66rem var(--disp);letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+#map3d-minimap canvas{width:100%;height:auto;display:block;border-radius:5px;margin:3px 0}
+#map3d-minimap.collapsed{width:auto;min-width:86px;padding:4px 7px}
+#map3d-minimap.collapsed canvas,#map3d-minimap.collapsed .mm-foot,#map3d-minimap.collapsed #mm-biome,#map3d-minimap.collapsed #mm-pct{display:none}
+#map3d-minimap .mm-collapsed-label{display:none;font:700 .62rem var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--y)}
+#map3d-minimap.collapsed .mm-collapsed-label{display:inline}
+body.mm-collapsed #elev-bar{top:102px}
+.mm-head,.mm-foot{display:flex;justify-content:space-between;align-items:center;font:700 .54rem var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);gap:4px}
+.mm-head{width:100%;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;color:var(--mut)}
+.mm-head:hover .hud-fold{color:var(--y);border-color:var(--y)}
 .mm-head b{color:var(--y)}
+.mm-head span,.mm-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-fold{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e2e8f0;font:700 .72rem/1 var(--disp);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+#map3d-rank{position:absolute;right:18px;top:76px;z-index:3;width:188px;background:rgba(12,14,17,.84);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:9px;padding:6px 8px;pointer-events:auto;font-variant-numeric:tabular-nums;transition:width .18s ease,padding .18s ease}
+#map3d-rank[hidden]{display:none}
+#map3d-rank.collapsed{width:auto;min-width:108px;padding:4px 7px}
+#map3d-rank.collapsed .rk-list{display:none}
+#map3d-rank.collapsed .rk-head{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.rk-head{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);font:700 .62rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 4px;padding:0 0 3px;cursor:pointer;text-align:left}
+.rk-head:hover .hud-fold{color:var(--y);border-color:var(--y)}
+.rk-head-right{display:inline-flex;align-items:center;gap:5px;flex:none}
+.rk-head b{color:var(--y);font-size:.72rem}
+.rk-list{display:flex;flex-direction:column;gap:2px}
+.rk-row{display:grid;grid-template-columns:16px 8px minmax(0,1fr) auto;align-items:center;gap:5px;padding:2px 4px;border-radius:5px;font:600 .7rem/1.25 var(--body);color:#e2e8f0}
+.rk-row.me{background:rgba(198,240,43,.16);color:#f8fafc;font-weight:700}
+.rk-pos{font:800 .68rem var(--disp);color:var(--mut);text-align:center}
+.rk-row.me .rk-pos{color:var(--y)}
+.rk-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.rk-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em;text-transform:uppercase;font-family:var(--disp);font-weight:700;font-size:.74rem}
+.rk-row.me .rk-name{color:var(--y)}
+.rk-gap{font:700 .66rem var(--disp);color:var(--mut);white-space:nowrap;text-align:right}
+.rk-gap.ahead{color:#fca5a5}
+.rk-gap.behind{color:#86efac}
 #map3d-toast{position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-10px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 20px;border-radius:10px;background:rgba(12,14,17,.92);border:1px solid var(--line2);border-left:4px solid var(--y);opacity:0;transition:opacity .26s ease,transform .26s ease;pointer-events:none;text-align:center}
 #map3d-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #map3d-toast[hidden]{display:none}
@@ -201,11 +230,16 @@ body.r3d #bg-road3d::after{content:"";position:absolute;inset:0;pointer-events:n
 body.r3d #s2 #legs .leg{grid-template-columns:28px minmax(0,1fr)}
 body.r3d #s2 #legs .ph{display:none}
 @media(max-width:600px){
-  #map3d-minimap{left:10px;top:58px;width:154px;padding:5px 7px}
-  #elev-bar{left:10px;top:186px;width:154px}
+  #map3d-minimap{left:10px;top:58px;width:108px;padding:4px 5px}
+  #map3d-minimap.collapsed{width:auto;min-width:74px;padding:3px 6px}
+  body.mm-collapsed #elev-bar{top:90px}
+  #elev-bar{left:10px;top:154px;width:142px}
+  #map3d-rank{right:10px;top:58px;width:144px;padding:4px 6px}
+  #map3d-rank.collapsed{width:auto;min-width:96px;padding:3px 6px}
+  .rk-row{font-size:.64rem;gap:4px}
+  .rk-name{font-size:.68rem}
   #map3d-fork{bottom:186px}
 }
-.hud-btns.next-off #ghost-btn{display:none}
 #bg-minimal{background:radial-gradient(900px 520px at 50% 45%,#1d2514 0%,#101210 62%,#0a0a0a 100%)}
 .gpx-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .gpx-row button{font-size:.78rem;padding:7px 12px}
@@ -224,9 +258,12 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #segs{display:flex;gap:5px;flex:1;max-width:416px}
 .seg{flex:1;padding:6px 8px;font:700 .72rem var(--disp);letter-spacing:.11em;text-transform:uppercase;color:var(--dim);
-  background:rgba(18,18,18,.7);border-bottom:3px solid var(--line2)}
+  background:rgba(18,18,18,.7);border-bottom:3px solid var(--line2);display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.seg small{font:700 .66rem var(--disp);letter-spacing:.06em;color:var(--y);white-space:nowrap;opacity:.85}
 .seg.done{color:var(--mut);border-color:var(--mut)}
+.seg.done small{opacity:.45;color:var(--mut)}
 .seg.now.run{color:#fff;border-color:var(--run)} .seg.now.bike{color:#fff;border-color:var(--bike)}
+#s2 #legs .leg small.leg-goal{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:rgba(198,240,43,.14);color:var(--y);font:700 .66rem var(--disp);letter-spacing:.06em;text-transform:uppercase}
 .hud-chip{background:rgba(18,18,18,.78);border-left:4px solid var(--y);color:#fff;font:700 1rem var(--disp);letter-spacing:.14em;
   text-transform:uppercase;padding:8px 14px}
 #leg{font-size:.8rem;padding:6px 11px;letter-spacing:.11em;border-left-width:3px}
@@ -281,7 +318,7 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .hud-btns{display:flex;gap:10px;pointer-events:auto;margin-left:auto}
 #toggle-next{padding:12px 12px;font-size:.95rem;opacity:.8}
 #toggle-next:hover{opacity:1}
-.hud-btns.next-off #cam-btn,.hud-btns.next-off #tod-btn,.hud-btns.next-off #scn-btn{display:none}
+.hud-btns.next-off #cam-btn,.hud-btns.next-off #scn-btn{display:none}
 body.r3d .speed{min-width:130px;padding:6px 14px 8px}
 body.r3d .speed b{font-size:clamp(2.4rem,5.5vw,3.8rem)}
 body.r3d .m{padding:6px 10px 7px}
@@ -490,6 +527,48 @@ body.intrans #sim{display:none}
 @media(max-width:380px){#s1 .goal-presets{grid-template-columns:1fr}}
 @media(max-width:900px){#s1 .cols{grid-template-columns:1fr}}
 @media(max-width:600px){#s1 .card{padding:18px}#s1 .row.goals{grid-template-columns:1fr}#s1 .actions .go{width:100%;justify-content:center}#s1 .actions{justify-content:stretch}}
+/* Novos componentes: perfil, status Intervals, contagem regressiva, chegada e resumo */
+#s1 .prof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+@media(max-width:620px){#s1 .prof-grid{grid-template-columns:1fr 1fr}}
+#istatus{margin:8px 0 0;font-size:.82rem;color:var(--mut);min-height:1.1em}
+#istatus.ok{color:#86efac} #istatus.err{color:#fca5a5}
+.hist-sync{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line2);font-size:.78rem;color:var(--mut)}
+.hist-sync .tag-s{padding:2px 8px;border-radius:99px;font-weight:600;background:#1f242a;color:#cbd5e1}
+.hist-sync .tag-s.ok{background:rgba(34,197,94,.18);color:#86efac}
+.hist-sync .tag-s.q{background:rgba(245,158,11,.18);color:#fcd34d}
+.hist-sync .tag-s.err{background:rgba(239,68,68,.18);color:#fca5a5}
+#wbox.est #w{color:#fcd34d}
+#wbox.est #wu{color:#fde68a}
+#stage-ov{position:absolute;inset:0;z-index:26;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,11,15,.68);backdrop-filter:blur(6px);text-align:center;padding:24px}
+#stage-ov[hidden]{display:none}
+#stage-ov .ov-ring{position:relative;width:186px;height:186px;display:flex;align-items:center;justify-content:center}
+#stage-ov .ov-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#stage-ov .ov-ring circle.bg{fill:none;stroke:rgba(255,255,255,.14);stroke-width:10}
+#stage-ov .ov-ring circle.fg{fill:none;stroke:var(--y);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .2s}
+#stage-ov.is-go .ov-ring circle.fg{stroke:#22c55e}
+#stage-ov .ov-num{font:800 5.4rem/1 var(--disp);color:#fff;letter-spacing:.02em;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+#stage-ov.is-go .ov-num{font-size:4.2rem;color:#4ade80}
+#stage-ov .ov-title{font:800 1.45rem/1.1 var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--y)}
+#stage-ov.is-finish .ov-title{font-size:2.4rem;color:var(--y)}
+#stage-ov .ov-sub{font:500 .98rem var(--body);color:#e2e8f0;max-width:460px}
+#stage-ov .ov-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+#stage-ov .ov-stat{background:rgba(15,19,24,.88);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 16px;min-width:98px}
+#stage-ov .ov-stat b{display:block;font:800 1.4rem/1.1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
+#stage-ov .ov-stat small{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+#race-summary{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);padding:20px}
+#race-summary[hidden]{display:none}
+#race-summary .rs-box{width:min(560px,100%);background:#13161a;border:1px solid var(--line2);border-radius:16px;padding:24px;color:var(--txt);box-shadow:0 24px 64px rgba(0,0,0,.6);max-height:90vh;overflow:auto}
+#race-summary h3{margin:4px 0 8px;font:800 1.8rem/1.05 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--y)}
+#race-summary .rs-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+@media(max-width:520px){#race-summary .rs-kpis{grid-template-columns:1fr 1fr}}
+#race-summary .rs-kpi{background:#1b1f25;border:1px solid var(--line2);border-radius:10px;padding:10px;text-align:center}
+#race-summary .rs-kpi b{display:block;font:800 1.35rem/1.1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
+#race-summary .rs-kpi small{font-size:.7rem;text-transform:uppercase;color:var(--mut)}
+#race-summary .rs-legs{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+#race-summary .rs-leg{display:flex;justify-content:space-between;gap:10px;background:#191d22;border-radius:8px;padding:8px 12px;font-size:.86rem}
+#race-summary .rs-ic{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 12px;border-radius:10px;background:#171b20;border:1px solid var(--line2);font-size:.84rem}
+#race-summary .rs-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+body.countdown .hud-mid{pointer-events:none}
 </style>
   <link rel="icon" href="powerpace.png">
   <link rel="apple-touch-icon" href="powerpace.png">
@@ -559,23 +638,52 @@ body.intrans #sim{display:none}
         </div>
        </label>
       </div>
+      <div class="row one">
+       <label>Tipo de meta
+        <select id="goal-mode" hidden>
+         <option value="distance">Distância (km)</option>
+         <option value="time">Tempo (min)</option>
+        </select>
+        <div class="order-pills" id="goal-mode-pills" aria-label="Tipo de meta">
+         <button type="button" class="order-pill active" data-goal-mode="distance">Distância (km)</button>
+         <button type="button" class="order-pill" data-goal-mode="time">Tempo (min)</button>
+        </div>
+       </label>
+      </div>
       <div class="row goals">
-       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label> <label>Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label> <label>Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label> <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
+       <label>Transição (min) <input id="tsec" type="number" value="3" min="1" step="0.5"></label>
+       <label id="grun-wrap">Meta corrida (km) <input id="grun" type="number" value="0" min="0" step="0.5"></label>
+       <label id="gbike-wrap">Meta bike (km) <input id="gbike" type="number" value="0" min="0" step="1"></label>
+       <label id="grun2-wrap">Meta corrida final (km) <input id="grun2" type="number" value="0" min="0" step="0.5"></label>
+       <label id="trun-wrap" hidden>Meta corrida (min) <input id="trun" type="text" inputmode="decimal" value="0" placeholder="ex.: 25 ou 25:00"></label>
+       <label id="tbike-wrap" hidden>Meta bike (min) <input id="tbike" type="text" inputmode="decimal" value="0" placeholder="ex.: 40 ou 40:00"></label>
+       <label id="trun2-wrap" hidden>Meta corrida final (min) <input id="trun2" type="text" inputmode="decimal" value="0" placeholder="ex.: 13 ou 13:00"></label>
       </div>
-      <div class="goal-presets" aria-label="Distâncias pré-definidas de duathlon">
-       <button type="button" class="goal-preset none" data-run="0" data-bike="0" data-run2="0"><strong>Sem meta</strong><span class="sub">Termine cada etapa quando quiser</span></button>
-       <button type="button" class="goal-preset" data-run="2.5" data-bike="10" data-run2="1.25"><strong>Super Sprint</strong><span class="d"><i class="r"></i>2,5 / <i class="b"></i>10 / <i class="r"></i>1,25 km</span></button>
-       <button type="button" class="goal-preset" data-run="5" data-bike="20" data-run2="2.5"><strong>Sprint</strong><span class="d"><i class="r"></i>5 / <i class="b"></i>20 / <i class="r"></i>2,5 km</span></button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="40" data-run2="5"><strong>Olímpico</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>40 / <i class="r"></i>5 km</span></button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="60" data-run2="10"><strong>Powerman Short</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>60 / <i class="r"></i>10 km</span></button>
-       <button type="button" class="goal-preset" data-run="10" data-bike="150" data-run2="30"><strong>Powerman Classic</strong><span class="d"><i class="r"></i>10 / <i class="b"></i>150 / <i class="r"></i>30 km</span></button>
-      </div>
-      <p class="hint">Meta 0 = sem meta: você termina a etapa quando quiser.</p>
+      <div class="goal-presets" aria-label="Metas pré-definidas de duathlon"></div>
+      <p class="hint" id="goal-hint">Meta 0 = sem meta (termine quando quiser). Use km ou alterne para <strong>Tempo (min)</strong> para converter as distâncias em minutos.</p>
+      <details>
+       <summary>Perfil do atleta (calorias e potência)</summary>
+       <div class="prof-grid">
+        <label>Peso (kg) <input id="prof-w" type="number" min="30" max="200" step="0.5" value="70"></label>
+        <label>Altura (cm) <input id="prof-h" type="number" min="120" max="220" step="1" value="175"></label>
+        <label>Idade (anos) <input id="prof-a" type="number" min="10" max="100" step="1" value="35"></label>
+        <label>Sexo (BMR)
+         <select id="prof-sex">
+          <option value="neutral">Não informar</option>
+          <option value="male">Masculino</option>
+          <option value="female">Feminino</option>
+         </select>
+        </label>
+       </div>
+       <p class="hint">Usado no cálculo de gasto calórico (Mifflin-St Jeor + ACSM / ciclismo) e na estimativa de watts sem sensor de potência.</p>
+      </details>
       <details>
        <summary>Intervals.icu (opcional)</summary>
        <div class="row one">
-        <input id="ik" placeholder="API Key"><input id="ia" placeholder="Athlete ID (0 = você)" value="0"><button id="isave">Salvar</button>
+        <input id="ik" placeholder="API Key" autocomplete="off"><input id="ia" placeholder="Athlete ID (0 = você)" value="0"><button id="isave" type="button">Salvar e testar</button>
        </div>
+       <p id="istatus" role="status"></p>
+       <p class="hint">Gere sua API Key em <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> (seção Developer). Todas as etapas são enviadas ao finalizar a prova.</p>
       </details>
       <details>
        <summary>Ordem dos HUDs na prova</summary>
@@ -650,8 +758,12 @@ body.intrans #sim{display:none}
         <div class="s2-biome-group" id="s2-biome-group" role="radiogroup" aria-label="Bioma inicial da prova"></div>
        </div>
        <p class="hint s2-cc0">O ciclo de iluminação evolui automaticamente de manhã até a noite com postes acesos, ou escolha um período fixo abaixo.</p><div class="s2-road3d-bar">
-        <span>Iluminação</span>
+        <span>Horário do dia</span>
         <div class="s2-tod-group" id="s2-tod-group"></div>
+       </div>
+       <div class="s2-road3d-bar">
+        <span>Pacers / Rivais</span>
+        <div class="s2-tod-group" id="s2-rivals-group"></div>
        </div>
        <details class="s2-gpx-opt" id="s2-gpx-details">
         <summary>Percurso GPX e altimetria (opcional)</summary>
@@ -717,7 +829,6 @@ body.intrans #sim{display:none}
      <div id="hud">
       <div class="hud-top">
        <div id="segs"></div>
-       <div class="hud-chip" id="leg">—</div>
        <div class="hud-chip alt" id="hud-goal">—</div>
       </div>
       <div class="hud-mid"></div>
@@ -730,7 +841,7 @@ body.intrans #sim{display:none}
          <b id="c">0</b><small id="cu">spm</small>
         </div>
         <div class="m hot" id="wbox" data-hud="w" hidden>
-         <b id="w">--</b><small>watts</small>
+         <b id="w">--</b><small id="wu">watts</small>
         </div>
         <div class="m hot" data-hud="h">
          <b id="h">--</b><small>bpm</small>
@@ -743,6 +854,9 @@ body.intrans #sim{display:none}
         </div>
         <div class="m acc" data-hud="t">
          <b id="t">0:00</b><small>tempo</small>
+        </div>
+        <div class="m" id="kbox" data-hud="k">
+         <b id="k">0</b><small>kcal</small>
         </div>
        </div>
        <div class="hud-btns">
@@ -776,6 +890,16 @@ body.intrans #sim{display:none}
       </div>
       <button id="skip" class="go">Começar agora</button>
      </div>
+     <div id="stage-ov" hidden role="status" aria-live="polite">
+      <div class="ov-title" id="ov-title">LARGADA</div>
+      <div class="ov-ring" id="ov-ring">
+       <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"></circle><circle class="fg" id="ov-arc" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="0"></circle></svg>
+       <span class="ov-num" id="ov-num">10</span>
+      </div>
+      <p class="ov-sub" id="ov-sub"></p>
+      <div class="ov-stats" id="ov-stats" hidden></div>
+      <button id="ov-skip" type="button" class="ghost" hidden>Pular contagem</button>
+     </div>
     </div>
     <fieldset id="sim" hidden>
      <legend>Simulador</legend>
@@ -795,6 +919,21 @@ body.intrans #sim{display:none}
     <p id="cf-p">Os dados da etapa serão salvos e você segue para a próxima.</p>
     <div class="cf-btns">
      <button id="cf-no" class="ghost">Continuar etapa</button><button id="cf-yes" class="go">Sim, terminar</button>
+    </div>
+   </div>
+  </div>
+  <div id="race-summary" hidden role="dialog" aria-modal="true" aria-labelledby="rs-title">
+   <div class="rs-box">
+    <span class="tag">Resumo da prova</span>
+    <h3 id="rs-title">Prova concluída!</h3>
+    <div class="rs-kpis" id="rs-kpis"></div>
+    <div class="rs-legs" id="rs-legs"></div>
+    <div class="rs-ic">
+     <span id="rs-ic-status">Intervals.icu: verificando…</span>
+     <button id="isync-race" type="button" class="ghost">Enviar ao Intervals.icu</button>
+    </div>
+    <div class="rs-btns">
+     <button id="rs-close" type="button" class="go">Concluir</button>
     </div>
    </div>
   </div>
@@ -878,19 +1017,27 @@ function syncSend(obj) {
 
 function syncPushState() {
   if (syncRole !== 'driver') return;
-  const phase = !on ? 'off' : $('trans').hidden ? 'live' : 'trans';
-  const summary = l => ({ k: l.k, t: l.t, d: l.d, hr: l.hr, w: l.w });
+  const phase = !on ? 'off' : !$('trans').hidden ? 'trans' : (racePhase === 'countdown' || racePhase === 'finish' ? racePhase : 'live');
+  const summary = l => ({ k: l.k, t: l.t, d: l.d, hr: l.hr, w: l.w, wEst: !!l.wEst, kcal: Math.round(l.kcal || 0) });
   syncSend({
     type: 'state',
     state: {
       from: syncId, ctl: syncCtl, phase, legs, cur, paused, left,
+      countdownLeft: typeof countdownLeft === 'number' ? countdownLeft : 0,
+      startDist: typeof stageStartDist === 'number' ? stageStartDist : 0,
       cfg: { demo: $('demo').checked, order: $('order').value, tsec: $('tsec').value,
-             grun: $('grun').value, gbike: $('gbike').value },
+             goalMode: $('goal-mode')?.value || 'distance',
+             trun: $('trun').value, tbike: $('tbike').value, trun2: $('trun2').value,
+             grun: $('grun').value, gbike: $('gbike').value, grun2: $('grun2').value },
       sim: { sv: $('sv').value, sc: $('sc').value, sh: $('sh').value },
-      res: on ? { id: res.id, test: res.test, legs: res.legs.map(summary) } : null,
-      s: phase === 'live' ? { k: s.k, t: s.t, d: s.d, hs: s.hs, hn: s.hn, n: s.n, ws: s.ws, wn: s.wn, goal: s.goal,
-                              clock, point: s.pts[s.pts.length - 1] || null } : null,
-      hud: ['v', 'c', 'h', 'p', 'w'].map(i => $(i).textContent)
+      res: on ? { id: res.id, test: res.test, profile: res.profile, legs: res.legs.map(summary) } : null,
+      s: (phase === 'live' || phase === 'countdown' || phase === 'finish') && s ? {
+        k: s.k, t: s.t, d: s.d, hs: s.hs, hn: s.hn, n: s.n, ws: s.ws, wn: s.wn,
+        wEst: !!s.wEstAny, kcal: s.kcal || 0, kcalActive: s.kcalActive || 0,
+        goal: s.goal, goalMode: s.goalMode || 'distance', goalSec: s.goalSec || 0, goalKm: s.goalKm || 0,
+        clock, point: s.pts[s.pts.length - 1] || null
+      } : null,
+      hud: ['v', 'c', 'h', 'p', 'w', 'k'].map(i => $(i) ? $(i).textContent : '')
     }
   });
 }
@@ -944,7 +1091,13 @@ function applyRemoteState(st) {
     syncCfg = cfg;
     $('demo').checked = st.cfg.demo;
     $('sim').hidden = !st.cfg.demo;
-    ['order', 'tsec', 'grun', 'gbike'].forEach(i => $(i).value = st.cfg[i]);
+    ['order', 'tsec', 'trun', 'tbike', 'trun2', 'grun', 'gbike', 'grun2'].forEach(i => {
+      if (st.cfg[i] != null && $(i)) $(i).value = st.cfg[i];
+    });
+    if (st.cfg.goalMode && $('goal-mode')) {
+      $('goal-mode').value = st.cfg.goalMode === 'time' ? 'time' : 'distance';
+      $('goal-mode').dispatchEvent(new Event('sync-ui'));
+    }
     legs = st.legs;
     pick = Math.min(pick, legs.length - 1);
     draw();
@@ -953,7 +1106,7 @@ function applyRemoteState(st) {
   sim();
 
   if (st.phase === 'off') {
-    if (on) { on = false; syncLeg = ''; ytPause(); show('home'); }
+    if (on) { on = false; syncLeg = ''; hideStageOv(); ytPause(); show('home'); }
     return;
   }
   if (!on) navigator.wakeLock?.request('screen').catch(() => {});
@@ -963,8 +1116,10 @@ function applyRemoteState(st) {
   $('pause').textContent = paused ? 'Continuar' : 'Pausar';
 
   if (st.phase === 'trans') {
+    hideStageOv();
     if (syncLeg !== 'trans' + cur) { syncLeg = 'trans' + cur; ytPause(); show('trans'); segs(); renderTrans(); }
-    $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+    const nextGoalTxt = formatGoalShort(getLegGoal(legs[cur], cur));
+    $('tr').textContent = `Próxima: ${NAME[legs[cur].k]}${nextGoalTxt ? ` · Meta ${nextGoalTxt}` : ''} em ${fmt(left)}`;
     return;
   }
 
@@ -975,24 +1130,32 @@ function applyRemoteState(st) {
     s = { pts: [] };
     loadVideo(l.id);
   }
-  const { point, clock: remoteClock, ...data } = st.s;
-  Object.assign(s, data);
-  clock = remoteClock;
-  if (point && s.pts[s.pts.length - 1]?.[0] !== point[0]) s.pts.push(point);
+  if (st.s) {
+    const { point, clock: remoteClock, ...data } = st.s;
+    Object.assign(s, data);
+    clock = remoteClock;
+    if (point && s.pts[s.pts.length - 1]?.[0] !== point[0]) s.pts.push(point);
+  }
+  if (st.phase === 'countdown') {
+    renderCountdownOv(Math.max(0, Math.ceil(st.countdownLeft || 0)), 10, `Etapa ${cur + 1} · ${NAME[l.k]}`, false);
+  } else if (st.phase === 'finish') {
+    renderFinishOv(leg());
+  } else {
+    hideStageOv();
+  }
 
-  $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
   $('cu').textContent = l.k === 'run' ? 'spm' : 'rpm';
   $('pbox').hidden = l.k !== 'run';
   $('wbox').hidden = l.k === 'run';
-  ['v', 'c', 'h', 'p', 'w'].forEach((i, n) => $(i).textContent = st.hud[n]);
-  $('d').textContent = s.d.toFixed(2);
-  $('t').textContent = fmt(s.t);
-  $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
-  $('goalbar').querySelector('i').style.width = (s.goal ? Math.min(100, s.d / s.goal * 100) : 0) + '%';
+  ['v', 'c', 'h', 'p', 'w', 'k'].forEach((i, n) => { if ($(i) && st.hud[n] != null) $(i).textContent = st.hud[n]; });
+  $('d').textContent = (s.d || 0).toFixed(2);
+  $('t').textContent = fmt(s.t || 0);
+  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+  updateGoalHud();
 
   if (videoReady) {
     const v = +st.hud[0];
-    if (paused || v < 1) ytPause();
+    if (paused || st.phase !== 'live' || v < 1) ytPause();
     else { ytPlay(); ytRate(v / (l.k === 'run' ? 8 : 22)); }
   }
 }
@@ -1095,41 +1258,202 @@ window.addEventListener('message', e => {
 });
 
 /* ============================================================
-   Intervals.icu
+   Intervals.icu (credenciais dinâmicas + fila persistente + retry)
    ============================================================ */
-const INTERVALS_KEY = localStorage.intervalsKey || '';
-const INTERVALS_ATHLETE = localStorage.intervalsAthlete || '0';
+let intervalsFlushing = false;
+let intervalsRetryTimer = 0;
 
-async function uploadToIntervals(tcxXml, filename, externalId) {
-  if (!INTERVALS_KEY || !tcxXml) return null;
-  const form = new FormData();
-  form.append('file', new Blob([tcxXml], { type: 'application/xml' }), filename);
-  form.append('external_id', externalId);
-  const r = await fetch(`https://intervals.icu/api/v1/athlete/${INTERVALS_ATHLETE}/activities`, {
-    method: 'POST',
-    headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + INTERVALS_KEY) },
-    body: form
-  });
-  if (!r.ok) throw new Error('Intervals.icu: ' + r.status);
-  return r.json();
+function getIntervalsCreds() {
+  try {
+    return {
+      key: (localStorage.intervalsKey || '').trim(),
+      athlete: (localStorage.intervalsAthlete || '0').trim() || '0'
+    };
+  } catch {
+    return { key: '', athlete: '0' };
+  }
 }
-function queueIntervals(tcxXml, filename, externalId) {
+
+function setIntervalsStatus(msg, cls) {
+  const el = $('istatus');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.remove('ok', 'err');
+  if (cls) el.classList.add(cls);
+}
+
+function setRaceSyncMeta(raceId, patch) {
+  const h = load('hist', []);
+  const idx = h.findIndex(r => String(r.id) === String(raceId));
+  if (idx >= 0) {
+    h[idx].ic = { ...(h[idx].ic || {}), ...patch };
+    try { localStorage.hist = JSON.stringify(h); } catch {}
+    hist();
+  }
+  if (lastSummaryRace && String(lastSummaryRace.id) === String(raceId)) {
+    lastSummaryRace.ic = { ...(lastSummaryRace.ic || {}), ...patch };
+    renderSummaryIntervals(lastSummaryRace);
+  }
+}
+
+async function fetchWithTimeout(url, opts, timeoutMs) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), timeoutMs || 25000);
+  try {
+    return await fetch(url, { ...opts, signal: ac.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function testIntervalsAuth(key, athlete) {
+  const k = (key != null ? key : getIntervalsCreds().key).trim();
+  const a = (athlete != null ? athlete : getIntervalsCreds().athlete).trim() || '0';
+  if (!k) return { ok: false, msg: 'Informe uma API Key.' };
+  try {
+    const r = await fetchWithTimeout(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(a)}`, {
+      method: 'GET',
+      headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + k) }
+    }, 15000);
+    if (r.ok) {
+      let name = '';
+      try { const j = await r.json(); name = j.name ? ` (${j.name})` : ''; } catch {}
+      return { ok: true, status: r.status, msg: `Conectado ao Intervals.icu${name}.` };
+    }
+    if (r.status === 401 || r.status === 403) return { ok: false, status: r.status, msg: `Erro ${r.status}: API Key inválida ou sem permissão.` };
+    if (r.status === 404) return { ok: false, status: r.status, msg: `Erro 404: Athlete ID "${a}" não encontrado.` };
+    return { ok: false, status: r.status, msg: `Intervals.icu respondeu HTTP ${r.status}.` };
+  } catch (e) {
+    return { ok: false, status: 0, msg: e?.name === 'AbortError' ? 'Tempo esgotado ao conectar ao Intervals.icu.' : 'Erro de rede ao conectar ao Intervals.icu.' };
+  }
+}
+
+async function uploadToIntervals(item) {
+  const { key, athlete } = getIntervalsCreds();
+  if (!key || !item?.tcxXml) {
+    const err = new Error('NO_KEY');
+    err.code = 'NO_KEY';
+    throw err;
+  }
+  const form = new FormData();
+  form.append('file', new Blob([item.tcxXml], { type: 'application/xml' }), item.filename);
+  form.append('external_id', item.externalId);
+  const r = await fetchWithTimeout(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(athlete)}/activities`, {
+    method: 'POST',
+    headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + key) },
+    body: form
+  }, 25000);
+  if (r.status === 409 || r.status === 422) {
+    const txt = (await r.text().catch(() => '')).toLowerCase();
+    if (r.status === 409 || txt.includes('duplicate') || txt.includes('already exists') || txt.includes('external_id')) {
+      return { duplicate: true };
+    }
+  }
+  if (!r.ok) {
+    const err = new Error(`Intervals.icu HTTP ${r.status}`);
+    err.status = r.status;
+    throw err;
+  }
+  return r.json().catch(() => ({ ok: true }));
+}
+
+function queueRaceIntervals(race) {
+  if (!race || !Array.isArray(race.legs) || !race.legs.length) return;
   const q = load('intervalsQueue', []);
-  q.push({ tcxXml, filename, externalId });
-  localStorage.intervalsQueue = JSON.stringify(q);
+  const existing = new Set(q.map(x => x.externalId));
+  let added = 0;
+  race.legs.forEach((l, i) => {
+    if (!l?.pts?.length) return;
+    const built = buildLegTcx(l, race, i);
+    if (!built?.xml) return;
+    const externalId = built.externalId || `powerpace-${race.id}-${i + 1}-${l.k}`;
+    const filename = `${race.test ? 'TESTE-' : ''}${built.fileName || (externalId + '.tcx')}`;
+    if (!existing.has(externalId)) {
+      q.push({
+        raceId: race.id,
+        legIndex: i,
+        totalLegs: race.legs.length,
+        tcxXml: built.xml,
+        filename,
+        externalId,
+        status: 'pending',
+        attempts: 0,
+        lastError: ''
+      });
+      existing.add(externalId);
+      added++;
+    }
+  });
+  try { localStorage.intervalsQueue = JSON.stringify(q); } catch {}
+  const { key } = getIntervalsCreds();
+  if (!key) {
+    setRaceSyncMeta(race.id, { status: 'no_key', total: race.legs.length, sent: 0, error: 'Sem chave configurada' });
+    return;
+  }
+  if (added > 0 || q.some(x => String(x.raceId) === String(race.id))) {
+    setRaceSyncMeta(race.id, { status: 'queued', total: race.legs.length, sent: 0, error: '' });
+  }
   flushIntervals();
 }
+
 async function flushIntervals() {
+  if (intervalsFlushing) return;
+  clearTimeout(intervalsRetryTimer);
+  const { key } = getIntervalsCreds();
   const q = load('intervalsQueue', []);
-  if (!q.length || !INTERVALS_KEY) return;
+  if (!q.length || !key) return;
+
+  intervalsFlushing = true;
   const remaining = [];
+  let authBlocked = false;
+  let maxAttempts = 0;
+  const raceStats = {};
+
   for (const item of q) {
-    try { await uploadToIntervals(item.tcxXml, item.filename, item.externalId); }
-    catch { remaining.push(item); }
+    const rid = item.raceId != null ? String(item.raceId) : '';
+    if (rid && !raceStats[rid]) raceStats[rid] = { sent: 0, err: '', total: item.totalLegs || 0, authErr: false };
+    if (authBlocked) {
+      remaining.push({ ...item, status: 'auth_error', lastError: 'Credencial inválida (401/403).' });
+      if (rid) { raceStats[rid].authErr = true; raceStats[rid].err = 'Erro de credencial (401/403)'; }
+      continue;
+    }
+    try {
+      await uploadToIntervals(item);
+      if (rid) raceStats[rid].sent++;
+    } catch (e) {
+      const status = e?.status || 0;
+      const attempts = (item.attempts || 0) + 1;
+      maxAttempts = Math.max(maxAttempts, attempts);
+      if (status === 401 || status === 403) {
+        authBlocked = true;
+        remaining.push({ ...item, status: 'auth_error', attempts, lastError: `HTTP ${status}: verifique sua API Key.` });
+        if (rid) { raceStats[rid].authErr = true; raceStats[rid].err = `HTTP ${status}: verifique API Key`; }
+      } else {
+        const msg = e?.name === 'AbortError' ? 'Timeout' : (e?.message || 'Erro de rede');
+        remaining.push({ ...item, status: 'retry', attempts, lastError: msg });
+        if (rid) raceStats[rid].err = msg;
+      }
+    }
   }
-  localStorage.intervalsQueue = JSON.stringify(remaining);
-  if (remaining.length) setTimeout(flushIntervals, 30000);
+
+  try { localStorage.intervalsQueue = JSON.stringify(remaining); } catch {}
+  Object.keys(raceStats).forEach(rid => {
+    const st = raceStats[rid];
+    const leftCount = remaining.filter(x => String(x.raceId) === rid).length;
+    if (leftCount === 0) setRaceSyncMeta(rid, { status: 'synced', sent: st.total || st.sent, error: '' });
+    else if (st.authErr) setRaceSyncMeta(rid, { status: 'auth_error', sent: st.sent, error: st.err });
+    else setRaceSyncMeta(rid, { status: 'error', sent: st.sent, error: st.err });
+  });
+
+  intervalsFlushing = false;
+  if (remaining.length && !authBlocked) {
+    const delays = [30000, 120000, 300000];
+    const wait = delays[Math.min(delays.length - 1, Math.max(0, maxAttempts - 1))];
+    intervalsRetryTimer = setTimeout(flushIntervals, wait);
+  }
 }
+
+addEventListener('online', () => { flushIntervals(); });
 
 /* ============================================================
    Etapas e percursos
@@ -1161,6 +1485,13 @@ function draw() {
     const n = document.createElement('i'); n.textContent = i + 1;
     const t = document.createElement('div');
     const em = document.createElement('em'); em.textContent = NAME[l.k];
+    const gTxt = formatGoalShort(getLegGoal(l, i));
+    if (gTxt) {
+      const gmEl = document.createElement('small');
+      gmEl.className = 'leg-goal';
+      gmEl.textContent = 'Meta ' + gTxt;
+      em.append(gmEl);
+    }
     const sp = document.createElement('span'); sp.textContent = vname(l.id);
     t.append(em, sp);
     b.append(n, thumb(l.id), t);
@@ -1465,43 +1796,381 @@ function segs() {
   $('segs').replaceChildren(...legs.map((l, i) => {
     const d = document.createElement('div');
     d.className = 'seg ' + l.k + (i < cur ? ' done' : i == cur ? ' now' : '');
-    d.textContent = NAME[l.k];
+    const nm = document.createElement('span');
+    nm.textContent = NAME[l.k];
+    d.append(nm);
+    const gTxt = formatGoalShort(getLegGoal(l, i));
+    if (gTxt) {
+      const sm = document.createElement('small');
+      sm.textContent = gTxt;
+      d.append(sm);
+    }
     return d;
   }));
 }
-function startLeg() {
+/* Perfil do atleta, potência unificada, metas e máquina de estados da etapa */
+function getAthleteProfile() {
+  try {
+    const raw = JSON.parse(localStorage.ppProfile || '{}');
+    return window.PPTraining ? window.PPTraining.migrateProfile(raw) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+  } catch {
+    return { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+  }
+}
+function saveAthleteProfile() {
+  const p = window.PPTraining ? window.PPTraining.migrateProfile({
+    weightKg: +($('prof-w')?.value || 70),
+    heightCm: +($('prof-h')?.value || 175),
+    age: +($('prof-a')?.value || 35),
+    sex: $('prof-sex')?.value || 'neutral'
+  }) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+  try { localStorage.ppProfile = JSON.stringify(p); } catch {}
+  if ($('prof-w')) $('prof-w').value = p.weightKg;
+  if ($('prof-h')) $('prof-h').value = p.heightCm;
+  if ($('prof-a')) $('prof-a').value = p.age;
+  if ($('prof-sex')) $('prof-sex').value = p.sex;
+  return p;
+}
+function loadProfileInputs() {
+  const p = getAthleteProfile();
+  if ($('prof-w')) $('prof-w').value = p.weightKg;
+  if ($('prof-h')) $('prof-h').value = p.heightCm;
+  if ($('prof-a')) $('prof-a').value = p.age;
+  if ($('prof-sex')) $('prof-sex').value = p.sex;
+}
+
+function readStageGoal(l, isSecondRun) {
+  const T = window.PPTraining;
+  const mode = $('goal-mode')?.value === 'time' ? 'time' : 'distance';
+  if (mode === 'time') {
+    const t2El = $('trun2');
+    const t2Raw = t2El ? String(t2El.value || '').trim() : '';
+    const timeRaw = isSecondRun
+      ? (t2Raw !== '' ? t2Raw : (($('trun')?.value || '').trim()))
+      : (($('t' + l.k)?.value || '').trim());
+    const parsedTime = T ? T.parseGoal({ mode: 'time', value: timeRaw }) : { mode: 'time', target: 0 };
+    if (parsedTime.target > 0) {
+      return { goalMode: 'time', goalSec: parsedTime.target, goalKm: 0, goal: parsedTime.target };
+    }
+    return { goalMode: 'time', goalSec: 0, goalKm: 0, goal: 0 };
+  }
+  const g2El = $('grun2');
+  const g2Raw = g2El ? String(g2El.value || '').trim() : '';
+  const distRaw = isSecondRun
+    ? (g2Raw !== '' ? g2Raw : (($('grun')?.value || '').trim()))
+    : (($('g' + l.k)?.value || '').trim());
+  const parsedDist = T ? T.parseGoal({ mode: 'distance', value: distRaw }) : { mode: 'distance', target: parseFloat(distRaw.replace(',', '.')) || 0 };
+  if (parsedDist.target > 0) {
+    return { goalMode: 'distance', goalSec: 0, goalKm: parsedDist.target, goal: parsedDist.target };
+  }
+  return { goalMode: 'distance', goalSec: 0, goalKm: 0, goal: 0 };
+}
+
+function formatGoalShort(g) {
+  if (!g) return '';
+  const T = window.PPTraining;
+  if (g.goalMode === 'time' && g.goalSec > 0) {
+    return T ? T.formatDuration(g.goalSec) : fmt(g.goalSec);
+  }
+  if (g.goalKm > 0) return `${String(g.goalKm).replace('.', ',')} km`;
+  return '';
+}
+
+function getLegGoal(l, idx) {
+  if (l && l.goalMode && (l.goalKm > 0 || l.goalSec > 0 || l.goalLocked)) {
+    return {
+      goalMode: l.goalMode,
+      goalSec: Number(l.goalSec) || 0,
+      goalKm: Number(l.goalKm) || 0,
+      goal: l.goalMode === 'time' ? (Number(l.goalSec) || 0) : (Number(l.goalKm) || 0)
+    };
+  }
+  const isSecondRun = !!(l && l.k === 'run' && idx > 0 && legs.slice(0, idx).some(x => x.k === 'run'));
+  return readStageGoal(l || { k: 'run' }, isSecondRun);
+}
+
+function updateGoalHud() {
+  if (!s) return;
+  const T = window.PPTraining;
+  const target = s.goalMode === 'distance' ? (s.goalKm || s.goal || 0) : (s.goalSec || s.goal || 0);
+  if (!target) {
+    $('hud-goal').textContent = 'Sem meta';
+    $('goalbar').querySelector('i').style.width = '0%';
+    return;
+  }
+  if (s.goalMode === 'distance') {
+    const pct = Math.min(100, (s.d / target) * 100);
+    const rem = Math.max(0, target - s.d);
+    $('hud-goal').textContent = `Meta ${String(target).replace('.', ',')} km · restam ${rem.toFixed(2)}`;
+    $('goalbar').querySelector('i').style.width = pct + '%';
+  } else {
+    const pct = Math.min(100, (s.t / target) * 100);
+    const rem = Math.max(0, target - s.t);
+    const fDur = T ? T.formatDuration : fmt;
+    $('hud-goal').textContent = `Meta ${fDur(target)} · restam ${fDur(rem)}`;
+    $('goalbar').querySelector('i').style.width = pct + '%';
+  }
+}
+
+function getBikePower(now, live, speedKmh, cadenceRpm, dt, demo) {
+  if (!live) return { watts: 0, est: false };
+  // Sensor BLE real (x.w) ou modo demo simulado (val.bike.power)
+  if (demo && !$('drop').checked && val.bike.power > 0) {
+    return { watts: val.bike.power, est: false };
+  }
+  if (!demo && Number.isFinite(val.bike.w) && val.bike.w > 0 && now - val.bike.at < 5000) {
+    return { watts: val.bike.w, est: false };
+  }
+  const tel = window.ppMap3d?.getTelemetry?.() || {};
+  const profile = res?.profile || getAthleteProfile();
+  const estW = window.PPTraining
+    ? window.PPTraining.estimateBikePower({
+        speedKmh,
+        grade: tel.grade || 0,
+        cadenceRpm,
+        weightKg: profile.weightKg,
+        prevWatts: Number.isFinite(s?.lastW) ? s.lastW : undefined,
+        dt
+      })
+    : 0;
+  return { watts: estW, est: true };
+}
+
+let racePhase = 'idle'; // 'idle' | 'countdown' | 'live' | 'finish'
+let countdownLeft = 0;
+let countdownTimer = 0;
+let goTimer = 0;
+let finishTimer = 0;
+let stageStartDist = 0;
+let lastSummaryRace = null;
+const RING_CIRC = 326.73;
+
+function playStageChime(kind) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ac = new AC();
+    const now = ac.currentTime;
+    const notes = kind === 'go' ? [523.25, 783.99] : kind === 'finish' ? [523.25, 659.25, 783.99, 1046.5] : [440];
+    notes.forEach((freq, i) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = kind === 'beep' ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(freq, now + i * 0.09);
+      g.gain.setValueAtTime(0.001, now + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.11, now + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + (kind === 'finish' ? 0.42 : 0.16));
+      o.connect(g); g.connect(ac.destination);
+      o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.48);
+    });
+    setTimeout(() => ac.close().catch(() => {}), 900);
+  } catch {}
+}
+
+function hideStageOv() {
+  const ov = $('stage-ov');
+  if (!ov) return;
+  ov.hidden = true;
+  ov.classList.remove('is-go', 'is-finish');
+  document.body.classList.remove('countdown');
+}
+
+function renderCountdownOv(sec, total, label, isGo) {
+  const ov = $('stage-ov');
+  if (!ov) return;
+  ov.hidden = false;
+  ov.classList.toggle('is-go', !!isGo);
+  ov.classList.remove('is-finish');
+  $('ov-ring').hidden = false;
+  $('ov-stats').hidden = true;
+  $('ov-title').textContent = isGo ? 'LARGADA!' : `LARGADA EM`;
+  $('ov-num').textContent = isGo ? 'VÁ!' : String(Math.max(0, Math.ceil(sec)));
+  $('ov-sub').textContent = label || '';
+  const frac = isGo ? 1 : Math.max(0, Math.min(1, sec / Math.max(1, total || 10)));
+  $('ov-arc').style.strokeDashoffset = String(RING_CIRC * (1 - frac));
+  const canSkip = $('demo').checked || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  $('ov-skip').hidden = isGo || !canSkip || syncRole === 'viewer';
+}
+
+function renderFinishOv(finishedLeg) {
+  const ov = $('stage-ov');
+  if (!ov) return;
+  ov.hidden = false;
+  ov.classList.remove('is-go');
+  ov.classList.add('is-finish');
+  $('ov-ring').hidden = true;
+  $('ov-skip').hidden = true;
+  $('ov-title').textContent = 'CHEGADA!';
+  $('ov-sub').textContent = `Etapa ${cur + 1} · ${NAME[finishedLeg.k]} concluída`;
+  const stats = [
+    { v: fmt(finishedLeg.t), l: 'Tempo' },
+    { v: Number(finishedLeg.d || 0).toFixed(2) + ' km', l: 'Distância' },
+    { v: Math.round(finishedLeg.kcal || 0) + ' kcal', l: 'Calorias' }
+  ];
+  if (finishedLeg.hr) stats.push({ v: finishedLeg.hr + ' bpm', l: 'FC média' });
+  if (finishedLeg.k === 'bike' && finishedLeg.w) {
+    stats.push({ v: (finishedLeg.wEst ? '~' : '') + finishedLeg.w + ' W', l: finishedLeg.wEst ? 'Potência est.' : 'Potência' });
+  }
+  const box = $('ov-stats');
+  box.hidden = false;
+  box.replaceChildren(...stats.map(x => {
+    const d = document.createElement('div');
+    d.className = 'ov-stat';
+    const b = document.createElement('b'); b.textContent = x.v;
+    const sm = document.createElement('small'); sm.textContent = x.l;
+    d.append(b, sm);
+    return d;
+  }));
+}
+
+function syncMapStage(phase) {
+  if (!window.ppMap3d?.setStage || !s) return;
+  const remainingSec = s.goalMode === 'time' && s.goalSec > 0 ? Math.max(0, s.goalSec - s.t) : null;
+  const finishDist = s.goalMode === 'distance' && s.goalKm > 0 ? stageStartDist + s.goalKm * 1000 : null;
+  const avgSpeedMs = s.t > 2 && s.d > 0 ? (s.d * 1000) / s.t : (s.k === 'bike' ? 7.5 : 2.8);
+  window.ppMap3d.setStage({
+    active: true,
+    phase,
+    startDist: stageStartDist,
+    finishDist,
+    remainingSec,
+    avgSpeedMs,
+    countdownSec: countdownLeft,
+    label: `Etapa ${cur + 1} · ${NAME[s.k]}`
+  });
+}
+
+function clearStageTimers() {
   clearInterval(tick);
+  clearInterval(countdownTimer);
+  clearTimeout(goTimer);
+  clearTimeout(finishTimer);
+}
+
+function activateLiveLeg() {
+  clearStageTimers();
+  racePhase = 'live';
+  document.body.classList.remove('countdown');
+  hideStageOv();
+  s.last = Date.now();
+  const l = legs[cur];
+  if (isYtBg()) {
+    if (videoId !== l.id) loadVideo(l.id, 120);
+    else if (videoReady) ytPlay();
+  }
+  syncMapStage('live');
+  step();
+  tick = setInterval(step, 1000);
+  saveRaceState();
+  syncPushState();
+}
+
+function beginCountdown(seconds, reuseState) {
+  clearStageTimers();
   show('live');
   paused = false; $('pause').textContent = 'Pausar';
   segs();
   const l = legs[cur];
-  $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
   $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
-  const isSecondRun = l.k === 'run' && cur > 0 && legs.slice(0, cur).some(x => x.k === 'run');
-  const goalVal = isSecondRun ? (+$('grun2').value || +$('grun').value || 0) : (+$('g' + l.k).value || 0);
-  if (!Number.isFinite(clock)) clock = Date.now() - ($('demo').checked ? 144e5 : 0);
-  s = { k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0, ws: 0, wn: 0, last: Date.now(), goal: goalVal };
-  const isRun = l.k === 'run';
-  $('pbox').hidden = !isRun;   // pace só na corrida
-  $('wbox').hidden =  isRun;   // watts só na bike
-  $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
-  $('goalbar').querySelector('i').style.width = '0%';
-  if ($('demo').checked) preset(l.k);
-  if (isYtBg()) {
-    if (videoId !== l.id) loadVideo(l.id, 120);
-    else if (videoReady) { ytPlay(); }
+  if (!reuseState) {
+    const goalInfo = getLegGoal(l, cur);
+    if (!Number.isFinite(clock)) clock = Date.now() - ($('demo').checked ? 144e5 : 0);
+    s = {
+      k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0,
+      ws: 0, wn: 0, wEstAny: false, lastW: undefined,
+      kcal: 0, kcalActive: 0,
+      last: Date.now(),
+      ...goalInfo
+    };
+    stageStartDist = window.ppMap3d?.getState?.().dist || 0;
   }
-  step();
-  tick = setInterval(step, 1000);
-  syncPushState();
+  const isRun = l.k === 'run';
+  $('pbox').hidden = !isRun;
+  $('wbox').hidden = isRun;
+  $('v').textContent = '0.0';
+  $('c').textContent = '0';
+  $('d').textContent = (s.d || 0).toFixed(2);
+  $('t').textContent = fmt(s.t || 0);
+  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+  if ($('w')) $('w').textContent = '--';
+  if ($('wbox')) $('wbox').classList.remove('est');
+  updateGoalHud();
+  if ($('demo').checked) preset(l.k);
+  if (isYtBg() && videoId !== l.id) loadVideo(l.id, 120);
+  if (window.ppMap3d?.setCompetitors) {
+    window.ppMap3d.setCompetitors({ sport: l.k, seed: String(res.id || 'powerpace') });
+  }
+
+  racePhase = 'countdown';
+  countdownLeft = Math.max(1, Math.round(seconds || 10));
+  document.body.classList.add('countdown');
+
+  $('ov-skip').onclick = () => {
+    clearInterval(countdownTimer);
+    countdownLeft = 0;
+    activateLiveLeg();
+  };
+
+  const launchCountdownOnLine = () => {
+    if (!reuseState) {
+      stageStartDist = window.ppMap3d?.getState?.().dist || 0;
+    }
+    if (window.ppMap3d?.setCompetitors) {
+      window.ppMap3d.setCompetitors({ sport: l.k, seed: String(res.id || 'powerpace'), startDist: stageStartDist });
+    }
+    renderCountdownOv(countdownLeft, 10, `Etapa ${cur + 1} · ${NAME[l.k]}`, false);
+    syncMapStage('countdown');
+    saveRaceState();
+    syncPushState();
+
+    countdownTimer = setInterval(() => {
+      if (paused) return;
+      countdownLeft--;
+      if (countdownLeft > 0) {
+        renderCountdownOv(countdownLeft, 10, `Etapa ${cur + 1} · ${NAME[l.k]}`, false);
+        if (countdownLeft <= 3) playStageChime('beep');
+        syncMapStage('countdown');
+        saveRaceState();
+        syncPushState();
+      } else {
+        clearInterval(countdownTimer);
+        playStageChime('go');
+        renderCountdownOv(0, 10, `Etapa ${cur + 1} · ${NAME[l.k]}`, true);
+        syncMapStage('live');
+        goTimer = setTimeout(() => activateLiveLeg(), 1200);
+      }
+    }, 1000);
+  };
+
+  const needsMapReady = window.ppMap3d?.getMode?.() === 'road3d' && !window.ppMap3d?.getState?.().active;
+  if (needsMapReady) {
+    hideStageOv();
+    let waitedMs = 0;
+    countdownTimer = setInterval(() => {
+      waitedMs += 150;
+      const modeNow = window.ppMap3d?.getMode?.();
+      const ready = window.ppMap3d?.getState?.().active;
+      if (ready || modeNow !== 'road3d' || waitedMs >= 45000) {
+        clearInterval(countdownTimer);
+        launchCountdownOnLine();
+      }
+    }, 150);
+  } else {
+    launchCountdownOnLine();
+  }
 }
+
+function startLeg() {
+  beginCountdown(10, false);
+}
+
 let clock;
 function step() {
   const now = Date.now();
   const last = Number.isFinite(s?.last) ? s.last : now;
   const dt = Math.max(0, (now - last) / 1000);
   s.last = now;
-  if (paused) return;
+  if (paused || racePhase !== 'live') return;
 
   const x = val[s.k];
   const demo = $('demo').checked;
@@ -1524,30 +2193,93 @@ function step() {
   }
 
   if (!Number.isFinite(clock)) clock = now - (demo ? 144e5 : 0);
-  clock = demo ? clock + dt * f * 1000 : now;
+  const dtSim = dt * f;
+  clock = demo ? clock + dtSim * 1000 : now;
   const live = now - x.at < 5000;
   const v = live ? x.v : 0;
+  const cad = Math.round(live ? x.c : 0);
 
-  s.t += dt * f;
-  s.d += v * dt * f / 3600;
-  s.pts.push([Math.round(clock), Math.round(s.d * 1000), live ? val.hr : 0, Math.round(live ? x.c : 0)]);
+  let nextT = s.t + dtSim;
+  let reachedGoal = false;
+  let effDtSim = dtSim;
+  if (s.goalMode === 'time' && s.goalSec > 0 && nextT >= s.goalSec) {
+    effDtSim = Math.max(0, s.goalSec - s.t);
+    nextT = s.goalSec;
+    reachedGoal = true;
+  }
+  s.t = nextT;
+  s.d += v * effDtSim / 3600;
+  if (s.goalMode === 'distance' && s.goalKm > 0 && s.d >= s.goalKm) {
+    reachedGoal = true;
+  }
+
+  let curW = 0;
+  let wIsEst = false;
+  if (s.k === 'bike') {
+    const pw = getBikePower(now, live, v, cad, effDtSim || dt, demo);
+    curW = pw.watts;
+    wIsEst = pw.est;
+    s.lastW = curW;
+    if (curW > 0) {
+      s.ws += curW;
+      s.wn++;
+      if (wIsEst) s.wEstAny = true;
+    }
+  }
+
+  if (window.PPTraining && effDtSim > 0) {
+    const tel = window.ppMap3d?.getTelemetry?.() || {};
+    const cal = window.PPTraining.estimateCalories({
+      sport: s.k,
+      seconds: effDtSim,
+      speedKmh: v,
+      grade: tel.grade || 0,
+      watts: curW,
+      profile: res?.profile || getAthleteProfile()
+    });
+    s.kcal = (s.kcal || 0) + cal.kcal;
+    s.kcalActive = (s.kcalActive || 0) + cal.kcalActive;
+  }
+
+  s.pts.push([
+    Math.round(clock),
+    Math.round(s.d * 1000),
+    live ? val.hr : 0,
+    cad,
+    s.k === 'bike' ? Math.round(curW) : 0
+  ]);
   if (++s.n % 30 === 0) save(leg());
-  if (val.hr) { s.hs += val.hr; s.hn++; }
+  if (live && val.hr) { s.hs += val.hr; s.hn++; }
 
   $('v').textContent = v.toFixed(1);
-  $('c').textContent = Math.round(live ? x.c : 0);
-  $('h').textContent = val.hr || '--';
+  $('c').textContent = cad;
+  $('h').textContent = live && val.hr ? val.hr : '--';
+  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
 
   if (s.k === 'run') {
     $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
   } else {
-    $('w').textContent = val.bike.power ? Math.round(val.bike.power) : '--';
+    const wBox = $('wbox');
+    const wUnit = $('wu');
+    if (curW > 0) {
+      $('w').textContent = wIsEst ? `~${Math.round(curW)}` : Math.round(curW);
+      if (wBox) {
+        wBox.classList.toggle('est', wIsEst);
+        wBox.title = wIsEst ? 'Potência estimada por velocidade e cadência' : 'Potência medida pelo sensor';
+      }
+      if (wUnit) wUnit.textContent = wIsEst ? 'watts est.' : 'watts';
+    } else {
+      $('w').textContent = '--';
+      if (wBox) wBox.classList.remove('est');
+      if (wUnit) wUnit.textContent = 'watts';
+    }
   }
   $('d').textContent = s.d.toFixed(2);
   $('t').textContent = fmt(s.t);
+  updateGoalHud();
 
-  if (s.goal) $('goalbar').querySelector('i').style.width = Math.min(100, s.d / s.goal * 100) + '%';
-  if (s.goal && s.d >= s.goal) return $('next').onclick();
+  syncMapStage('live');
+  if (reachedGoal) return enterFinishState();
 
   if (s.n % 5 === 0) syncPushState();
 
@@ -1560,16 +2292,32 @@ function step() {
     }
   }
 }
-const leg = () => ({ k: s.k, t: Math.round(s.t), d: +s.d.toFixed(2), hr: s.hn ? Math.round(s.hs / s.hn) : '', w: s.wn ? Math.round(s.ws / s.wn) : '', pts: s.pts });
+
+const leg = () => ({
+  k: s.k,
+  t: Math.round(s.t),
+  d: +s.d.toFixed(2),
+  hr: s.hn ? Math.round(s.hs / s.hn) : '',
+  w: s.wn ? Math.round(s.ws / s.wn) : '',
+  wEst: !!s.wEstAny,
+  kcal: Math.round(s.kcal || 0),
+  kcalActive: Math.round(s.kcalActive || 0),
+  goalMode: s.goalMode || 'distance',
+  goalSec: s.goalSec || 0,
+  goalKm: s.goalKm || 0,
+  goalAchieved: s.goalMode === 'distance' ? (s.goalKm > 0 && s.d >= s.goalKm) : (s.goalSec > 0 && s.t >= s.goalSec),
+  pts: s.pts
+});
 
 function save(part) {
   const h = load('hist', []).filter(r => r.id != res.id);
   const legsArr = part ? [...(res.legs || []), part] : [...(res.legs || [])];
-  h.unshift({ id: res.id, test: res.test, legs: legsArr });
+  h.unshift({ id: res.id, test: res.test, profile: res.profile, ic: res.ic, legs: legsArr });
   try { localStorage.hist = JSON.stringify(h); }
   catch { $('st').textContent = 'Memória cheia: baixe e apague provas antigas.'; $('st').classList.add('err'); }
   hist();
 }
+
 function sim() {
   $('ov').value = $('sv').value + ' km/h';
   $('oc').value = $('sc').value; $('ow').value = $('sw').value + ' W';
@@ -1592,40 +2340,149 @@ $('start').onclick = () => {
     return;
   }
   $('st2').textContent = '';
+  // Congela a meta de cada etapa (1ª, 2ª e 3ª) para sobreviver a transições e recarregamentos
+  legs = legs.map((l, i) => {
+    const isSecondRun = l.k === 'run' && i > 0 && legs.slice(0, i).some(x => x.k === 'run');
+    const g = readStageGoal(l, isSecondRun);
+    return { ...l, ...g, goalLocked: true };
+  });
   on = true; cur = 0;
-  res = { id: Date.now(), test: $('demo').checked, legs: [] };
+  res = { id: Date.now(), test: $('demo').checked, profile: saveAthleteProfile(), legs: [] };
   clock = Date.now() - (res.test ? 144e5 : 0);
   navigator.wakeLock?.request('screen').catch(() => {});
   startLeg();
-  syncPushState();
 };
+
 $('pause').onclick = () => {
   paused = !paused; $('pause').textContent = paused ? 'Continuar' : 'Pausar';
-  if (videoReady) paused ? ytPause() : ytPlay();
+  if (videoReady && racePhase === 'live') paused ? ytPause() : ytPlay();
   syncPushState();
 };
-const finishLeg = () => {
-  $('confirm').hidden = true;
-  clearInterval(tick);
-  if (videoReady) ytPause();
-  const finished = leg();
-  res.legs.push(finished);
+
+function renderSummaryIntervals(race) {
+  const stEl = $('rs-ic-status');
+  const btn = $('isync-race');
+  if (!stEl || !btn || !race) return;
+  const { key } = getIntervalsCreds();
+  const ic = race.ic || {};
+  if (!key) {
+    stEl.textContent = 'Intervals.icu: sem chave configurada';
+    btn.hidden = true;
+  } else if (ic.status === 'synced') {
+    stEl.textContent = `Intervals.icu: sincronizada (${ic.sent || race.legs.length}/${race.legs.length})`;
+    btn.hidden = true;
+  } else if (ic.status === 'queued') {
+    stEl.textContent = 'Intervals.icu: enviando etapas…';
+    btn.hidden = true;
+  } else if (ic.status === 'auth_error') {
+    stEl.textContent = 'Intervals.icu: erro de credencial (verifique API Key)';
+    btn.textContent = 'Tentar novamente';
+    btn.hidden = false;
+  } else if (ic.status === 'error') {
+    stEl.textContent = `Intervals.icu: erro — ${ic.error || 'na fila'}`;
+    btn.textContent = 'Tentar novamente';
+    btn.hidden = false;
+  } else {
+    stEl.textContent = 'Intervals.icu: pronta para enviar';
+    btn.textContent = 'Enviar ao Intervals.icu';
+    btn.hidden = false;
+  }
+  btn.onclick = () => { queueRaceIntervals(race); };
+}
+
+function showRaceSummary(race) {
+  lastSummaryRace = race;
+  const totD = race.legs.reduce((a, l) => a + (+l.d || 0), 0);
+  const totT = race.legs.reduce((a, l) => a + (+l.t || 0), 0);
+  const totK = race.legs.reduce((a, l) => a + (+l.kcal || 0), 0);
+  const hrLegs = race.legs.filter(l => l.hr);
+  const avgHr = hrLegs.length ? Math.round(hrLegs.reduce((a, l) => a + (+l.hr || 0), 0) / hrLegs.length) : 0;
+
+  $('rs-kpis').replaceChildren(...[
+    { v: totD.toFixed(2) + ' km', l: 'Distância' },
+    { v: fmt(totT), l: 'Tempo' },
+    { v: Math.round(totK) + ' kcal', l: 'Calorias' },
+    { v: avgHr ? avgHr + ' bpm' : '--', l: 'FC média' }
+  ].map(x => {
+    const d = document.createElement('div'); d.className = 'rs-kpi';
+    const b = document.createElement('b'); b.textContent = x.v;
+    const sm = document.createElement('small'); sm.textContent = x.l;
+    d.append(b, sm); return d;
+  }));
+
+  $('rs-legs').replaceChildren(...race.legs.map((l, i) => {
+    const row = document.createElement('div'); row.className = 'rs-leg';
+    const nm = document.createElement('strong'); nm.textContent = `${i + 1}. ${NAME[l.k]}`;
+    const det = document.createElement('span');
+    det.textContent = `${(+l.d || 0).toFixed(2)} km · ${fmt(l.t)} · ${Math.round(l.kcal || 0)} kcal` +
+      (l.k === 'bike' && l.w ? ` · ${l.wEst ? '~' : ''}${l.w} W` : '');
+    row.append(nm, det);
+    return row;
+  }));
+
+  renderSummaryIntervals(race);
+  $('race-summary').hidden = false;
+}
+
+$('rs-close').onclick = () => {
+  $('race-summary').hidden = true;
+  show('home');
+};
+
+function finishRace() {
+  clearStageTimers();
+  racePhase = 'idle';
+  hideStageOv();
+  if (window.ppMap3d?.setStage) window.ppMap3d.setStage({ active: false });
   save();
-  const idx = res.legs.length - 1;
-  const xml = tcx(finished);
-  if (xml) queueIntervals(xml,
-    `${res.test ? 'TESTE-' : ''}duathlon-${res.id}-${idx + 1}-${finished.k}.tcx`,
-    `duathlon-${res.id}-${idx + 1}`);
-  if (++cur >= legs.length) { on = false; clearRaceState(); show('home'); syncPushState(); return; }
+  const completed = JSON.parse(JSON.stringify(res));
+  on = false;
+  clearRaceState();
+  syncPushState();
+  queueRaceIntervals(completed);
+  showRaceSummary(completed);
+}
+
+function advanceAfterLeg() {
+  if (++cur >= legs.length) { finishRace(); return; }
+  racePhase = 'idle';
+  hideStageOv();
   show('trans'); segs();
   left = Math.round((+$('tsec').value || 3) * 60);
   renderTrans();
-  const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+  const nextGoalTxt = formatGoalShort(getLegGoal(legs[cur], cur));
+  const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]}${nextGoalTxt ? ` · Meta ${nextGoalTxt}` : ''} em ${fmt(left)}`;
   up();
   saveRaceState();
   tick = setInterval(() => { left--; up(); saveRaceState(); if (left <= 0) startLeg(); }, 1000);
   syncPushState();
+}
+
+function enterFinishState() {
+  if (racePhase === 'finish') return;
+  clearStageTimers();
+  racePhase = 'finish';
+  if (videoReady) ytPause();
+  const finished = leg();
+  res.legs.push(finished);
+  save();
+  playStageChime('finish');
+  renderFinishOv(finished);
+  syncMapStage('finish');
+  syncPushState();
+  finishTimer = setTimeout(() => { advanceAfterLeg(); }, 2500);
+}
+
+const finishLeg = () => {
+  $('confirm').hidden = true;
+  clearStageTimers();
+  if (videoReady) ytPause();
+  const finished = leg();
+  res.legs.push(finished);
+  save();
+  advanceAfterLeg();
 };
+
 $('next').onclick = () => {
   if (isYtBg() && cur < legs.length) loadVideo(legs[cur].id, 120);
   const last = cur + 1 >= legs.length;
@@ -1638,7 +2495,6 @@ $('cf-yes').onclick = () => { $('confirm').hidden = true; finishLeg(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('confirm').hidden = true; });
 $('skip').onclick = () => {
   startLeg();
-  syncPushState();
 };
 
 /* ============================================================
@@ -1654,29 +2510,29 @@ function safeDateMs(ms, fallback = Date.now()) {
   const n = Number(ms);
   return Number.isFinite(n) && n > 0 && n < 8.64e15 ? n : fallback;
 }
-function tcx(l) {
+function buildLegTcx(l, race, legIndex) {
   const p = Array.isArray(l?.pts) ? l.pts : [];
-  if (!p.length) return '';
+  if (!p.length) return { xml: '', externalId: '', fileName: '' };
   const baseMs = safeDateMs(p[0]?.[0], Date.now() - Math.max(0, Math.round((+l.t || 0) * 1000)));
-  const iso = (ms, fb = baseMs) => new Date(safeDateMs(ms, fb)).toISOString();
-  const run = l.k === 'run', sport = run ? 'Running' : 'Biking';
-  const name = `Duathlon - ${NAME[l.k]}`;
-  const notes = `Distância: ${l.d} km | Tempo: ${fmt(l.t)} | FC média: ${l.hr || '--'}${l.w !== undefined && l.w !== '' ? ` | Potência média: ${l.w} W` : ''}`;
-  const last = p[p.length - 1];
-  const tps = p.map(([t, d, hr, c, w], idx) => {
-    const speed = run ? '' : `<Extensions><x:TPX><x:Speed>${(l.d * 1000 / Math.max(l.t, 1)).toFixed(2)}</x:Speed></x:TPX></Extensions>`;
-    const pw = !run && w != null ? `<Extensions><x:TPX><x:Watts>${Math.max(0, w)}</x:Watts></x:TPX></Extensions>` : '';
-    return `<Trackpoint><Time>${iso(t, baseMs + idx * 1000)}</Time><DistanceMeters>${Number.isFinite(+d) ? d : 0}</DistanceMeters>${hr ? `<HeartRateBpm><Value>${hr}</Value></HeartRateBpm>` : ''}${run ? `<Extensions><x:TPX><x:RunCadence>${Math.round((+c || 0) / 2)}</x:RunCadence></x:TPX></Extensions>` : `<Cadence>${Math.min(+c || 0, 254)}</Cadence>${speed}`}${pw}</Trackpoint>`;
-  }).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:x="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
-<Activities><Activity Sport="${sport}">
-<Id>${iso(p[0]?.[0], baseMs)}</Id><Name>${name}</Name><Notes>${notes}</Notes>
-<Creator><Name>PowerPace</Name></Creator>
-<Lap StartTime="${iso(p[0]?.[0], baseMs)}">
-<TotalTimeSeconds>${l.t}</TotalTimeSeconds><DistanceMeters>${Number.isFinite(+last?.[1]) ? last[1] : 0}</DistanceMeters>
-<Calories>0</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>
-<Track>${tps}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+  // Convert absolute epoch ms points into elapsed seconds relative to baseMs for PPTraining.buildTcx
+  const relPts = p.map((pt, idx) => {
+    const tMs = safeDateMs(pt?.[0], baseMs + idx * 1000);
+    return [Math.max(0, (tMs - baseMs) / 1000), Number(pt?.[1]) || 0, pt?.[2] || 0, pt?.[3] || 0, pt?.[4] || 0];
+  });
+  const legObj = { ...l, t0: baseMs, pts: relPts };
+  const biome = window.ppMap3d?.getStartBiome?.() || '';
+  if (window.PPTraining?.buildTcx) {
+    return window.PPTraining.buildTcx(legObj, {
+      raceId: race?.id || baseMs,
+      legIndex: legIndex != null ? legIndex : 0,
+      biome,
+      isTest: !!race?.test
+    });
+  }
+  return { xml: '', externalId: '', fileName: '' };
+}
+function tcx(l, race, legIndex) {
+  return buildLegTcx(l, race || res, legIndex).xml;
 }
 function button(text, fn) {
   const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b;
@@ -1736,16 +2592,49 @@ function hist() {
         else items.push(`Vel <b>${(l.d / (l.t / 3600)).toFixed(1)}</b> km/h`);
       }
       if (l.hr) items.push(`FC <b>${l.hr}</b> bpm`);
-      if (l.w) items.push(`Pot <b>${l.w}</b> W`);
+      if (l.w) items.push(`Pot <b>${l.wEst ? '~' : ''}${l.w}</b> W${l.wEst ? ' (est.)' : ''}`);
+      if (l.kcal) items.push(`Kcal <b>${Math.round(l.kcal)}</b>`);
+      if (l.goalMode === 'time' && l.goalSec > 0) items.push(`Meta <b>${fmt(l.goalSec)}</b>`);
+      else if (l.goalKm > 0) items.push(`Meta <b>${l.goalKm} km</b>`);
       stats.innerHTML = items.map(x => `<span>${x}</span>`).join('');
 
       row.append(nm, stats);
       if (l.pts?.length) {
         row.append(button('TCX ↓', () =>
-          down(`${r.test ? 'TESTE-' : ''}duathlon-${r.id}-${i + 1}-${l.k}.tcx`, tcx(l))));
+          down(`${r.test ? 'TESTE-' : ''}duathlon-${r.id}-${i + 1}-${l.k}.tcx`, tcx(l, r, i))));
       }
       body.append(row);
     });
+
+    // Status de sincronização Intervals.icu por prova
+    const syncRow = document.createElement('div');
+    syncRow.className = 'hist-sync';
+    const ic = r.ic || {};
+    const { key: hasKey } = getIntervalsCreds();
+    const sTag = document.createElement('span');
+    sTag.className = 'tag-s';
+    if (ic.status === 'synced') {
+      sTag.classList.add('ok');
+      sTag.textContent = `Intervals: Sincronizada`;
+    } else if (ic.status === 'queued') {
+      sTag.classList.add('q');
+      sTag.textContent = `Intervals: Na fila`;
+    } else if (ic.status === 'error' || ic.status === 'auth_error') {
+      sTag.classList.add('err');
+      sTag.textContent = `Intervals: ${ic.error || 'Erro'}`;
+    } else if (!hasKey) {
+      sTag.textContent = `Intervals: Sem chave`;
+    } else {
+      sTag.textContent = `Intervals: Não enviada`;
+    }
+    syncRow.append(sTag);
+    if (hasKey && ic.status !== 'synced') {
+      const retry = button(ic.status === 'error' || ic.status === 'auth_error' ? 'Tentar novamente' : 'Enviar ao Intervals.icu', () => queueRaceIntervals(r));
+      retry.className = 'ghost';
+      retry.style.cssText = 'font-size:.74rem;padding:4px 8px';
+      syncRow.append(retry);
+    }
+    body.append(syncRow);
 
     const acts = document.createElement('div');
     acts.className = 'hist-actions';
@@ -1765,10 +2654,11 @@ function hist() {
   }));
 }
 $('csv').onclick = () => {
-  const rows = ['data;etapa;km;segundos;fc_media',
+  const rows = ['data;etapa;km;segundos;fc_media;kcal;watts;fonte_potencia',
     ...load('hist', []).flatMap(r => r.legs.map(l => [
       new Date(safeDateMs(r.id)).toLocaleDateString('pt-BR'), NAME[l.k],
-      String(l.d).replace('.', ','), l.t, l.hr].join(';')))];
+      String(l.d).replace('.', ','), l.t, l.hr || '', Math.round(l.kcal || 0),
+      l.w || '', l.w ? (l.wEst ? 'estimada' : 'sensor') : ''].join(';')))];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
   a.download = 'duathlon.csv'; document.body.append(a); a.click(); a.remove();
@@ -1779,6 +2669,9 @@ function saveRaceState() {
     const inTrans = !$('trans').hidden;
     localStorage.activeRace = JSON.stringify({
       on: true, cur, legs, res, s, paused, inTrans, left: left || 0,
+      phase: racePhase,
+      countdownLeft: countdownLeft || 0,
+      startDist: stageStartDist || 0,
       clock: Number.isFinite(clock) ? clock : undefined,
       demo: $('demo').checked, savedAt: Date.now()
     });
@@ -1795,15 +2688,18 @@ function restoreRaceState() {
     if (!st || !st.on || !Array.isArray(st.legs) || !st.legs.length || st.cur >= st.legs.length) {
       clearRaceState(); return false;
     }
-    on = true; cur = st.cur; legs = st.legs; res = st.res || { id: Date.now(), test: !!st.demo, legs: [] };
+    on = true; cur = st.cur; legs = st.legs; res = st.res || { id: Date.now(), test: !!st.demo, profile: getAthleteProfile(), legs: [] };
+    if (!res.profile) res.profile = getAthleteProfile();
     paused = !!st.paused; left = st.left || 0;
+    stageStartDist = Number(st.startDist) || 0;
     clock = Number.isFinite(st.clock) ? st.clock : (Date.now() - (res.test ? 144e5 : 0));
     $('demo').checked = !!st.demo;
     $('sim').hidden = !st.demo;
     if (st.demo) preset(legs[cur].k);
     if (st.inTrans) {
       show('trans'); segs(); renderTrans();
-      const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]} em ${fmt(left)}`;
+      const nextGoalTxt = formatGoalShort(getLegGoal(legs[cur], cur));
+      const up = () => $('tr').textContent = `Próxima: ${NAME[legs[cur].k]}${nextGoalTxt ? ` · Meta ${nextGoalTxt}` : ''} em ${fmt(left)}`;
       up();
       tick = setInterval(() => { left--; up(); saveRaceState(); if (left <= 0) startLeg(); }, 1000);
       return true;
@@ -1811,15 +2707,30 @@ function restoreRaceState() {
     if (!st.s) { clearRaceState(); return false; }
     s = st.s; s.last = Date.now();
     if (!Array.isArray(s.pts)) s.pts = [];
+    // Compatibilidade com activeRace legado (sem goalMode / phase)
+    if (!s.goalMode) {
+      s.goalMode = 'distance';
+      s.goalKm = Number(s.goal) || 0;
+      s.goalSec = 0;
+    }
+    if (s.kcal == null) s.kcal = 0;
+    if (s.kcalActive == null) s.kcalActive = 0;
+    const savedPhase = st.phase || 'live';
+    if (savedPhase === 'countdown' && Number(st.countdownLeft) > 0) {
+      const elapsedSec = Math.max(0, Math.round((Date.now() - (st.savedAt || Date.now())) / 1000));
+      const remCd = Math.max(1, Math.round(st.countdownLeft - elapsedSec));
+      beginCountdown(remCd, true);
+      return true;
+    }
+    racePhase = 'live';
     show('live'); segs();
     const l = legs[cur];
-    $('leg').textContent = `Etapa ${cur + 1} · ${NAME[l.k]}`;
     $('cu').textContent = l.k == 'run' ? 'spm' : 'rpm';
     const isRun = l.k === 'run';
     $('pbox').hidden = !isRun;
     $('wbox').hidden =  isRun;
-    $('hud-goal').textContent = s.goal ? `Meta ${s.goal} km` : 'Sem meta';
-    $('goalbar').querySelector('i').style.width = (s.goal ? Math.min(100, s.d / s.goal * 100) : 0) + '%';
+    if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+    updateGoalHud();
     $('pause').textContent = paused ? 'Continuar' : 'Pausar';
     if (isYtBg() && videoId !== l.id) loadVideo(l.id, 120);
     step();
@@ -1834,15 +2745,36 @@ addEventListener('pagehide', saveRaceState);
 onbeforeunload = () => { if (on) saveRaceState(); };
 
 /* ============================================================
-   Intervals.icu config + boot
+   Intervals.icu config + Perfil + boot
    ============================================================ */
-$('ik').value = INTERVALS_KEY; $('ia').value = INTERVALS_ATHLETE;
-$('isave').onclick = () => {
-  localStorage.intervalsKey = $('ik').value.trim();
-  localStorage.intervalsAthlete = $('ia').value.trim() || '0';
-  $('st').textContent = 'Intervals.icu configurado.'; $('st').classList.remove('err');
-  flushIntervals();
+(() => {
+  const { key, athlete } = getIntervalsCreds();
+  $('ik').value = key;
+  $('ia').value = athlete;
+  if (key) setIntervalsStatus('Chave salva neste aparelho.', 'ok');
+})();
+$('isave').onclick = async () => {
+  const k = $('ik').value.trim();
+  const a = $('ia').value.trim() || '0';
+  try {
+    localStorage.intervalsKey = k;
+    localStorage.intervalsAthlete = a;
+  } catch {}
+  if (!k) {
+    setIntervalsStatus('Chave removida.', '');
+    hist();
+    return;
+  }
+  setIntervalsStatus('Testando conexão com Intervals.icu…', '');
+  const resAuth = await testIntervalsAuth(k, a);
+  setIntervalsStatus(resAuth.msg, resAuth.ok ? 'ok' : 'err');
+  hist();
+  if (resAuth.ok) flushIntervals();
 };
+['prof-w', 'prof-h', 'prof-a', 'prof-sex'].forEach(id => {
+  const el = $(id);
+  if (el) el.addEventListener('change', saveAthleteProfile);
+});
 
 let installEv;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('install').hidden = false; });
@@ -1852,7 +2784,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigat
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 try { $('ytkey').value = (localStorage.ytkey || '').trim(); } catch {}
 $('ytkey').onchange = () => { try { localStorage.ytkey = $('ytkey').value.trim(); } catch {} };
-function boot() { setLegs(); hist(); flushIntervals(); go(1); restoreRaceState(); resolveNames(); refreshPls(); }
+function boot() { loadProfileInputs(); setLegs(); hist(); flushIntervals(); go(1); restoreRaceState(); resolveNames(); refreshPls(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
@@ -1918,19 +2850,19 @@ document.getElementById('fs').onclick=()=>document.fullscreenElement?document.ex
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-/* Ordem dos HUDs na tela de prova (Corrida e Bike separados, incluindo Destaque/Velocidade) */
+/* Ordem dos HUDs na tela de prova (Corrida e Bike separados, incluindo Destaque/Velocidade e Calorias) */
 (() => {
   const DEFAULTS = {
-    run:  ['v', 'c', 'h', 'p', 'd', 't'],
-    bike: ['v', 'c', 'w', 'h', 'd', 't']
+    run:  ['v', 'c', 'h', 'p', 'd', 't', 'k'],
+    bike: ['v', 'c', 'w', 'h', 'd', 't', 'k']
   };
   const STORAGE_KEYS = {
     run:  'hudOrderRun',
     bike: 'hudOrderBike'
   };
   const HUD_LABELS = {
-    run:  { v: 'Velocidade (km/h)', c: 'Cadência (spm)', h: 'Batimentos (bpm)', p: 'Pace (/km)', d: 'Distância (km)', t: 'Tempo' },
-    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo' }
+    run:  { v: 'Velocidade (km/h)', c: 'Cadência (spm)', h: 'Batimentos (bpm)', p: 'Pace (/km)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias (kcal)' },
+    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias (kcal)' }
   };
   const HUD_PREVIEW = {
     run: {
@@ -1939,7 +2871,8 @@ if ('serviceWorker' in navigator) {
       h: { val: '158',  unit: 'bpm',  cls: 'hot' },
       p: { val: '4:48', unit: 'pace', cls: '' },
       d: { val: '5.00', unit: 'km',   cls: 'acc' },
-      t: { val: '24:00',unit: 'tempo',cls: 'acc' }
+      t: { val: '24:00',unit: 'tempo',cls: 'acc' },
+      k: { val: '320',  unit: 'kcal', cls: '' }
     },
     bike: {
       v: { val: '32.4', unit: 'km/h', cls: '' },
@@ -1947,7 +2880,8 @@ if ('serviceWorker' in navigator) {
       w: { val: '215',  unit: 'watts',cls: 'hot' },
       h: { val: '148',  unit: 'bpm',  cls: 'hot' },
       d: { val: '20.00',unit: 'km',   cls: 'acc' },
-      t: { val: '37:00',unit: 'tempo',cls: 'acc' }
+      t: { val: '37:00',unit: 'tempo',cls: 'acc' },
+      k: { val: '450',  unit: 'kcal', cls: '' }
     }
   };
   const bottom = document.querySelector('.hud-bottom');
@@ -1968,8 +2902,10 @@ if ('serviceWorker' in navigator) {
     const def = DEFAULTS[mode];
     try {
       const saved = JSON.parse(localStorage[STORAGE_KEYS[mode]]);
-      if (Array.isArray(saved) && saved.length === def.length &&
-          def.every(k => saved.includes(k))) {
+      if (window.PPTraining?.migrateHudOrder) {
+        return window.PPTraining.migrateHudOrder(saved, def);
+      }
+      if (Array.isArray(saved) && saved.length === def.length && def.every(k => saved.includes(k))) {
         return saved;
       }
     } catch {}
@@ -2091,15 +3027,35 @@ if ('serviceWorker' in navigator) {
   applyOrder(currentRaceMode());
   render();
 })();
-/* Presets de distância adaptados ao formato selecionado */
+/* Presets de distância (km) com opção de meta por tempo (convertida em minutos) */
 (() => {
   const ord = document.getElementById('order');
+  const gm = document.getElementById('goal-mode');
+  const gmHint = document.getElementById('goal-hint');
+  const tr = document.getElementById('trun');
+  const tr2 = document.getElementById('trun2');
+  const trw = document.getElementById('trun-wrap');
+  const tbw = document.getElementById('tbike-wrap');
+  const tr2w = document.getElementById('trun2-wrap');
+  const tb = document.getElementById('tbike');
   const gr = document.getElementById('grun');
   const gr2 = document.getElementById('grun2');
+  const grw = document.getElementById('grun-wrap');
+  const gbw = document.getElementById('gbike-wrap');
   const gr2w = document.getElementById('grun2-wrap');
   const gb = document.getElementById('gbike');
   const box = document.querySelector('.goal-presets');
-  if (!gr || !gb || !box) return;
+  if (!gr || !gb || !tr || !tb || !box) return;
+
+  // Ritmos de referência para converter distâncias em minutos (corrida 5:00/km, bike 30 km/h)
+  const RUN_MIN_PER_KM = 5;
+  const BIKE_MIN_PER_KM = 2;
+  const kmToMin = (km, factor) => (km > 0 ? Math.max(1, Math.round(km * factor)) : 0);
+  const minToKm = (min, factor, step) => {
+    if (!(min > 0)) return 0;
+    return Math.round((min / factor) / step) * step;
+  };
+  const fmtKm = v => String(v).replace('.', ',');
 
   const PRESETS = {
     'run,bike,run': [
@@ -2131,61 +3087,94 @@ if ('serviceWorker' in navigator) {
       { label: '3 km', r: 3, b: 0, r2: 0 },
       { label: '5 km', r: 5, b: 0, r2: 0 },
       { label: '10 km', r: 10, b: 0, r2: 0 },
-      { label: 'Meia Maratona', r: 21.1, b: 0, r2: 0 },
-      { label: 'Maratona', r: 42.2, b: 0, r2: 0 }
+      { label: '15 km', r: 15, b: 0, r2: 0 },
+      { label: 'Meia maratona', r: 21.1, b: 0, r2: 0 }
     ],
     'bike': [
       { label: 'Sem meta', sub: 'Termine quando quiser', r: 0, b: 0, r2: 0, none: true },
       { label: '10 km', r: 0, b: 10, r2: 0 },
       { label: '20 km', r: 0, b: 20, r2: 0 },
       { label: '40 km', r: 0, b: 40, r2: 0 },
-      { label: '90 km', r: 0, b: 90, r2: 0 },
-      { label: '180 km', r: 0, b: 180, r2: 0 }
+      { label: '60 km', r: 0, b: 60, r2: 0 },
+      { label: '90 km', r: 0, b: 90, r2: 0 }
     ]
   };
 
-  const fmtKm = n => String(n).replace('.', ',');
+  const toMin = v => (window.PPTraining ? window.PPTraining.parseDuration(v) / 60 : (parseFloat(String(v).replace(',', '.')) || 0));
+  const getMode = () => (gm && gm.value === 'time' ? 'time' : 'distance');
+  const hasTwoRuns = () => (ord ? ord.value.split(',').filter(k => k === 'run').length >= 2 : true);
+
+  function presetValues(p, mode) {
+    if (mode === 'time') {
+      return { r: kmToMin(p.r, RUN_MIN_PER_KM), b: kmToMin(p.b, BIKE_MIN_PER_KM), r2: kmToMin(p.r2, RUN_MIN_PER_KM) };
+    }
+    return { r: p.r, b: p.b, r2: p.r2 };
+  }
+
+  function findMatchingPresetByTime(rm, bm, r2m) {
+    const mode = ord ? ord.value : 'run,bike,run';
+    const items = PRESETS[mode] || PRESETS['run,bike,run'];
+    const two = hasTwoRuns();
+    return items.find(p => {
+      const v = presetValues(p, 'time');
+      return Math.abs(v.r - rm) < 0.05 && Math.abs(v.b - bm) < 0.05 && (!two || Math.abs(v.r2 - r2m) < 0.05);
+    }) || null;
+  }
 
   function sync() {
-    const r = parseFloat(gr.value) || 0;
-    const b = parseFloat(gb.value) || 0;
-    const r2 = gr2 ? (parseFloat(gr2.value) || 0) : 0;
+    const isTime = getMode() === 'time';
+    const two = hasTwoRuns();
+    const r = isTime ? toMin(tr.value) : (parseFloat(gr.value) || 0);
+    const b = isTime ? toMin(tb.value) : (parseFloat(gb.value) || 0);
+    const r2 = isTime ? (tr2 ? toMin(tr2.value) : 0) : (gr2 ? (parseFloat(gr2.value) || 0) : 0);
     box.querySelectorAll('.goal-preset').forEach(btn => {
-      const mr = parseFloat(btn.dataset.run) === r;
-      const mb = parseFloat(btn.dataset.bike) === b;
-      const mr2 = !gr2w || gr2w.hidden || parseFloat(btn.dataset.run2) === r2;
-      btn.classList.toggle('active', mr && mb && mr2);
+      const vr = parseFloat(btn.dataset.valR) || 0;
+      const vb = parseFloat(btn.dataset.valB) || 0;
+      const vr2 = parseFloat(btn.dataset.valR2) || 0;
+      const match = Math.abs(vr - r) < 0.05 && Math.abs(vb - b) < 0.05 && (!two || Math.abs(vr2 - r2) < 0.05);
+      btn.classList.toggle('active', match);
     });
   }
 
   function renderPresets() {
-    const mode = ord ? ord.value : 'run,bike,run';
-    const items = PRESETS[mode] || PRESETS['run,bike,run'];
+    const raceMode = ord ? ord.value : 'run,bike,run';
+    const isTime = getMode() === 'time';
+    const unit = isTime ? 'min' : 'km';
+    const fmtVal = v => (isTime ? String(v) : fmtKm(v));
+    const items = PRESETS[raceMode] || PRESETS['run,bike,run'];
     box.innerHTML = '';
     items.forEach(p => {
+      const vals = presetValues(p, isTime ? 'time' : 'distance');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'goal-preset' + (p.none ? ' none' : '');
-      btn.dataset.run = p.r;
-      btn.dataset.bike = p.b;
-      btn.dataset.run2 = p.r2;
+      btn.dataset.valR = vals.r;
+      btn.dataset.valB = vals.b;
+      btn.dataset.valR2 = vals.r2;
       if (p.none) {
         btn.innerHTML = `<strong>${p.label}</strong><span class="sub">${p.sub}</span>`;
-      } else if (mode === 'run') {
-        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} km</span>`;
-      } else if (mode === 'bike') {
-        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="b"></i>${fmtKm(p.b)} km</span>`;
-      } else if (mode === 'run,bike,run') {
-        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} / <i class="b"></i>${fmtKm(p.b)} / <i class="r"></i>${fmtKm(p.r2)} km</span>`;
-      } else if (mode === 'bike,run') {
-        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="b"></i>${fmtKm(p.b)} / <i class="r"></i>${fmtKm(p.r)} km</span>`;
       } else {
-        btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtKm(p.r)} / <i class="b"></i>${fmtKm(p.b)} km</span>`;
+        const title = (raceMode === 'run' || raceMode === 'bike') ? `${fmtVal(raceMode === 'run' ? vals.r : vals.b)} ${unit}` : p.label;
+        const label = (raceMode === 'run' && p.label === 'Meia maratona') ? p.label : title;
+        if (raceMode === 'run') {
+          btn.innerHTML = `<strong>${label}</strong><span class="d"><i class="r"></i>${fmtVal(vals.r)} ${unit}${isTime ? ` · ${fmtKm(p.r)} km` : ''}</span>`;
+        } else if (raceMode === 'bike') {
+          btn.innerHTML = `<strong>${label}</strong><span class="d"><i class="b"></i>${fmtVal(vals.b)} ${unit}${isTime ? ` · ${fmtKm(p.b)} km` : ''}</span>`;
+        } else if (raceMode === 'run,bike,run') {
+          btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtVal(vals.r)} / <i class="b"></i>${fmtVal(vals.b)} / <i class="r"></i>${fmtVal(vals.r2)} ${unit}</span>`;
+        } else if (raceMode === 'bike,run') {
+          btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="b"></i>${fmtVal(vals.b)} / <i class="r"></i>${fmtVal(vals.r)} ${unit}</span>`;
+        } else {
+          btn.innerHTML = `<strong>${p.label}</strong><span class="d"><i class="r"></i>${fmtVal(vals.r)} / <i class="b"></i>${fmtVal(vals.b)} ${unit}</span>`;
+        }
       }
       btn.onclick = () => {
         gr.value = p.r;
         gb.value = p.b;
         if (gr2) gr2.value = p.r2;
+        tr.value = kmToMin(p.r, RUN_MIN_PER_KM);
+        tb.value = kmToMin(p.b, BIKE_MIN_PER_KM);
+        if (tr2) tr2.value = kmToMin(p.r2, RUN_MIN_PER_KM);
         sync();
       };
       box.appendChild(btn);
@@ -2193,18 +3182,66 @@ if ('serviceWorker' in navigator) {
     sync();
   }
 
+  function applyGoalModeUI(convertValues) {
+    const isTime = getMode() === 'time';
+    const two = hasTwoRuns();
+    if (convertValues) {
+      if (isTime) {
+        tr.value = kmToMin(parseFloat(gr.value) || 0, RUN_MIN_PER_KM);
+        tb.value = kmToMin(parseFloat(gb.value) || 0, BIKE_MIN_PER_KM);
+        if (tr2 && gr2) tr2.value = kmToMin(parseFloat(gr2.value) || 0, RUN_MIN_PER_KM);
+      } else {
+        const match = findMatchingPresetByTime(toMin(tr.value), toMin(tb.value), tr2 ? toMin(tr2.value) : 0);
+        if (match) {
+          gr.value = match.r;
+          gb.value = match.b;
+          if (gr2) gr2.value = match.r2;
+        } else {
+          gr.value = minToKm(toMin(tr.value), RUN_MIN_PER_KM, 0.5);
+          gb.value = minToKm(toMin(tb.value), BIKE_MIN_PER_KM, 1);
+          if (gr2 && tr2) gr2.value = minToKm(toMin(tr2.value), RUN_MIN_PER_KM, 0.5);
+        }
+      }
+    }
+    if (grw) grw.hidden = isTime;
+    if (gbw) gbw.hidden = isTime;
+    if (gr2w) gr2w.hidden = isTime || !two;
+    if (trw) trw.hidden = !isTime;
+    if (tbw) tbw.hidden = !isTime;
+    if (tr2w) tr2w.hidden = !isTime || !two;
+    document.querySelectorAll('#goal-mode-pills .order-pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.goalMode === (isTime ? 'time' : 'distance'));
+    });
+    if (gmHint) {
+      gmHint.innerHTML = isTime
+        ? 'Meta 0 = sem meta (termine quando quiser). Aceita minutos (<code>25</code>, <code>12.5</code>) ou <code>mm:ss</code> (<code>25:00</code>). Conversão das distâncias: corrida 5:00/km · bike 30 km/h.'
+        : 'Meta 0 = sem meta (termine quando quiser). Use km ou alterne para <strong>Tempo (min)</strong> para converter as distâncias em minutos.';
+    }
+    renderPresets();
+  }
+
+  document.querySelectorAll('#goal-mode-pills .order-pill').forEach(p => {
+    p.onclick = () => {
+      if (!gm) return;
+      const next = p.dataset.goalMode === 'time' ? 'time' : 'distance';
+      if (gm.value === next) return;
+      gm.value = next;
+      try { localStorage.goalMode = next; } catch {}
+      applyGoalModeUI(true);
+    };
+  });
+
+  if (gm) gm.addEventListener('sync-ui', () => applyGoalModeUI(false));
+
   const syncOrder = () => {
-    if (!ord || !gr2w) return;
-    const parts = ord.value.split(',');
-    const twoRuns = parts.filter(k => k === 'run').length >= 2;
-    gr2w.hidden = !twoRuns;
-    document.querySelectorAll('.order-pill').forEach(p => {
+    if (!ord) return;
+    document.querySelectorAll('#order-pills .order-pill').forEach(p => {
       p.classList.toggle('active', p.dataset.order === ord.value);
     });
-    renderPresets();
+    applyGoalModeUI(false);
   };
 
-  document.querySelectorAll('.order-pill').forEach(p => {
+  document.querySelectorAll('#order-pills .order-pill').forEach(p => {
     p.onclick = () => {
       if (!ord) return;
       ord.value = p.dataset.order;
@@ -2216,6 +3253,16 @@ if ('serviceWorker' in navigator) {
   gr.addEventListener('input', sync);
   gb.addEventListener('input', sync);
   if (gr2) gr2.addEventListener('input', sync);
+  tr.addEventListener('input', sync);
+  tb.addEventListener('input', sync);
+  if (tr2) tr2.addEventListener('input', sync);
+
+  // Restaura preferência salva (padrão: distância em km)
+  try {
+    if (gm && (localStorage.goalMode === 'time' || localStorage.goalMode === 'distance')) {
+      gm.value = localStorage.goalMode;
+    }
+  } catch {}
   syncOrder();
 })();
 /* Toggle para mostrar/ocultar botão Terminar etapa na prova */
@@ -2240,19 +3287,20 @@ if ('serviceWorker' in navigator) {
 })();
 /* Estrada 3D progressiva em 4 camadas (streaming, biomas, marcos, Fog of War) */
 </script>
-<script src="world-textures.js?v=41"></script>
-<script src="world-biomes.js?v=41"></script>
-<script src="world-props.js?v=41"></script>
-<script src="world-streaming.js?v=41"></script>
-<script src="world-cyclist.js?v=41"></script>
-<script src="world-avatar-look.js?v=41"></script>
+<script src="training-metrics.js?v=48"></script>
+<script src="world-textures.js?v=48"></script>
+<script src="world-biomes.js?v=48"></script>
+<script src="world-props.js?v=48"></script>
+<script src="world-streaming.js?v=48"></script>
+<script src="world-cyclist.js?v=48"></script>
+<script src="world-avatar-look.js?v=48"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" crossorigin="anonymous"></script>
-<script src="map3d.js?v=41"></script>
+<script src="map3d.js?v=48"></script>
 <script>
 /* Mostrar/ocultar o painel do simulador durante a prova */
 (() => {

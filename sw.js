@@ -1,5 +1,5 @@
-const CACHE = 'powerpace-v41';
-const SHELL = ['./', './index.html', './manifest.json', './powerpace.png', './powerpace.svg', './world-textures.js', './world-biomes.js', './world-props.js', './world-streaming.js', './world-cyclist.js', './world-avatar-look.js', './map3d.js'];
+const CACHE = 'powerpace-v48';
+const SHELL = ['./', './index.html', './manifest.json', './powerpace.png', './powerpace.svg', './training-metrics.js', './world-textures.js', './world-biomes.js', './world-props.js', './world-streaming.js', './world-cyclist.js', './world-avatar-look.js', './map3d.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

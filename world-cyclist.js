@@ -123,18 +123,19 @@
    * Cria bicicleta road completa alinhada no espaço local de botRoot:
    * +Z = frente, +Y = cima, +X = esquerda, pneus apoiados exatamente em y = 0.
    */
-  function createRoadBike() {
+  function createRoadBike(opts) {
+    const o = opts || {};
     const group = new THREE.Group();
     group.visible = false;
 
     const mats = {
-      frame: srgbMat({ color: 0x1a2028, roughness: 0.32, metalness: 0.48 }),
-      accent: srgbMat({ color: 0xc6f02b, roughness: 0.28, metalness: 0.22 }),
+      frame: srgbMat({ color: o.frameColor !== undefined ? o.frameColor : 0x1a2028, roughness: 0.32, metalness: 0.48 }),
+      accent: srgbMat({ color: o.accent !== undefined ? o.accent : 0xc6f02b, roughness: 0.28, metalness: 0.22 }),
       metal: srgbMat({ color: 0xaab4c0, roughness: 0.24, metalness: 0.86 }),
       rubber: srgbMat({ color: 0x14171b, roughness: 0.88, metalness: 0.04 }),
       rim: srgbMat({ color: 0x252b34, roughness: 0.36, metalness: 0.62 }),
       saddle: srgbMat({ color: 0x181b20, roughness: 0.72, metalness: 0.08 }),
-      bottle: srgbMat({ color: 0x2fd4c4, roughness: 0.42, metalness: 0.1 }),
+      bottle: srgbMat({ color: o.bottle !== undefined ? o.bottle : 0x2fd4c4, roughness: 0.42, metalness: 0.1 }),
       tailLight: srgbMat({ color: 0xff2b3c, emissive: 0xff2030, emissiveIntensity: 1.5, roughness: 0.2 })
     };
 

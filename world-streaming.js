@@ -98,255 +98,9 @@
     return out;
   }
 
-  /* ---------- Construtores de Marcos (Landmarks) ---------- */
-  function createTowerLandmark() {
-    const g = new THREE.Group();
-    const concrete = srgbMat({ color: 0xcfd3d8, roughness: 0.80, metalness: 0.08 });
-    const steel = srgbMat({ color: 0x3b424c, roughness: 0.35, metalness: 0.78 });
-    const glass = srgbMat({ color: 0x5c9ecc, roughness: 0.14, metalness: 0.58, transparent: true, opacity: 0.82 });
-    const beacon = srgbMat({ color: 0xc6f02b, emissive: 0xc6f02b, emissiveIntensity: 0.9, roughness: 0.3 });
+  /* Construtores de marcos residem exclusivamente em window.PPWorldProps */
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(7, 9, 6, 12), concrete);
-    base.position.y = 3; g.add(base);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, 44, 14), concrete);
-    shaft.position.y = 26; g.add(shaft);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 40, 3.4), steel);
-      fin.position.set(Math.cos(a) * 3.1, 24, Math.sin(a) * 3.1);
-      fin.rotation.y = -a;
-      g.add(fin);
-    }
-    const deck = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 6.2, 3.6, 18), steel);
-    deck.position.y = 48; g.add(deck);
-    const cabin = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 4.8, 18), glass);
-    cabin.position.y = 52; g.add(cabin);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 4.5, 18), steel);
-    roof.position.y = 56.6; g.add(roof);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.45, 14, 8), steel);
-    spire.position.y = 65; g.add(spire);
-    const topLight = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 12), beacon);
-    topLight.position.y = 72; g.add(topLight);
-    g.userData.beaconMat = beacon;
-    return g;
-  }
-
-  function createPortalLandmark(texLib, title, sub, accentHex) {
-    const g = new THREE.Group();
-    const stone = srgbMat({ color: 0x7b7872, map: texLib.rock, bumpMap: texLib.rockBump, bumpScale: 0.08, roughness: 0.9, metalness: 0.04 });
-    const timber = srgbMat({ color: 0x725036, map: texLib.bark, roughness: 0.85 });
-    const trim = srgbMat({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.35, roughness: 0.35 });
-
-    [-7.6, 7.6].forEach(x => {
-      const ped = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 3.6), stone);
-      ped.position.set(x, 1.6, 0); g.add(ped);
-      const col = new THREE.Mesh(new THREE.BoxGeometry(2.0, 12.5, 2.2), stone);
-      col.position.set(x, 9.2, 0); g.add(col);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.2, 2.9), timber);
-      cap.position.set(x, 15.6, 0); g.add(cap);
-    });
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(19.8, 2.0, 2.6), timber);
-    beam.position.y = 14.5; g.add(beam);
-    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(21.8, 1.2, 3.4), stone);
-    upperBeam.position.y = 16.4; g.add(upperBeam);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.35, 2.8), trim);
-    strip.position.y = 13.4; g.add(strip);
-
-    const signMat = new THREE.MeshBasicMaterial({ map: texLib.buildKmBannerTex(title, sub, true) });
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 3.0), signMat);
-    sign.position.set(0, 14.5, 1.38); g.add(sign);
-    const signBack = sign.clone();
-    signBack.position.z = -1.38; signBack.rotation.y = Math.PI; g.add(signBack);
-    g.userData.beaconMat = trim;
-    return g;
-  }
-
-  function createViaductLandmark() {
-    const g = new THREE.Group();
-    const concrete = srgbMat({ color: 0x8b9096, roughness: 0.85, metalness: 0.05 });
-    const steel = srgbMat({ color: 0x3b444f, roughness: 0.38, metalness: 0.7 });
-    const glow = srgbMat({ color: 0x34d399, emissive: 0x34d399, emissiveIntensity: 0.45 });
-
-    [-9.2, 9.2].forEach(x => {
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.2, 36, 3.2), concrete);
-      pylon.position.set(x, 6, 0); g.add(pylon);
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(1.2, 24, 1.2), steel);
-      brace.position.set(x, 12, 3.2);
-      brace.rotation.x = 0.25; g.add(brace);
-    });
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.85, 8, 28, Math.PI), steel);
-    arch.position.set(0, 13.5, 0); g.add(arch);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(22.5, 1.4, 3.4), concrete);
-    deck.position.set(0, 19.5, 0); g.add(deck);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.35, 3.6), glow);
-    rail.position.set(0, 20.4, 0); g.add(rail);
-    g.userData.beaconMat = glow;
-    return g;
-  }
-
-  function createCoastArchLandmark(texLib) {
-    const g = new THREE.Group();
-    const white = srgbMat({ color: 0xeaf0f5, roughness: 0.36, metalness: 0.25 });
-    const steel = srgbMat({ color: 0x2c4b68, roughness: 0.32, metalness: 0.78 });
-    const glow = srgbMat({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.65 });
-
-    const archOuter = new THREE.Mesh(new THREE.TorusGeometry(14.5, 1.1, 10, 36, Math.PI), white);
-    g.add(archOuter);
-    const archInner = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.45, 8, 32, Math.PI), steel);
-    g.add(archInner);
-    for (let i = -3; i <= 3; i++) {
-      const x = i * 3.1;
-      const h = Math.sqrt(Math.max(0, 14.5 * 14.5 - x * x));
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, Math.max(0.5, h - 10.5), 6), steel);
-      cable.position.set(x, 10.5 + (h - 10.5) * 0.5, 0);
-      g.add(cable);
-    }
-    const signMat = new THREE.MeshBasicMaterial({ map: texLib.buildKmBannerTex('LITORAL', 'MIRANTE DO ATLÂNTICO', false), side: THREE.DoubleSide });
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 2.8), signMat);
-    sign.position.set(0, 13.8, 1.25); g.add(sign);
-    const beacon = new THREE.Mesh(new THREE.BoxGeometry(16, 0.32, 0.8), glow);
-    beacon.position.set(0, 12.2, 0); g.add(beacon);
-    g.userData.beaconMat = glow;
-    return g;
-  }
-
-  function createFinishLighthouseLandmark(texLib) {
-    const g = new THREE.Group();
-    const white = srgbMat({ color: 0xf1f3f5, roughness: 0.54 });
-    const red = srgbMat({ color: 0xc93b32, roughness: 0.52 });
-    const dark = srgbMat({ color: 0x1e242c, roughness: 0.35, metalness: 0.72 });
-    const glow = srgbMat({ color: 0xc6f02b, emissive: 0xc6f02b, emissiveIntensity: 1.0 });
-
-    [-7.5, 7.5].forEach(x => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, 11, 2.2), dark);
-      p.position.set(x, 5.5, 0); g.add(p);
-    });
-    const crossbar = new THREE.Mesh(new THREE.BoxGeometry(17.5, 2.6, 2.5), dark);
-    crossbar.position.set(0, 11.2, 0); g.add(crossbar);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.45, 2.7), glow);
-    strip.position.set(0, 9.9, 0); g.add(strip);
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(11.5, 3.0),
-      new THREE.MeshBasicMaterial({ map: texLib.buildKmBannerTex('CHEGADA 10 KM', 'VOLTA COMPLETA · PARABÉNS', true), side: THREE.DoubleSide })
-    );
-    sign.position.set(0, 11.2, 1.32); g.add(sign);
-
-    const lx = 21;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5.5, 6, 12), white);
-    base.position.set(lx, 3, -6); g.add(base);
-    for (let i = 0; i < 4; i++) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(3.8 - i * 0.4, 4.2 - i * 0.4, 7, 12), i % 2 === 0 ? red : white);
-      band.position.set(lx, 9.5 + i * 7, -6); g.add(band);
-    }
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 4.2, 12), glow);
-    lantern.position.set(lx, 36.2, -6); g.add(lantern);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.6, 12), red);
-    cap.position.set(lx, 40, -6); g.add(cap);
-    g.userData.beaconMat = glow;
-    return g;
-  }
-
-  /* ---------- Fantasma / Pacer articulado leve ---------- */
-  function createGhostAvatar(colorHex, labelText) {
-    const g = new THREE.Group();
-    const mat = srgbMat({
-      color: colorHex,
-      emissive: colorHex,
-      emissiveIntensity: 0.65,
-      roughness: 0.28,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.56
-    });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.62, 10), mat);
-    torso.position.y = 1.15; g.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), mat);
-    head.position.y = 1.62; g.add(head);
-
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.05, 0.76, 8), mat);
-    legL.position.set(-0.1, 0.44, 0); g.add(legL);
-    const legR = legL.clone();
-    legR.position.set(0.1, 0.44, 0); g.add(legR);
-
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.56, 8), mat);
-    armL.position.set(-0.24, 1.12, 0); g.add(armL);
-    const armR = armL.clone();
-    armR.position.set(0.24, 1.12, 0); g.add(armR);
-
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(10,12,15,0.78)';
-    ctx.fillRect(10, 8, 236, 48);
-    ctx.strokeStyle = '#' + colorHex.toString(16).padStart(6, '0');
-    ctx.lineWidth = 4;
-    ctx.strokeRect(10, 8, 236, 48);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 28px Barlow Condensed, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, 128, 33);
-    const tagTex = new THREE.CanvasTexture(c);
-    tagTex.encoding = THREE.sRGBEncoding;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthWrite: false }));
-    sprite.scale.set(1.6, 0.4, 1);
-    sprite.position.y = 2.15;
-    g.add(sprite);
-
-    const bike = new THREE.Group();
-    const wGeo = new THREE.TorusGeometry(0.32, 0.032, 6, 18);
-    const wRear = new THREE.Mesh(wGeo, mat);
-    wRear.rotation.y = Math.PI * 0.5; wRear.position.set(0, 0.34, -0.50); bike.add(wRear);
-    const wFront = new THREE.Mesh(wGeo, mat);
-    wFront.rotation.y = Math.PI * 0.5; wFront.position.set(0, 0.34, 0.50); bike.add(wFront);
-    const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.96), mat);
-    frameBar.position.set(0, 0.72, 0.02); bike.add(frameBar);
-    const postBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.56, 0.06), mat);
-    postBar.position.set(0, 0.62, -0.22); bike.add(postBar);
-    bike.visible = false;
-    g.add(bike);
-
-    g.userData = { torso, head, legL, legR, armL, armR, bike, mat, tagTex };
-    return g;
-  }
-
-  function animateGhost(ghost, timeSec, speedMs, isBike) {
-    if (!ghost || !ghost.visible) return;
-    const u = ghost.userData;
-    if (isBike) {
-      if (u.bike) u.bike.visible = true;
-      const cadPhase = timeSec * Math.max(5.5, Math.min(11.0, speedMs * 1.05));
-      u.torso.position.set(0, 1.12, -0.04);
-      u.torso.rotation.x = 0.58;
-      u.head.position.set(0, 1.48, 0.19);
-      u.armL.position.set(-0.21, 1.08, 0.18);
-      u.armR.position.set(0.21, 1.08, 0.18);
-      u.armL.rotation.x = -0.92;
-      u.armR.rotation.x = -0.92;
-      const sL = Math.sin(cadPhase), cL = Math.cos(cadPhase);
-      u.legL.position.set(-0.1, 0.56 + cL * 0.08, -0.08 + sL * 0.08);
-      u.legR.position.set(0.1, 0.56 - cL * 0.08, -0.08 - sL * 0.08);
-      u.legL.rotation.x = -0.58 + cL * 0.32;
-      u.legR.rotation.x = -0.58 - cL * 0.32;
-      return;
-    }
-    if (u.bike) u.bike.visible = false;
-    u.torso.position.set(0, 1.15, 0);
-    u.torso.rotation.x = 0;
-    u.head.position.set(0, 1.62, 0);
-    u.armL.position.set(-0.24, 1.12, 0);
-    u.armR.position.set(0.24, 1.12, 0);
-    u.legL.position.set(-0.1, 0.44, 0);
-    u.legR.position.set(0.1, 0.44, 0);
-    const freq = Math.max(2.0, Math.min(4.2, speedMs * 0.9));
-    const amp = Math.min(0.65, 0.25 + speedMs * 0.08);
-    const ph = Math.sin(timeSec * freq * 2.0);
-    u.legL.rotation.x = ph * amp;
-    u.legR.rotation.x = -ph * amp;
-    u.armL.rotation.x = -ph * amp * 0.7;
-    u.armR.rotation.x = ph * amp * 0.7;
-    ghost.position.y += Math.abs(ph) * 0.05;
-  }
+  /* Pacers/rivais agora usam clones reais do personagem principal (gerenciados em map3d.js) */
 
   /* ---------- Criação do Engine de Streaming ---------- */
   function createWorld(scene, texLib) {
@@ -1305,11 +1059,12 @@
       brokenBranch: makePool(gBrokenBranch, mats.brokenBranch, MAX.brokenBranch, true, true)
     };
 
-    /* ---- 5. Marcos (Landmarks) via window.PPWorldProps ---- */
+    /* ---- 5. Marcos (Landmarks) e Portais de Transição via window.PPWorldProps ---- */
     const landmarkMeshes = B.LANDMARKS.map(lm => {
       let mesh;
       if (lm.type === 'tower') mesh = P.createTowerLandmark(mats);
-      else if (lm.type === 'portal') mesh = P.createPortalLandmark(mats, 'SERRA / FLORESTA', 'SUBIDA · KM 3', 0x34d399);
+      else if (lm.type === 'transition') mesh = P.createTransitionPortal(mats, lm.fromLabel, lm.toLabel, lm.accent, lm.theme);
+      else if (lm.type === 'portal') mesh = P.createPortalLandmark(mats, 'SERRA / FLORESTA', 'MIRANTE DA SERRA', 0x34d399);
       else if (lm.type === 'viaduct') mesh = P.createViaductLandmark(mats);
       else if (lm.type === 'arch') mesh = P.createCoastArchLandmark(mats);
       else mesh = P.createFinishLighthouseLandmark(mats);
@@ -1322,53 +1077,70 @@
     const gantryPool = [];
     for (let i = 0; i < 3; i++) {
       const gg = new THREE.Group();
-      const trussMat = srgbMat({ color: 0x1e2228, roughness: 0.35, metalness: 0.85 });
-      const accentMat = srgbMat({ color: 0x38bdf8, roughness: 0.3, metalness: 0.5 });
+      const trussMat = srgbMat({ color: 0x1a1f25, roughness: 0.34, metalness: 0.85 });
+      const footingMat = srgbMat({ color: 0x8a9096, roughness: 0.90, metalness: 0.04 });
+      const accentMat = srgbMat({ color: 0x38bdf8, roughness: 0.28, metalness: 0.45 });
       const glowMat = srgbMat({ color: 0xc6f02b, emissive: 0xc6f02b, emissiveIntensity: 0.85, roughness: 0.2 });
 
-      // Pylons laterais em treliça estrutural
-      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.6, 0.55), trussMat);
-      pL.position.set(-6.2, 3.3, 0); gg.add(pL);
-      const pR = pL.clone();
-      pR.position.x = 6.2; gg.add(pR);
+      // Sapatas de concreto + pylons laterais em treliça
+      [-6.5, 6.5].forEach(x => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 1.45), footingMat);
+        foot.position.set(x, 0.36, 0); gg.add(foot);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.62, 6.9, 0.62), trussMat);
+        p.position.set(x, 3.6, 0); gg.add(p);
+        const acc = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.3, 0.22), accentMat);
+        acc.position.set(x + (x < 0 ? 0.31 : -0.31), 3.6, 0.24); gg.add(acc);
+        // Refletor lateral
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.36), glowMat);
+        lamp.position.set(x, 7.15, 0.32); gg.add(lamp);
+      });
 
-      // Detalhe estético embutido nos pylons
-      const accentL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 6.2, 0.18), accentMat);
-      accentL.position.set(-5.92, 3.3, 0.22); gg.add(accentL);
-      const accentR = accentL.clone();
-      accentR.position.x = 5.92; gg.add(accentR);
+      // Trave superior + contraventamento diagonal
+      const barTop = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.38, 0.82), trussMat);
+      barTop.position.set(0, 7.35, 0); gg.add(barTop);
+      const barBot = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.38, 0.82), trussMat);
+      barBot.position.set(0, 5.95, 0); gg.add(barBot);
+      for (let d = -5; d <= 5; d += 2) {
+        const diag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.65, 0.14), trussMat);
+        diag.position.set(d, 6.65, 0.36);
+        diag.rotation.z = (d % 4 === 0) ? 0.58 : -0.58;
+        gg.add(diag);
+      }
 
-      // Trave superior robusta do pórtico
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(13.0, 1.45, 0.65), trussMat);
-      bar.position.set(0, 6.5, 0); gg.add(bar);
+      // Faixas LED superior e inferior
+      const stripTop = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.18, 0.90), glowMat);
+      stripTop.position.set(0, 7.56, 0); gg.add(stripTop);
+      const stripBot = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.18, 0.90), glowMat);
+      stripBot.position.set(0, 5.74, 0); gg.add(stripBot);
 
-      // Faixas LED superior e inferior na trave
-      const stripTop = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.18, 0.72), glowMat);
-      stripTop.position.set(0, 7.15, 0); gg.add(stripTop);
-      const stripBot = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.18, 0.72), glowMat);
-      stripBot.position.set(0, 5.85, 0); gg.add(stripBot);
-
-      // Painel de quilometragem central com moldura
-      const frameBg = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.45, 0.12), trussMat);
-      frameBg.position.set(0, 6.5, 0.32); gg.add(frameBg);
+      // Painel central frente e verso com moldura metálica
+      const frameBg = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.08, 0.28), trussMat);
+      frameBg.position.set(0, 6.65, 0); gg.add(frameBg);
 
       const signMat = new THREE.MeshBasicMaterial({ map: texLib.buildKmBannerTex('KM 1', '', false), side: THREE.DoubleSide });
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.25), signMat);
-      sign.position.set(0, 6.5, 0.40); gg.add(sign);
+      const signFront = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.88), signMat);
+      signFront.position.set(0, 6.65, 0.20); gg.add(signFront);
+      const signBack = signFront.clone();
+      signBack.position.z = -0.20; signBack.rotation.y = Math.PI; gg.add(signBack);
 
-      gg.userData = { signMat, glowMat, kmLabel: -1 };
+      gg.userData = { signMat, glowMat, accentMat, kmLabel: -1, lastMajor: false };
       gg.visible = false;
       group.add(gg);
       gantryPool.push(gg);
     }
 
-    /* ---- 7. Fantasmas (PR + Pacer) ---- */
-    const prGhost = createGhostAvatar(0x38bdf8, 'PR');
-    const pacerGhost = createGhostAvatar(0xf59e0b, 'PACER');
-    prGhost.visible = false;
-    pacerGhost.visible = false;
-    group.add(prGhost);
-    group.add(pacerGhost);
+    /* ---- 6b. Portões dinâmicos de Largada e Chegada + faixas checkered ---- */
+    const startGate = P.createStartFinishGate('start', 0xc6f02b);
+    const finishGate = P.createStartFinishGate('finish', 0xfacc15);
+    const startStrip = P.createCheckerStrip(8.8);
+    const finishStrip = P.createCheckerStrip(8.8);
+    startGate.visible = false;
+    finishGate.visible = false;
+    startStrip.visible = false;
+    finishStrip.visible = false;
+    group.add(startGate, finishGate, startStrip, finishStrip);
+
+    /* ---- 7. Sombra de contato do atleta principal ---- */
 
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(1.3, 1.3),
@@ -2046,7 +1818,7 @@
       };
     }
 
-    function updateStreaming(sDist, choicesMap, timeSec, atmos, ghostState, pulseAge) {
+    function updateStreaming(sDist, choicesMap, timeSec, atmos, ghostState, pulseAge, stageInfo) {
       skyUniforms.uZenithColor.value.copy(atmos.sky);
       skyUniforms.uHorizonColor.value.copy(atmos.fog);
       skyUniforms.uSunDir.value.copy(atmos.sunPos).normalize();
@@ -2581,14 +2353,25 @@
           gg.visible = true;
           if (gg.userData.kmLabel !== km) {
             const isMajor = (km % 5 === 0);
+            const bPrim = B.getBiomeBlend(km * 1000).primary;
+            const bName = bPrim.name.toUpperCase();
+            const accentHex = isMajor ? '#facc15' : (bPrim.accent || '#38bdf8');
+            const accentNum = parseInt(accentHex.replace('#', ''), 16);
             const oldMap = gg.userData.signMat.map;
-            const bName = B.getBiomeBlend(km * 1000).primary.name.toUpperCase();
-            gg.userData.signMat.map = texLib.buildKmBannerTex(`KM ${km}`, isMajor ? `MARCO DE ${km} KM · ${bName}` : bName, isMajor);
+            gg.userData.signMat.map = texLib.buildKmBannerTex(
+              `KM ${km}`,
+              isMajor ? `MARCO ${km} KM · ${bName}` : bName,
+              isMajor,
+              { biomeId: bPrim.id, accent: accentHex }
+            );
             gg.userData.signMat.needsUpdate = true;
-            if (oldMap && oldMap.dispose) oldMap.dispose();
-            gg.userData.glowMat.color.setHex(isMajor ? 0xc6f02b : 0x38bdf8).convertSRGBToLinear();
-            gg.userData.glowMat.emissive.setHex(isMajor ? 0xc6f02b : 0x38bdf8).convertSRGBToLinear();
+            if (oldMap && oldMap.dispose && !(oldMap.userData && oldMap.userData._ppCached)) oldMap.dispose();
+            gg.userData.glowMat.color.setHex(accentNum).convertSRGBToLinear();
+            gg.userData.glowMat.emissive.setHex(accentNum).convertSRGBToLinear();
+            gg.userData.accentMat.color.setHex(accentNum).convertSRGBToLinear();
+            gg.scale.setScalar(isMajor ? 1.07 : 1.0);
             gg.userData.kmLabel = km;
+            gg.userData.lastMajor = isMajor;
           }
         });
       }
@@ -2640,23 +2423,116 @@
 
       const flash = pulseAge < 1.8 ? Math.max(0, 1 - pulseAge / 1.8) * 2.2 : 0;
       gantryPool.forEach(gg => {
-        if (gg.visible) gg.userData.glowMat.emissiveIntensity = 0.45 + atmos.lampGlow * 1.4 + flash;
+        if (gg.visible) {
+          const majorBoost = gg.userData.lastMajor ? 0.35 : 0;
+          gg.userData.glowMat.emissiveIntensity = 0.45 + majorBoost + atmos.lampGlow * 1.4 + flash;
+        }
       });
 
-      function placeGhost(mesh, gInfo) {
-        if (!gInfo || !gInfo.enabled) { mesh.visible = false; return; }
-        const rel = gInfo.s - sDist;
-        if (rel < -BEHIND + 10 || rel > AHEAD - 10) { mesh.visible = false; return; }
-        const sp = sampleAtDist(gInfo.s);
-        if (!sp) { mesh.visible = false; return; }
-        const rx = Math.cos(sp.yaw), rz = Math.sin(sp.yaw);
-        mesh.position.set(sp.x + rx * gInfo.lane, sp.y, sp.z + rz * gInfo.lane);
-        mesh.rotation.set(0, -sp.yaw + Math.PI, 0);
-        mesh.visible = true;
-        animateGhost(mesh, timeSec, gInfo.speedMs || 3.2, !!ghostState?.isBike);
+      // Portões dinâmicos de Largada e Chegada
+      const st = stageInfo || ghostState?.stage || null;
+      if (st && st.active) {
+        // Largada: visível na contagem e até ~60 m após passar
+        const startRel = (st.startDist || 0) - sDist;
+        const showStart = st.phase === 'countdown' || (startRel >= -65 && startRel <= 180);
+        const spStart = showStart ? sampleAtDist(st.startDist || 0) : null;
+        if (showStart && spStart) {
+          startGate.position.set(spStart.x, spStart.y, spStart.z);
+          startGate.rotation.set(0, -spStart.yaw, 0);
+          startGate.visible = true;
+          startStrip.position.set(spStart.x, spStart.y + 0.024, spStart.z);
+          startStrip.rotation.set(-Math.PI * 0.5, 0, -spStart.yaw);
+          startStrip.visible = true;
+
+          const cdSec = st.phase === 'countdown' ? Math.max(0, Math.ceil(st.countdownSec || 0)) : 0;
+          const isGo = st.phase === 'live' && startRel > -18 && startRel < 10;
+          const bannerState = st.phase === 'countdown' ? (cdSec > 0 ? String(cdSec) : 'VÁ!') : (isGo ? 'VÁ!' : '');
+          const bannerAccent = bannerState === 'VÁ!' ? 0x22c55e : 0xc6f02b;
+          const key = `s|${bannerState}|${st.label || ''}`;
+          if (startGate.userData.lastBannerKey !== key && texLib.buildGateBannerTex) {
+            startGate.userData.signMat.map = texLib.buildGateBannerTex(
+              'LARGADA',
+              st.label || 'POWERPACE',
+              bannerAccent,
+              bannerState,
+              true
+            );
+            startGate.userData.signMat.needsUpdate = true;
+            startGate.userData.lastBannerKey = key;
+          }
+          startGate.userData.glowMat.color.setHex(bannerAccent).convertSRGBToLinear();
+          startGate.userData.glowMat.emissive.setHex(bannerAccent).convertSRGBToLinear();
+          startGate.userData.glowMat.emissiveIntensity = 0.6 + atmos.lampGlow * 1.1 + (bannerState === 'VÁ!' ? 1.2 : 0.25);
+
+          // Luzes de largada (5 pares vermelhos que apagam em sequência de 5..1; verdes em VÁ!)
+          const lights = startGate.userData.startLights || [];
+          lights.forEach((lm, idx) => {
+            if (st.phase === 'countdown' && cdSec > 0) {
+              const lit = cdSec <= 5 ? (5 - cdSec <= idx) : true;
+              lm.emissive.setHex(0xef4444).convertSRGBToLinear();
+              lm.color.setHex(lit ? 0xef4444 : 0x2c1414).convertSRGBToLinear();
+              lm.emissiveIntensity = lit ? 1.65 : 0.08;
+            } else {
+              lm.emissive.setHex(0x22c55e).convertSRGBToLinear();
+              lm.color.setHex(isGo ? 0x22c55e : 0x163824).convertSRGBToLinear();
+              lm.emissiveIntensity = isGo ? 1.6 : 0.2;
+            }
+          });
+        } else {
+          startGate.visible = false;
+          startStrip.visible = false;
+        }
+
+        // Chegada: apenas quando existe meta (distância fixa ou estimativa por tempo restante)
+        let targetFinishDist = null;
+        if (typeof st.finishDist === 'number' && Number.isFinite(st.finishDist)) {
+          targetFinishDist = st.finishDist;
+        } else if (typeof st.remainingSec === 'number' && Number.isFinite(st.remainingSec)) {
+          const avgMs = Math.max(0.5, st.avgSpeedMs || 3.0);
+          targetFinishDist = sDist + Math.max(0, avgMs * st.remainingSec);
+        }
+        if (targetFinishDist !== null && st.phase !== 'countdown') {
+          const finRel = targetFinishDist - sDist;
+          const showFin = (finRel >= -65 && finRel <= 260) || st.phase === 'finish';
+          const spFin = showFin ? sampleAtDist(targetFinishDist) : null;
+          if (showFin && spFin) {
+            finishGate.position.set(spFin.x, spFin.y, spFin.z);
+            finishGate.rotation.set(0, -spFin.yaw, 0);
+            finishGate.visible = true;
+            finishStrip.position.set(spFin.x, spFin.y + 0.024, spFin.z);
+            finishStrip.rotation.set(-Math.PI * 0.5, 0, -spFin.yaw);
+            finishStrip.visible = true;
+            const finAccent = st.phase === 'finish' ? 0xc6f02b : 0xfacc15;
+            const fKey = `f|${st.phase}|${st.label || ''}`;
+            if (finishGate.userData.lastBannerKey !== fKey && texLib.buildGateBannerTex) {
+              finishGate.userData.signMat.map = texLib.buildGateBannerTex(
+                'CHEGADA',
+                st.phase === 'finish' ? 'ETAPA CONCLUÍDA!' : (st.label || 'META DA ETAPA'),
+                finAccent,
+                st.phase === 'finish' ? 'CHEGADA!' : '',
+                true
+              );
+              finishGate.userData.signMat.needsUpdate = true;
+              finishGate.userData.lastBannerKey = fKey;
+            }
+            const pulse = st.phase === 'finish' ? (0.8 + 0.8 * Math.sin(timeSec * 8)) : 0;
+            finishGate.userData.glowMat.color.setHex(finAccent).convertSRGBToLinear();
+            finishGate.userData.glowMat.emissive.setHex(finAccent).convertSRGBToLinear();
+            finishGate.userData.glowMat.emissiveIntensity = 0.7 + atmos.lampGlow * 1.1 + pulse;
+          } else {
+            finishGate.visible = false;
+            finishStrip.visible = false;
+          }
+        } else {
+          finishGate.visible = false;
+          finishStrip.visible = false;
+        }
+      } else {
+        startGate.visible = false;
+        finishGate.visible = false;
+        startStrip.visible = false;
+        finishStrip.visible = false;
       }
-      placeGhost(prGhost, ghostState?.pr);
-      placeGhost(pacerGhost, ghostState?.pacer);
 
       return sampleAtDist(sDist);
     }
@@ -2684,6 +2560,7 @@
       group,
       shadowPlane,
       updateStreaming,
+      sampleAtDist,
       setSkyCenter,
       setShadowPosition,
       prewarm,
@@ -2693,13 +2570,21 @@
           (mesh.userData?._ownedTextures || []).forEach(t => t && t.dispose && t.dispose());
         });
         gantryPool.forEach(gg => {
-          gg.userData.signMat?.map?.dispose?.();
+          const m = gg.userData.signMat?.map;
+          if (m && m.dispose && !(m.userData && m.userData._ppCached)) m.dispose();
           gg.userData.signMat?.dispose?.();
         });
-        prGhost.userData.tagTex?.dispose?.();
-        pacerGhost.userData.tagTex?.dispose?.();
+        [startGate, finishGate, startStrip, finishStrip].forEach(obj => {
+          (obj.userData?._ownedTextures || []).forEach(t => t && t.dispose && t.dispose());
+          const m = obj.userData?.signMat?.map;
+          if (m && m.dispose && !(m.userData && m.userData._ppCached)) m.dispose();
+        });
+        const disposedGeos = new Set();
         group.traverse(o => {
-          if (o.geometry) o.geometry.dispose();
+          if (o.geometry && !disposedGeos.has(o.geometry)) {
+            disposedGeos.add(o.geometry);
+            o.geometry.dispose();
+          }
           if (o.material) {
             const ms = Array.isArray(o.material) ? o.material : [o.material];
             ms.forEach(m => m && m.dispose && m.dispose());

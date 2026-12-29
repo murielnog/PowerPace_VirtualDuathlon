@@ -17,8 +17,8 @@
   const RENDER_ART_CONFIG = {
     baseFov: 54,
     maxFovBoost: 8,
-    camBackRun: 5.2,
-    camBackBike: 4.5,
+    camBackRun: 6.2,
+    camBackBike: 5.4,
     camHeightRun: 2.35,
     camHeightBike: 1.88,
     camDamping: 5.4,
@@ -64,9 +64,77 @@
     return VALID_BIOMES.includes(b) ? b : 'park';
   })();
   let camMode = getLS('pp3d_cam', '3rd') === '1st' ? '1st' : '3rd';
-  let showGhosts = getLS('pp3d_ghosts', '1') !== '0';
+  let showRivals = getLS('pp3d_rivals', '1') !== '0';
   let showMinimap = getLS('pp3d_minimap', '1') !== '0';
+  let minimapCollapsed = getLS('pp3d_minimap_collapsed', '0') === '1';
+  let rankCollapsed = getLS('pp3d_rank_collapsed', '0') === '1';
   let showElev = getLS('pp3d_elev', '0') === '1';
+
+  /* ---------- Pelotão de Pacers / Rivais (clones reais do avatar principal) ---------- */
+  const RIVAL_ROSTER = [
+    { name: 'LUCAS', color: 0xe11d48, number: '107', jersey: 0x9f1239, jerseyDk: 0x6b0b26, shorts: 0x18131a, accent: 0xfb7185, secondary: 0xfda4af, hair: 0x1e1612, skin: 0xd69871 },
+    { name: 'MAYA',  color: 0x2563eb, number: '214', jersey: 0x1d4ed8, jerseyDk: 0x172554, shorts: 0x111827, accent: 0x38bdf8, secondary: 0x93c5fd, hair: 0x2c1d16, skin: 0xb87b56 },
+    { name: 'RAFA',  color: 0x10b981, number: '088', jersey: 0x047857, jerseyDk: 0x064e3b, shorts: 0x121916, accent: 0x34d399, secondary: 0xa7f3d0, hair: 0x1b1512, skin: 0xc98a63 },
+    { name: 'CLARA', color: 0x8b5cf6, number: '312', jersey: 0x6d28d9, jerseyDk: 0x3b0764, shorts: 0x18141f, accent: 0xc084fc, secondary: 0xe9d5ff, hair: 0x3d2418, skin: 0xe0aa87 },
+    { name: 'PEDRO', color: 0xf97316, number: '054', jersey: 0xc2410c, jerseyDk: 0x7c2d12, shorts: 0x1b1613, accent: 0xfdba74, secondary: 0xfef08a, hair: 0x1a1512, skin: 0x9c6644 },
+    { name: 'SOFIA', color: 0x06b6d4, number: '169', jersey: 0x0e7490, jerseyDk: 0x164e63, shorts: 0x111a1d, accent: 0x22d3ee, secondary: 0xa5f3fc, hair: 0x4a2f1d, skin: 0xdfa884 },
+    { name: 'DIEGO', color: 0xec4899, number: '403', jersey: 0xbe185d, jerseyDk: 0x701a45, shorts: 0x1a1318, accent: 0xf472b6, secondary: 0xfbcfe8, hair: 0x1a1412, skin: 0xc6865e },
+    { name: 'BIA',   color: 0x84cc16, number: '275', jersey: 0x4d7c0f, jerseyDk: 0x365314, shorts: 0x161913, accent: 0xa3e635, secondary: 0xfef08a, hair: 0x2f1f16, skin: 0xd1946d }
+  ];
+  const RIVAL_LANES = [-2.3, 2.3, -1.5, 1.5, -1.9, 1.9, -1.05, 1.05];
+  const GRID_OFFSETS = [0, 0, -0.85, -0.85, -1.7, -1.7, -2.55, -2.55];
+  // Ritmos realistas de pelotão amador/clube: corrida ~4:30..6:00/km, bike ~25..35 km/h
+  const RUN_PACES_MS  = [3.70, 3.51, 3.33, 3.17, 3.03, 2.90, 2.78, 3.25];
+  const BIKE_PACES_MS = [9.72, 9.17, 8.61, 8.19, 7.78, 7.36, 6.94, 8.47];
+
+  function mulberry32(seed) {
+    let a = (Number(seed) || 1) >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hashSeed(str) {
+    const s = String(str || 'powerpace');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function buildCompetitors(count, isBike, baseDist, seed) {
+    const n = Math.max(0, Math.min(8, Number(count) || 7));
+    const rng = mulberry32(hashSeed(seed));
+    const arr = [];
+    for (let i = 0; i < n; i++) {
+      const profile = RIVAL_ROSTER[i % RIVAL_ROSTER.length];
+      const baseRef = isBike ? BIKE_PACES_MS[i % BIKE_PACES_MS.length] : RUN_PACES_MS[i % RUN_PACES_MS.length];
+      const jitter = (rng() - 0.5) * (isBike ? 0.30 : 0.12);
+      const baseMs = Math.max(isBike ? 6.5 : 2.6, baseRef + jitter);
+      const gridOff = GRID_OFFSETS[i % GRID_OFFSETS.length];
+      arr.push({
+        id: 'rv_' + i,
+        name: profile.name,
+        number: profile.number,
+        color: profile.color,
+        profile,
+        s: Math.max(0, baseDist + gridOff),
+        lane: RIVAL_LANES[i % RIVAL_LANES.length],
+        baseMs,
+        speedMs: baseMs,
+        freq: 0.10 + rng() * 0.14,
+        phase: rng() * Math.PI * 2,
+        isBike: !!isBike,
+        enabled: true
+      });
+    }
+    return arr;
+  }
 
   /* ---------- Persistência de Exploração (Fog of War + PR) ---------- */
   const EXPLORE_KEY = 'pp3d_explore_v1';
@@ -268,6 +336,28 @@
     });
   }
 
+  function renderRivalsButtons() {
+    const grp = $('s2-rivals-group');
+    if (!grp) return;
+    grp.innerHTML = '';
+    [
+      { val: true, label: 'Pacers ON' },
+      { val: false, label: 'Pacers OFF' }
+    ].forEach(opt => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 's2-tod-btn' + (showRivals === opt.val ? ' active' : '');
+      b.textContent = opt.label;
+      b.onclick = () => {
+        showRivals = opt.val;
+        setLS('pp3d_rivals', showRivals ? '1' : '0');
+        renderRivalsButtons();
+        syncHudButtons();
+      };
+      grp.appendChild(b);
+    });
+  }
+
   function renderBiomeButtons() {
     const grp = $('s2-biome-group');
     if (!grp) return;
@@ -340,8 +430,34 @@
 
   /* ---------- Overlays da Prova (Toast KM, Bifurcação, Minimapa) ---------- */
   let minimapEl = null, minimapCv = null, minimapMeta = null;
+  let rankEl = null, rankHeadEl = null, rankListEl = null, lastRankDraw = 0;
   let toastEl = null, toastTimer = 0;
   let forkEl = null, activePromptFork = null;
+
+  function syncMinimapCollapseUI() {
+    if (!minimapEl) return;
+    minimapEl.classList.toggle('collapsed', minimapCollapsed);
+    document.body.classList.toggle('mm-collapsed', minimapCollapsed);
+    const btn = minimapEl.querySelector('#mm-toggle');
+    const fold = minimapEl.querySelector('#mm-fold');
+    if (btn) {
+      btn.setAttribute('aria-expanded', minimapCollapsed ? 'false' : 'true');
+      btn.title = minimapCollapsed ? 'Mostrar mapa 2D' : 'Ocultar mapa 2D';
+    }
+    if (fold) fold.textContent = minimapCollapsed ? '+' : '−';
+  }
+
+  function syncRankCollapseUI() {
+    if (!rankEl) return;
+    rankEl.classList.toggle('collapsed', rankCollapsed);
+    const btn = rankEl.querySelector('#rk-toggle');
+    const fold = rankEl.querySelector('#rk-fold');
+    if (btn) {
+      btn.setAttribute('aria-expanded', rankCollapsed ? 'false' : 'true');
+      btn.title = rankCollapsed ? 'Mostrar ranking' : 'Ocultar ranking';
+    }
+    if (fold) fold.textContent = rankCollapsed ? '+' : '−';
+  }
 
   function ensureOverlays() {
     const stage = $('stage');
@@ -351,7 +467,11 @@
       minimapEl = document.createElement('div');
       minimapEl.id = 'map3d-minimap';
       minimapEl.innerHTML =
-        '<div class="mm-head"><span id="mm-biome">Parque / Cidade</span><b id="mm-pct">0%</b></div>' +
+        '<button type="button" class="mm-head" id="mm-toggle" aria-expanded="true" title="Ocultar mapa 2D">' +
+          '<span class="mm-collapsed-label">Mapa 2D</span>' +
+          '<span id="mm-biome">Parque / Cidade</span>' +
+          '<span class="rk-head-right"><b id="mm-pct">0%</b><span class="hud-fold" id="mm-fold" aria-hidden="true">−</span></span>' +
+        '</button>' +
         '<canvas id="mm-cv" width="200" height="120"></canvas>' +
         '<div class="mm-foot"><span id="mm-grade">0.0%</span><span id="mm-next">Marco: 1.5 km</span></div>';
       stage.appendChild(minimapEl);
@@ -362,6 +482,39 @@
         grade: minimapEl.querySelector('#mm-grade'),
         next: minimapEl.querySelector('#mm-next')
       };
+      minimapEl.querySelector('#mm-toggle').onclick = () => {
+        minimapCollapsed = !minimapCollapsed;
+        setLS('pp3d_minimap_collapsed', minimapCollapsed ? '1' : '0');
+        syncMinimapCollapseUI();
+        if (!minimapCollapsed && state.active) {
+          drawMinimap(state.sDist, state.lastGrade || 0, { rivals: showRivals ? state.competitors : [] });
+        }
+      };
+      syncMinimapCollapseUI();
+    }
+
+    if (!rankEl) {
+      rankEl = document.createElement('div');
+      rankEl.id = 'map3d-rank';
+      rankEl.hidden = true;
+      rankEl.innerHTML =
+        '<button type="button" class="rk-head" id="rk-toggle" aria-expanded="true" title="Ocultar ranking">' +
+          '<span>Ranking</span>' +
+          '<span class="rk-head-right"><b id="rk-pos">P1/1</b><span class="hud-fold" id="rk-fold" aria-hidden="true">−</span></span>' +
+        '</button>' +
+        '<div class="rk-list" id="rk-list"></div>';
+      stage.appendChild(rankEl);
+      rankHeadEl = rankEl.querySelector('#rk-pos');
+      rankListEl = rankEl.querySelector('#rk-list');
+      rankEl.querySelector('#rk-toggle').onclick = () => {
+        rankCollapsed = !rankCollapsed;
+        setLS('pp3d_rank_collapsed', rankCollapsed ? '1' : '0');
+        syncRankCollapseUI();
+        if (!rankCollapsed && state.active) {
+          drawRanking(state.sDist, state.competitors, true);
+        }
+      };
+      syncRankCollapseUI();
     }
 
     if (!toastEl) {
@@ -497,21 +650,23 @@
     const inTrans = $('trans') && !$('trans').hidden;
     const visible = showMinimap && bgMode === 'road3d' && !$('s3')?.hidden && !inTrans;
     minimapEl.hidden = !visible;
-    if (!visible) return;
+    if (!visible || minimapCollapsed) return;
     const B = window.PPWorldBiomes;
     const ctx = minimapCv.getContext('2d');
     const W = minimapCv.width, H = minimapCv.height;
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(ensureMinimapBase(W, H, B), 0, 0);
 
-    // Fantasmas
-    if (ghostState?.pr?.enabled) {
-      const [gx, gy] = mmPointAt(ghostState.pr.s, W, H, B);
-      ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#38bdf8'; ctx.fill();
-    }
-    if (ghostState?.pacer?.enabled) {
-      const [px, py] = mmPointAt(ghostState.pacer.s, W, H, B);
-      ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill();
+    // Pacers / Rivais (atletas reais no pelotão)
+    if (showRivals && Array.isArray(ghostState?.rivals)) {
+      ghostState.rivals.forEach(rv => {
+        if (!rv || !rv.enabled) return;
+        const [rx, ry] = mmPointAt(rv.s, W, H, B);
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.9, 0, Math.PI * 2);
+        ctx.fillStyle = '#' + (rv.color >>> 0).toString(16).padStart(6, '0');
+        ctx.fill();
+      });
     }
 
     // Atleta atual
@@ -533,8 +688,61 @@
     minimapMeta.next.textContent = `${nextLm.name.split(' ')[0]} · ${(distToLm / 1000).toFixed(2)} km`;
   }
 
+  function fmtGap(diffM) {
+    const abs = Math.abs(diffM);
+    if (abs < 1) return '0 m';
+    const sign = diffM > 0 ? '+' : '-';
+    if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)} km`;
+    return `${sign}${Math.round(abs)} m`;
+  }
+
+  function drawRanking(sDist, competitors, force) {
+    if (!rankEl || !rankListEl || !rankHeadEl) return;
+    const inTrans = $('trans') && !$('trans').hidden;
+    const visible = showRivals && Array.isArray(competitors) && competitors.length > 0 && bgMode === 'road3d' && !$('s3')?.hidden && !inTrans;
+    rankEl.hidden = !visible;
+    if (!visible) return;
+
+    const now = performance.now();
+    if (!force && now - lastRankDraw < 250) return;
+    lastRankDraw = now;
+
+    const entries = [{ name: 'VOCÊ', s: sDist, color: '#c6f02b', me: true }];
+    for (let i = 0; i < competitors.length; i++) {
+      const rv = competitors[i];
+      if (!rv || !rv.enabled) continue;
+      entries.push({
+        name: rv.name || ('P' + (i + 1)),
+        s: rv.s,
+        color: '#' + (rv.color >>> 0).toString(16).padStart(6, '0'),
+        me: false
+      });
+    }
+    entries.sort((a, b) => b.s - a.s);
+
+    const meIdx = entries.findIndex(e => e.me);
+    rankHeadEl.textContent = `P${meIdx + 1}/${entries.length}`;
+    if (rankCollapsed) return;
+
+    let html = '';
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const diff = e.s - sDist;
+      const gapCls = e.me ? '' : (diff > 0.5 ? ' ahead' : (diff < -0.5 ? ' behind' : ''));
+      const gapTxt = e.me ? '—' : fmtGap(diff);
+      html +=
+        `<div class="rk-row${e.me ? ' me' : ''}">` +
+        `<span class="rk-pos">${i + 1}</span>` +
+        `<span class="rk-dot" style="background:${e.color}"></span>` +
+        `<span class="rk-name">${e.name}</span>` +
+        `<span class="rk-gap${gapCls}">${gapTxt}</span>` +
+        `</div>`;
+    }
+    rankListEl.innerHTML = html;
+  }
+
   /* ---------- Botões do HUD ---------- */
-  let camBtn = null, todBtn = null, ghostBtn = null;
+  let camBtn = null;
   function ensureHudButtons() {
     const wrap = document.querySelector('.hud-btns');
     if (!wrap) return;
@@ -544,32 +752,12 @@
       camBtn.onclick = () => { camMode = camMode === '3rd' ? '1st' : '3rd'; setLS('pp3d_cam', camMode); syncHudButtons(); };
       wrap.insertBefore(camBtn, wrap.firstChild);
     }
-    if (!todBtn) {
-      todBtn = document.createElement('button');
-      todBtn.id = 'tod-btn'; todBtn.type = 'button';
-      todBtn.onclick = () => {
-        const i = TOD_MODES.findIndex(x => x.id === tod);
-        tod = TOD_MODES[(i + 1) % TOD_MODES.length].id;
-        setLS('pp3d_tod', tod);
-        renderTodButtons();
-        syncHudButtons();
-      };
-      wrap.insertBefore(todBtn, camBtn.nextSibling);
-    }
-    if (!ghostBtn) {
-      ghostBtn = document.createElement('button');
-      ghostBtn.id = 'ghost-btn'; ghostBtn.type = 'button';
-      ghostBtn.onclick = () => { showGhosts = !showGhosts; setLS('pp3d_ghosts', showGhosts ? '1' : '0'); syncHudButtons(); };
-      wrap.insertBefore(ghostBtn, todBtn.nextSibling);
-    }
     syncHudButtons();
   }
 
   function syncHudButtons() {
     const active = bgMode === 'road3d';
     if (camBtn) { camBtn.hidden = !active; camBtn.textContent = camMode === '1st' ? '1ª pessoa' : '3ª pessoa'; }
-    if (todBtn) { todBtn.hidden = !active; todBtn.textContent = (TOD_MODES.find(x => x.id === tod) || TOD_MODES[0]).label; }
-    if (ghostBtn) { ghostBtn.hidden = !active; ghostBtn.textContent = showGhosts ? 'Pacers ON' : 'Pacers OFF'; }
   }
 
   /* ---------- Camada "Foco no Treino" (canvas leve 2D) ---------- */
@@ -673,8 +861,9 @@
     lastBiomeId: 'park',
     lastMilestonePulse: -99,
     choices: {},
-    prS: 8,
-    pacerS: 18,
+    pacerRigs: [],
+    sharedWeaveTex: null,
+    botGltf: null,
     fovCur: RENDER_ART_CONFIG.baseFov,
     rollCur: 0,
     pitchCur: 0,
@@ -682,7 +871,24 @@
     resizeHandler: null,
     loadToken: 0,
     sessionTime: 0,
-    sessionStartDist: 0
+    sessionStartDist: 0,
+    competitors: [],
+    rivalSeed: 'powerpace-default',
+    rivalCountCfg: 7,
+    rivalRank: 1,
+    rivalCount: 0,
+    lastGrade: 0,
+    finishRollUntil: 0,
+    stage: {
+      active: false,
+      phase: 'live',
+      startDist: 0,
+      finishDist: null,
+      remainingSec: null,
+      avgSpeedMs: 0,
+      countdownSec: 0,
+      label: ''
+    }
   };
 
   const PP_ACES_OUTPUT_SHADER = {
@@ -880,6 +1086,109 @@
     }
   }
 
+  /* ---------- Clonagem e animação de Pacers / Rivais (Xbot.glb real) ---------- */
+  function cloneSkinnedGltf(source) {
+    const sourceLookup = new Map();
+    const cloneLookup = new Map();
+    const clone = source.clone(true);
+    const parallelTraverse = (a, b, cb) => {
+      cb(a, b);
+      for (let i = 0; i < a.children.length; i++) {
+        parallelTraverse(a.children[i], b.children[i], cb);
+      }
+    };
+    parallelTraverse(source, clone, (srcNode, dstNode) => {
+      sourceLookup.set(dstNode, srcNode);
+      cloneLookup.set(srcNode, dstNode);
+    });
+    clone.traverse(node => {
+      if (!node.isSkinnedMesh) return;
+      const sourceMesh = sourceLookup.get(node);
+      if (!sourceMesh || !sourceMesh.skeleton) return;
+      node.skeleton = sourceMesh.skeleton.clone();
+      node.bindMatrix.copy(sourceMesh.bindMatrix);
+      node.skeleton.bones = sourceMesh.skeleton.bones.map(bone => cloneLookup.get(bone));
+      node.bind(node.skeleton, node.bindMatrix);
+    });
+    return clone;
+  }
+
+  function createPacerRig(botGltf, renderer, sharedWeaveTex, profile, idx) {
+    const root = cloneSkinnedGltf(botGltf.scene);
+    root.rotation.order = 'YXZ';
+    root.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    const look = window.PPWorldAvatarLook
+      ? window.PPWorldAvatarLook.enhanceCharacter(root, renderer, {
+          weaveTex: sharedWeaveTex || undefined,
+          jersey: profile.jersey,
+          jerseyDk: profile.jerseyDk,
+          shorts: profile.shorts,
+          accent: profile.accent,
+          secondary: profile.secondary,
+          hair: profile.hair,
+          skin: profile.skin,
+          number: profile.number,
+          brand: 'PACER'
+        })
+      : null;
+    const bike = window.PPWorldCyclist
+      ? window.PPWorldCyclist.createRoadBike({ accent: profile.accent, bottle: profile.secondary })
+      : null;
+    if (bike) root.add(bike.group);
+    const cyclist = window.PPWorldCyclist
+      ? window.PPWorldCyclist.createCyclistController(root)
+      : null;
+
+    // Evita descarte incorreto de SkinnedMesh/equipamentos/bike pelo frustum culling do Three.js r128
+    root.traverse(o => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+      }
+    });
+
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = {};
+    (botGltf.animations || []).forEach(clip => { actions[clip.name] = mixer.clipAction(clip); });
+    if (actions.idle) actions.idle.play();
+
+    return {
+      root,
+      look,
+      bike,
+      cyclist,
+      mixer,
+      actions,
+      activeAction: actions.idle || null,
+      wasBike: false,
+      phaseOffset: (idx * 0.37) % 1.0
+    };
+  }
+
+  function switchRigAction(rig, name, speedKmh) {
+    const next = rig.actions[name];
+    if (!next) return;
+    if (rig.activeAction !== next) {
+      next.reset().setEffectiveWeight(1).fadeIn(0.22).play();
+      if (rig.activeAction) rig.activeAction.fadeOut(0.22);
+      if (name === 'run' || name === 'walk') {
+        const dur = next.getClip()?.duration || 0;
+        if (dur > 0) next.time = dur * rig.phaseOffset;
+      }
+      rig.activeAction = next;
+    }
+    if (name === 'run') {
+      next.timeScale = Math.max(0.7, Math.min(1.65, speedKmh / 12 || 1));
+    } else if (name === 'walk') {
+      next.timeScale = Math.max(0.65, Math.min(1.5, speedKmh / 5 || 1));
+    } else {
+      next.timeScale = 1;
+    }
+  }
+
   function disposeMap3d() {
     state.loadToken++;
     saveExplore(true);
@@ -898,14 +1207,34 @@
       state.activeEnvPreset = '';
     }
     if (state.texLib) { state.texLib.dispose(); state.texLib = null; }
-    if (state.botRoot) {
-      state.botRoot.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
+    const disposedGeos = new Set();
+    const disposeRoot = root => {
+      if (!root) return;
+      root.traverse(o => {
+        if (o.geometry && !disposedGeos.has(o.geometry)) {
+          disposedGeos.add(o.geometry);
+          o.geometry.dispose();
+        }
         if (o.material) {
           const ms = Array.isArray(o.material) ? o.material : [o.material];
           ms.forEach(m => m && m.dispose && m.dispose());
         }
       });
+    };
+    if (state.pacerRigs && state.pacerRigs.length) {
+      state.pacerRigs.forEach(rig => {
+        rig.mixer?.stopAllAction?.();
+        rig.look?.dispose?.();
+        rig.bike?.dispose?.();
+        if (rig.root?.parent) rig.root.parent.remove(rig.root);
+        disposeRoot(rig.root);
+      });
+      state.pacerRigs = [];
+    }
+    if (state.sharedWeaveTex) { state.sharedWeaveTex.dispose(); state.sharedWeaveTex = null; }
+    state.botGltf = null;
+    if (state.botRoot) {
+      disposeRoot(state.botRoot);
       state.botRoot = null;
     }
     if (state.composer) {
@@ -940,6 +1269,7 @@
     hideForkPrompt();
     setPreload(false);
     if (minimapEl) minimapEl.hidden = true;
+    if (rankEl) rankEl.hidden = true;
   }
 
   async function initMap3d() {
@@ -1070,16 +1400,37 @@
       }
 
       const botRoot = botGltf.scene;
+      // Clona o corpo Xbot limpo (antes de anexar bike/equipamentos ao personagem principal)
+      const sharedWeaveTex = window.PPWorldAvatarLook?.createWeaveTexture
+        ? window.PPWorldAvatarLook.createWeaveTexture(renderer)
+        : null;
+      const pacerRigs = [];
+      for (let i = 0; i < RIVAL_ROSTER.length; i++) {
+        const rig = createPacerRig(botGltf, renderer, sharedWeaveTex, RIVAL_ROSTER[i], i);
+        rig.root.visible = false;
+        scene.add(rig.root);
+        pacerRigs.push(rig);
+      }
+
       botRoot.rotation.order = 'YXZ';
       botRoot.traverse(o => {
         if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
       });
       scene.add(botRoot);
 
-      const avatarLook = window.PPWorldAvatarLook ? window.PPWorldAvatarLook.enhanceCharacter(botRoot, renderer) : null;
+      const avatarLook = window.PPWorldAvatarLook
+        ? window.PPWorldAvatarLook.enhanceCharacter(botRoot, renderer, sharedWeaveTex ? { weaveTex: sharedWeaveTex } : undefined)
+        : null;
       const bike = window.PPWorldCyclist ? window.PPWorldCyclist.createRoadBike() : null;
       if (bike) botRoot.add(bike.group);
       const cyclist = window.PPWorldCyclist ? window.PPWorldCyclist.createCyclistController(botRoot) : null;
+      botRoot.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+        }
+      });
 
       const mixer = new THREE.AnimationMixer(botRoot);
       const actions = {};
@@ -1106,6 +1457,9 @@
       state.mixer = mixer;
       state.actions = actions;
       state.activeAction = actions.idle || null;
+      state.pacerRigs = pacerRigs;
+      state.sharedWeaveTex = sharedWeaveTex;
+      state.botGltf = botGltf;
       const B = window.PPWorldBiomes;
       const startOffset = B.getBiomeStartOffset ? B.getBiomeStartOffset(startBiome) : 0;
       state.sDist = Math.max(0, startOffset + readDistM());
@@ -1114,8 +1468,6 @@
       state.lastKmCrossed = Math.floor(state.sDist / 1000);
       const startBiomeObj = B.getBiomeBlend(state.sDist).primary;
       state.lastBiomeId = startBiomeObj.id;
-      state.prS = state.sDist + 14;
-      state.pacerS = state.sDist + 24;
       state.fovCur = RENDER_ART_CONFIG.baseFov;
       state.rollCur = 0;
       state.pitchCur = 0;
@@ -1165,39 +1517,77 @@
   function stepWorld(dt) {
     const B = window.PPWorldBiomes;
     const paused = document.body.classList.contains('paused');
+    const counting = document.body.classList.contains('countdown') || (state.stage.active && state.stage.phase === 'countdown');
+    const inFinish = state.stage.active && state.stage.phase === 'finish';
+    const rollingFinish = inFinish && state.elapsed < state.finishRollUntil;
+    const frozen = paused || counting || (inFinish && !rollingFinish);
+
     const speedKmh = readSpeedKmh();
-    const speedMs = speedKmh / 3.6;
-    const mult = readDemoMult();
+    const effSpeedKmh = rollingFinish ? Math.max(8, speedKmh) : (counting ? 0 : speedKmh);
+    const speedMs = effSpeedKmh / 3.6;
+    const mult = rollingFinish ? 1 : readDemoMult();
     const isBike = readIsBike();
 
-    if (!paused && dt > 0) {
+    // Garante pelotão inicializado e sincronizado com esporte atual
+    if (!state.competitors.length && state.rivalCountCfg > 0) {
+      state.competitors = buildCompetitors(state.rivalCountCfg, isBike, state.sDist, state.rivalSeed);
+    }
+    if (state.competitors.length && state.competitors[0].isBike !== isBike) {
+      state.competitors = buildCompetitors(state.rivalCountCfg, isBike, state.sDist, state.rivalSeed + (isBike ? '-b' : '-r'));
+    }
+
+    if (counting && dt > 0) {
+      state.elapsed += dt;
+    } else if (!frozen && dt > 0) {
       const ds = speedMs * dt * mult;
       state.sDist += ds;
       state.elapsed += dt;
-      state.sessionTime += dt * mult;
+      if (!inFinish) state.sessionTime += dt * mult;
 
-      // Atualiza PR e Pacer
-      const prSpeed = isBike ? explore.prBikeMs : explore.prRunMs;
-      const pacerSpeed = isBike ? 8.33 : 3.33; // 30 km/h bike / 5:00/km corrida
-      state.prS += prSpeed * dt * mult;
-      state.pacerS += pacerSpeed * dt * mult;
-
-      // Mantém fantasmas numa faixa motivadora de ±160m para sempre aparecerem no percurso
-      if (state.prS - state.sDist > 160) state.prS = state.sDist + 160;
-      if (state.sDist - state.prS > 120) state.prS = state.sDist - 120;
-      if (state.pacerS - state.sDist > 150) state.pacerS = state.sDist + 150;
-      if (state.sDist - state.pacerS > 120) state.pacerS = state.sDist - 120;
+      // Atualiza pacers / rivais com ritmos realistas e resposta à inclinação
+      if (showRivals && state.competitors.length) {
+        let ahead = 0;
+        for (let i = 0; i < state.competitors.length; i++) {
+          const rv = state.competitors[i];
+          const rvSp = state.world?.sampleAtDist ? state.world.sampleAtDist(rv.s) : null;
+          const rvGrade = rvSp ? (rvSp.grade || 0) : 0;
+          const gradeFactor = isBike
+            ? Math.max(0.72, Math.min(1.18, 1 - rvGrade * 2.2))
+            : Math.max(0.80, Math.min(1.12, 1 - rvGrade * 1.4));
+          const paceVar = 1 + 0.025 * Math.sin(state.elapsed * rv.freq + rv.phase);
+          rv.speedMs = rv.baseMs * paceVar * gradeFactor;
+          rv.s += rv.speedMs * dt * mult;
+          if (rv.s > state.sDist) ahead++;
+        }
+        state.rivalRank = ahead + 1;
+        state.rivalCount = state.competitors.length + 1;
+      } else {
+        state.rivalRank = 1;
+        state.rivalCount = 0;
+      }
 
       // Salva recorde pessoal se mantiver média maior após 500m
       const distSess = state.sDist - state.sessionStartDist;
-      if (distSess > 500 && state.sessionTime > 30) {
+      if (!inFinish && distSess > 500 && state.sessionTime > 30) {
         const avgMs = distSess / state.sessionTime;
         if (isBike && avgMs > explore.prBikeMs) { explore.prBikeMs = avgMs; exploreDirty = true; }
         if (!isBike && avgMs > explore.prRunMs) { explore.prRunMs = avgMs; exploreDirty = true; }
       }
-      explore.totalKm += ds / 1000;
-      markExplored(state.sDist, state.choices);
-      saveExplore(false);
+      if (!inFinish) {
+        explore.totalKm += ds / 1000;
+        markExplored(state.sDist, state.choices);
+        saveExplore(false);
+      }
+    } else if (showRivals && state.competitors.length) {
+      let ahead = 0;
+      for (let i = 0; i < state.competitors.length; i++) {
+        if (state.competitors[i].s > state.sDist) ahead++;
+      }
+      state.rivalRank = ahead + 1;
+      state.rivalCount = state.competitors.length + 1;
+    } else {
+      state.rivalRank = 1;
+      state.rivalCount = 0;
     }
 
     // Marcos de KM / transição de bioma
@@ -1214,7 +1604,8 @@
     const curBiome = B.getBiomeBlend(state.sDist).primary;
     if (curBiome.id !== state.lastBiomeId) {
       state.lastBiomeId = curBiome.id;
-      showToast(`NOVO SETOR · ${curBiome.name.toUpperCase()}`, 'Transição atmosférica e vegetação ativa', curBiome.accent);
+      showToast(`TRANSIÇÃO DE SETOR · ${curBiome.name.toUpperCase()}`, 'Novo bioma e atmosfera ativos', curBiome.accent);
+      playMilestoneChime(false);
     }
 
     // Atmosfera e ciclo solar (SkyDome + FogExp2 + IBL pré-renderizado alinhados em espaço linear)
@@ -1238,8 +1629,8 @@
 
     const ghostState = {
       isBike,
-      pr: { enabled: showGhosts, s: state.prS, lane: -1.65, speedMs: isBike ? explore.prBikeMs : explore.prRunMs },
-      pacer: { enabled: showGhosts, s: state.pacerS, lane: 1.65, speedMs: isBike ? 8.33 : 3.33 }
+      rivals: showRivals ? state.competitors : [],
+      stage: state.stage
     };
 
     const pose = state.world.updateStreaming(
@@ -1248,9 +1639,11 @@
       state.elapsed,
       atmos,
       ghostState,
-      state.elapsed - state.lastMilestonePulse
+      state.elapsed - state.lastMilestonePulse,
+      state.stage
     );
     if (!pose) return;
+    state.lastGrade = pose.grade || 0;
 
     // Ancoragem dinâmica da fonte de luz solar e do target da câmera de sombras ao longo de toda a pista
     state.sun.target.position.set(pose.x, pose.y, pose.z - 18);
@@ -1271,7 +1664,7 @@
         state.bike.group.visible = true;
       }
       state.botRoot.rotation.z = Math.max(-0.14, Math.min(0.14, -pose.curv * speedMs * 2.2));
-      const crankAngle = state.bike.update(dt, speedMs, readCadence(), paused);
+      const crankAngle = state.bike.update(dt, speedMs, readCadence(), frozen);
       state.cyclist.applyCyclingPose(state.bike, crankAngle);
     } else {
       if (state.wasBike) {
@@ -1281,14 +1674,62 @@
       }
       if (state.mixer) {
         const curAnim = state.activeAction === state.actions.run ? 'run' : (state.activeAction === state.actions.walk ? 'walk' : 'idle');
-        const anim = (paused || speedKmh < 0.5)
+        const anim = (frozen || effSpeedKmh < 0.5)
           ? 'idle'
-          : (curAnim === 'run' ? (speedKmh < 6.8 ? 'walk' : 'run') : (speedKmh >= 7.5 ? 'run' : 'walk'));
-        switchAction(anim, speedKmh);
+          : (curAnim === 'run' ? (effSpeedKmh < 6.8 ? 'walk' : 'run') : (effSpeedKmh >= 7.5 ? 'run' : 'walk'));
+        switchAction(anim, effSpeedKmh);
         if (!paused) state.mixer.update(dt);
       }
     }
     state.wasBike = isBike;
+
+    // Atualiza e anima os pacers / rivais reais (sempre carregados em memória e visíveis por toda a janela da pista)
+    const rigs = state.pacerRigs || [];
+    const streamBehind = window.PPWorldStreaming?.BEHIND || 110;
+    const streamAhead = window.PPWorldStreaming?.AHEAD || 450;
+    for (let i = 0; i < rigs.length; i++) {
+      const rig = rigs[i];
+      const rv = showRivals ? state.competitors[i] : null;
+      if (!rv || !rv.enabled) { rig.root.visible = false; continue; }
+      const rel = rv.s - state.sDist;
+      if (rel < -streamBehind || rel > streamAhead) { rig.root.visible = false; continue; }
+      const sp = state.world.sampleAtDist ? state.world.sampleAtDist(rv.s) : null;
+      if (!sp) { rig.root.visible = false; continue; }
+
+      const rx = Math.cos(sp.yaw), rz = Math.sin(sp.yaw);
+      rig.root.position.set(sp.x + rx * rv.lane, sp.y, sp.z + rz * rv.lane);
+      rig.root.rotation.y = Math.PI - sp.yaw;
+      rig.root.visible = true;
+
+      if (rig.look) rig.look.setBikeMode(isBike);
+      const rvSpeed = counting ? 0 : (Number.isFinite(rv.speedMs) ? rv.speedMs : rv.baseMs);
+      const rvKmh = rvSpeed * 3.6;
+
+      if (isBike && rig.bike && rig.cyclist) {
+        if (!rig.wasBike) {
+          Object.values(rig.actions).forEach(a => a && a.stop && a.stop());
+          rig.activeAction = null;
+          rig.bike.group.visible = true;
+        }
+        rig.root.rotation.z = counting ? 0 : Math.max(-0.14, Math.min(0.14, -(sp.curv || 0) * rvSpeed * 2.2));
+        const rvCad = rvSpeed > 0.2 ? Math.max(60, Math.min(105, rvSpeed * 9.8)) : 0;
+        const crankA = rig.bike.update(dt * mult, rvSpeed, rvCad, frozen);
+        rig.cyclist.applyCyclingPose(rig.bike, crankA);
+      } else {
+        if (rig.wasBike) {
+          if (rig.bike) rig.bike.group.visible = false;
+          if (rig.cyclist) rig.cyclist.restoreRest();
+          rig.root.rotation.z = 0;
+        }
+        const curName = rig.activeAction === rig.actions.run ? 'run' : (rig.activeAction === rig.actions.walk ? 'walk' : 'idle');
+        const animName = (frozen || rvKmh < 0.5)
+          ? 'idle'
+          : (curName === 'run' ? (rvKmh < 6.8 ? 'walk' : 'run') : (rvKmh >= 7.5 ? 'run' : 'walk'));
+        switchRigAction(rig, animName, rvKmh);
+        if (!paused) rig.mixer.update(dt);
+      }
+      rig.wasBike = isBike;
+    }
 
     // Imersão sensorial: FOV dinâmico (sprints), banking nas curvas e pitch nas rampas
     const fwdX = Math.sin(pose.yaw), fwdZ = -Math.cos(pose.yaw);
@@ -1340,6 +1781,7 @@
 
     maybeShowForkPrompt(state.sDist);
     drawMinimap(state.sDist, pose.grade, ghostState);
+    drawRanking(state.sDist, state.competitors, dt === 0);
     drawElevBar(readDistM());
   }
 
@@ -1412,6 +1854,7 @@
     renderMapCard();
     renderBiomeButtons();
     renderTodButtons();
+    renderRivalsButtons();
     updateGpxUI();
 
     const sel = $('bg-mode');
@@ -1494,11 +1937,55 @@
     setDist: m => {
       if (!state.active) return;
       state.sDist = Math.max(0, Number(m) || 0);
-      state.prS = state.sDist + 14;
-      state.pacerS = state.sDist + 24;
+      if (state.competitors.length) {
+        const isBike = readIsBike();
+        state.competitors = buildCompetitors(state.rivalCountCfg, isBike, state.sDist, state.rivalSeed);
+      }
       stepWorld(0);
       renderFrame();
     },
+    setStage: info => {
+      const i = info || {};
+      const prevPhase = state.stage.phase;
+      state.stage = {
+        active: !!i.active,
+        phase: i.phase === 'countdown' || i.phase === 'finish' ? i.phase : 'live',
+        startDist: Number.isFinite(i.startDist) ? i.startDist : (state.stage.startDist || state.sDist),
+        finishDist: (typeof i.finishDist === 'number' && Number.isFinite(i.finishDist)) ? i.finishDist : null,
+        remainingSec: (typeof i.remainingSec === 'number' && Number.isFinite(i.remainingSec)) ? i.remainingSec : null,
+        avgSpeedMs: Number.isFinite(i.avgSpeedMs) ? i.avgSpeedMs : 0,
+        countdownSec: Number.isFinite(i.countdownSec) ? i.countdownSec : 0,
+        label: i.label ? String(i.label) : ''
+      };
+      if (state.stage.phase === 'finish' && prevPhase !== 'finish') {
+        state.finishRollUntil = state.elapsed + 1.5;
+      }
+      if (state.stage.phase === 'countdown') {
+        state.finishRollUntil = 0;
+      }
+    },
+    setCompetitors: opts => {
+      const o = opts || {};
+      if (typeof o.enabled === 'boolean') {
+        showRivals = o.enabled;
+        setLS('pp3d_rivals', showRivals ? '1' : '0');
+        renderRivalsButtons();
+        syncHudButtons();
+      }
+      if (o.seed != null) state.rivalSeed = String(o.seed);
+      if (Number.isFinite(o.count)) state.rivalCountCfg = Math.max(0, Math.min(8, Math.round(o.count)));
+      const isBike = o.sport ? (o.sport === 'bike') : readIsBike();
+      const baseDist = Number.isFinite(o.startDist) ? Math.max(0, o.startDist) : state.sDist;
+      state.competitors = state.rivalCountCfg > 0
+        ? buildCompetitors(state.rivalCountCfg, isBike, baseDist, state.rivalSeed + (isBike ? '-b' : '-r'))
+        : [];
+    },
+    getTelemetry: () => ({
+      grade: state.lastGrade || 0,
+      speedKmh: readSpeedKmh(),
+      rivalRank: state.rivalRank || 1,
+      rivalCount: state.rivalCount || 0
+    }),
     setTod: m => {
       if (!TOD_MODES.some(x => x.id === m)) return;
       tod = m; setLS('pp3d_tod', tod); renderTodButtons(); syncHudButtons();
@@ -1514,6 +2001,10 @@
       isBike: state.wasBike,
       isSoftwareGl: state.isSoftwareGl,
       bloomActive: !!state.composer,
+      stagePhase: state.stage.phase,
+      rivalRank: state.rivalRank,
+      rivalCount: state.rivalCount,
+      showRivals,
       botPos: state.botRoot ? [state.botRoot.position.x, state.botRoot.position.y, state.botRoot.position.z] : null,
       camPos: state.camera ? [state.camera.position.x, state.camera.position.y, state.camera.position.z] : null
     })
