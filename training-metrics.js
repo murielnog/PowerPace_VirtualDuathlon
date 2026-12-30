@@ -32,7 +32,8 @@
     weightKg: 70,
     heightCm: 175,
     age: 35,
-    sex: 'neutral'
+    sex: 'neutral',
+    wheelCircM: 1.2
   });
 
   function clamp(v, lo, hi) {
@@ -48,12 +49,14 @@
     const w = Number(src.weightKg);
     const h = Number(src.heightCm);
     const a = Number(src.age);
+    const wc = Number(src.wheelCircM);
     const sex = src.sex === 'male' || src.sex === 'female' ? src.sex : 'neutral';
     return {
       weightKg: Number.isFinite(w) && w > 0 ? Math.round(clamp(w, 30, 200) * 10) / 10 : DEFAULT_PROFILE.weightKg,
       heightCm: Number.isFinite(h) && h > 0 ? Math.round(clamp(h, 120, 220)) : DEFAULT_PROFILE.heightCm,
       age: Number.isFinite(a) && a > 0 ? Math.round(clamp(a, 10, 100)) : DEFAULT_PROFILE.age,
-      sex
+      sex,
+      wheelCircM: Number.isFinite(wc) && wc > 0 ? Math.round(clamp(wc, 0.5, 3.0) * 1000) / 1000 : DEFAULT_PROFILE.wheelCircM
     };
   }
 

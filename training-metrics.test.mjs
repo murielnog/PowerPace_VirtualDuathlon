@@ -116,13 +116,16 @@ test('parseDuration, formatDuration, parseGoal and goalProgress work as expected
 });
 
 test('migrateProfile clamps values and migrateHudOrder preserves legacy 6-item layouts', () => {
-  assert.deepEqual(T.migrateProfile(null), { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' });
-  assert.deepEqual(T.migrateProfile({ weightKg: 10, heightCm: 300, age: 200, sex: 'male' }), {
+  assert.deepEqual(T.migrateProfile(null), { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 });
+  assert.deepEqual(T.migrateProfile({ weightKg: 10, heightCm: 300, age: 200, sex: 'male', wheelCircM: 0.1 }), {
     weightKg: 30,
     heightCm: 220,
     age: 100,
-    sex: 'male'
+    sex: 'male',
+    wheelCircM: 0.5
   });
+  assert.equal(T.migrateProfile({ wheelCircM: 5 }).wheelCircM, 3);
+  assert.equal(T.migrateProfile({ wheelCircM: 2.105 }).wheelCircM, 2.105);
 
   const runDef = ['v', 'c', 'h', 'p', 'd', 't', 'k'];
   assert.deepEqual(T.migrateHudOrder(['v', 'h', 'c', 'd', 'p', 't'], runDef), ['v', 'h', 'c', 'd', 'p', 't', 'k']);

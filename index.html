@@ -662,7 +662,7 @@ body.countdown .hud-mid{pointer-events:none}
       <div class="goal-presets" aria-label="Metas pré-definidas de duathlon"></div>
       <p class="hint" id="goal-hint">Meta 0 = sem meta (termine quando quiser). Use km ou alterne para <strong>Tempo (min)</strong> para converter as distâncias em minutos.</p>
       <details>
-       <summary>Perfil do atleta (calorias e potência)</summary>
+       <summary>Perfil do atleta (calorias, potência e roda)</summary>
        <div class="prof-grid">
         <label>Peso (kg) <input id="prof-w" type="number" min="30" max="200" step="0.5" value="70"></label>
         <label>Altura (cm) <input id="prof-h" type="number" min="120" max="220" step="1" value="175"></label>
@@ -674,8 +674,9 @@ body.countdown .hud-mid{pointer-events:none}
           <option value="female">Feminino</option>
          </select>
         </label>
+        <label>Circunferência da roda (m) <input id="prof-wheel" type="number" min="0.5" max="3" step="0.001" value="1.2"></label>
        </div>
-       <p class="hint">Calorias estimadas pelo trabalho realizado (potência/kJ na bike e custo líquido ACSM na corrida). O perfil também ajusta a estimativa de watts sem sensor de potência.</p>
+       <p class="hint">Calorias estimadas pelo trabalho realizado (potência/kJ na bike e custo líquido ACSM na corrida). A circunferência da roda ajusta a velocidade dos sensores Bluetooth de bike (padrão: <strong>1.2 m</strong>; ref.: 700×25 ≈ 2.105 m, 29″ ≈ 2.288 m).</p>
       </details>
       <details>
        <summary>Intervals.icu (opcional)</summary>
@@ -1788,11 +1789,10 @@ function parse(kind, uuid, d) {
     if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
     if (flags & 64) x.w = d.getInt16(o, true); return;
   }
-  const BIKE_WHEEL_CIRC_M = 1.2;
   if (uuid.startsWith('00002a5b')) {
     let o = 1;
     if (f & 1) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * BIKE_WHEEL_CIRC_M * 3.6; }
+      const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
     if (f & 2) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
       const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
     return;
@@ -1801,7 +1801,7 @@ function parse(kind, uuid, d) {
     const flags = d.getUint16(0, true); x.w = d.getInt16(2, true); let o = 4;
     if (flags & 1) o += 1; if (flags & 4) o += 2;
     if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * BIKE_WHEEL_CIRC_M * 3.6; }
+      const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
     if (flags & 32) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
       const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
     return;
@@ -1906,12 +1906,16 @@ function segs() {
   }));
 }
 /* Perfil do atleta, potência unificada, metas e máquina de estados da etapa */
+let bikeWheelCircM = 1.2;
 function getAthleteProfile() {
   try {
     const raw = JSON.parse(localStorage.ppProfile || '{}');
-    return window.PPTraining ? window.PPTraining.migrateProfile(raw) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+    const p = window.PPTraining ? window.PPTraining.migrateProfile(raw) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
+    bikeWheelCircM = p.wheelCircM || 1.2;
+    return p;
   } catch {
-    return { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+    bikeWheelCircM = 1.2;
+    return { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
   }
 }
 function saveAthleteProfile() {
@@ -1919,13 +1923,16 @@ function saveAthleteProfile() {
     weightKg: +($('prof-w')?.value || 70),
     heightCm: +($('prof-h')?.value || 175),
     age: +($('prof-a')?.value || 35),
-    sex: $('prof-sex')?.value || 'neutral'
-  }) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' };
+    sex: $('prof-sex')?.value || 'neutral',
+    wheelCircM: +($('prof-wheel')?.value || 1.2)
+  }) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
+  bikeWheelCircM = p.wheelCircM || 1.2;
   try { localStorage.ppProfile = JSON.stringify(p); } catch {}
   if ($('prof-w')) $('prof-w').value = p.weightKg;
   if ($('prof-h')) $('prof-h').value = p.heightCm;
   if ($('prof-a')) $('prof-a').value = p.age;
   if ($('prof-sex')) $('prof-sex').value = p.sex;
+  if ($('prof-wheel')) $('prof-wheel').value = p.wheelCircM;
   return p;
 }
 function loadProfileInputs() {
@@ -1934,6 +1941,7 @@ function loadProfileInputs() {
   if ($('prof-h')) $('prof-h').value = p.heightCm;
   if ($('prof-a')) $('prof-a').value = p.age;
   if ($('prof-sex')) $('prof-sex').value = p.sex;
+  if ($('prof-wheel')) $('prof-wheel').value = p.wheelCircM;
 }
 
 function readStageGoal(l, isSecondRun) {
@@ -2990,7 +2998,7 @@ $('isave').onclick = async () => {
     );
   };
 })();
-['prof-w', 'prof-h', 'prof-a', 'prof-sex'].forEach(id => {
+['prof-w', 'prof-h', 'prof-a', 'prof-sex', 'prof-wheel'].forEach(id => {
   const el = $(id);
   if (el) el.addEventListener('change', saveAthleteProfile);
 });
@@ -3506,7 +3514,7 @@ if ('serviceWorker' in navigator) {
 })();
 /* Estrada 3D progressiva em 4 camadas (streaming, biomas, marcos, Fog of War) */
 </script>
-<script src="training-metrics.js?v=49"></script>
+<script src="training-metrics.js?v=53"></script>
 <script src="world-textures.js?v=49"></script>
 <script src="world-biomes.js?v=49"></script>
 <script src="world-props.js?v=49"></script>
