@@ -1046,7 +1046,9 @@ function syncPushState() {
       res: on ? { id: res.id, test: res.test, profile: res.profile, legs: res.legs.map(summary) } : null,
       s: (phase === 'live' || phase === 'countdown' || phase === 'finish') && s ? {
         k: s.k, t: s.t, d: s.d, hs: s.hs, hn: s.hn, n: s.n, ws: s.ws, wn: s.wn,
-        wEst: !!s.wEstAny, kcal: s.kcal || 0, kcalActive: s.kcalActive || 0,
+        wEstAny: !!s.wEstAny, wEst: !!s.wEstAny,
+        wEstLive: !!(s.k === 'bike' && $('wbox')?.classList.contains('est')),
+        kcal: s.kcal || 0, kcalActive: s.kcalActive || 0, workKj: s.workKj || 0,
         goal: s.goal, goalMode: s.goalMode || 'distance', goalSec: s.goalSec || 0, goalKm: s.goalKm || 0,
         clock, point: s.pts[s.pts.length - 1] || null
       } : null,
@@ -1161,6 +1163,15 @@ function applyRemoteState(st) {
   $('pbox').hidden = l.k !== 'run';
   $('wbox').hidden = l.k === 'run';
   ['v', 'c', 'h', 'p', 'w', 'k'].forEach((i, n) => { if ($(i) && st.hud[n] != null) $(i).textContent = st.hud[n]; });
+  if (l.k === 'bike' && st.s) {
+    const isEstLive = !!st.s.wEstLive;
+    const wBox = $('wbox'), wUnit = $('wu');
+    if (wBox) {
+      wBox.classList.toggle('est', isEstLive);
+      wBox.title = st.hud[4] === '--' ? '' : (isEstLive ? 'Potência estimada por velocidade, cadência e inclinação' : 'Potência medida pelo sensor');
+    }
+    if (wUnit) wUnit.textContent = isEstLive ? 'watts est.' : 'watts';
+  }
   $('d').textContent = (s.d || 0).toFixed(2);
   $('t').textContent = fmt(s.t || 0);
   if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
@@ -1188,7 +1199,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   $('claim').onclick = syncTake;
 });
-const val = { run: { v: 0, c: 0, at: 0 }, bike: { v: 0, c: 0, at: 0 }, hr: 0 };
+const val = { run: { v: 0, c: 0, at: 0 }, bike: { v: 0, c: 0, w: 0, wAt: 0, power: 0, at: 0 }, hr: 0 };
 const seen = {};
 
 /* ============================================================
@@ -1787,7 +1798,7 @@ function parse(kind, uuid, d) {
     if (flags & 2) o += 2;
     if (flags & 4) { x.c = d.getUint16(o, true) / 2; o += 2; }
     if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
-    if (flags & 64) x.w = d.getInt16(o, true); return;
+    if (flags & 64) { x.w = Math.max(0, d.getInt16(o, true)); x.wAt = Date.now(); } return;
   }
   if (uuid.startsWith('00002a5b')) {
     let o = 1;
@@ -1798,7 +1809,7 @@ function parse(kind, uuid, d) {
     return;
   }
   if (uuid.startsWith('00002a63')) {
-    const flags = d.getUint16(0, true); x.w = d.getInt16(2, true); let o = 4;
+    const flags = d.getUint16(0, true); x.w = Math.max(0, d.getInt16(2, true)); x.wAt = Date.now(); let o = 4;
     if (flags & 1) o += 1; if (flags & 4) o += 2;
     if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
       const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
@@ -1831,14 +1842,20 @@ async function connectSensor(k) {
     });
     const g = await dev.gatt.connect();
     let n = 0;
+    let hasPower = false;
     for (const [sv, ch] of SV[k]) try {
       const c = await (await g.getPrimaryService(sv)).getCharacteristic(ch);
       c.oncharacteristicvaluechanged = e => parse(k, c.uuid, e.target.value);
       await c.startNotifications(); n++;
+      if (ch === 0x2a63 || ch === 0x2ad2) hasPower = true;
     } catch {}
     if (n) { setSt(`${dev.name || 'Sensor'} conectado.`, false); mark(k, true); }
     else setSt('Esse aparelho não envia os dados esperados.', true);
-    dev.ongattserverdisconnected = () => { setSt(`${dev.name || 'Sensor'} desconectou.`, true); mark(k, false); };
+    dev.ongattserverdisconnected = () => {
+      if (hasPower) { val.bike.w = 0; val.bike.wAt = 0; }
+      setSt(`${dev.name || 'Sensor'} desconectou.`, true);
+      mark(k, false);
+    };
   } catch (e) {
     setSt('Não conectou. ' + e.message, true);
   }
@@ -2018,13 +2035,14 @@ function updateGoalHud() {
 }
 
 function getBikePower(now, live, speedKmh, cadenceRpm, dt, demo) {
-  if (!live) return { watts: 0, est: false };
-  // Sensor BLE real (x.w) ou modo demo simulado (val.bike.power)
-  if (demo && !$('drop').checked && val.bike.power > 0) {
-    return { watts: val.bike.power, est: false };
+  if (!live) return { watts: 0, est: false, liveSensor: false };
+  // Modo demo simulado (val.bike.power) — representa sensor de potência ativo
+  if (demo && !$('drop').checked) {
+    return { watts: Math.max(0, Number(val.bike.power) || 0), est: false, liveSensor: true };
   }
-  if (!demo && Number.isFinite(val.bike.w) && val.bike.w > 0 && now - val.bike.at < 5000) {
-    return { watts: val.bike.w, est: false };
+  // Sensor BLE real: exige pacote de potência recente (wAt), sem confundir com pacotes CSC (at)
+  if (!demo && val.bike.wAt > 0 && now - val.bike.wAt < 5000 && Number.isFinite(val.bike.w)) {
+    return { watts: Math.max(0, val.bike.w), est: false, liveSensor: true };
   }
   const tel = window.ppMap3d?.getTelemetry?.() || {};
   const profile = res?.profile || getAthleteProfile();
@@ -2038,7 +2056,7 @@ function getBikePower(now, live, speedKmh, cadenceRpm, dt, demo) {
         dt
       })
     : 0;
-  return { watts: estW, est: true };
+  return { watts: estW, est: true, liveSensor: false };
 }
 
 let racePhase = 'idle'; // 'idle' | 'countdown' | 'live' | 'finish'
@@ -2320,10 +2338,12 @@ function step() {
 
   let curW = 0;
   let wIsEst = false;
+  let wLiveSensor = false;
   if (s.k === 'bike') {
     const pw = getBikePower(now, live, v, cad, effDtSim || dt, demo);
     curW = pw.watts;
     wIsEst = pw.est;
+    wLiveSensor = !!pw.liveSensor;
     s.lastW = curW;
     if (curW > 0) {
       s.ws += curW;
@@ -2340,6 +2360,7 @@ function step() {
       speedKmh: v,
       grade: tel.grade || 0,
       watts: curW,
+      wattsFromSensor: s.k === 'bike' && wLiveSensor,
       profile: res?.profile || getAthleteProfile()
     });
     s.kcal = (s.kcal || 0) + cal.kcal;
@@ -2367,16 +2388,19 @@ function step() {
   } else {
     const wBox = $('wbox');
     const wUnit = $('wu');
-    if (curW > 0) {
+    if (curW > 0 || wLiveSensor) {
       $('w').textContent = wIsEst ? `~${Math.round(curW)}` : Math.round(curW);
       if (wBox) {
         wBox.classList.toggle('est', wIsEst);
-        wBox.title = wIsEst ? 'Potência estimada por velocidade e cadência' : 'Potência medida pelo sensor';
+        wBox.title = wIsEst ? 'Potência estimada por velocidade, cadência e inclinação' : 'Potência medida pelo sensor';
       }
       if (wUnit) wUnit.textContent = wIsEst ? 'watts est.' : 'watts';
     } else {
       $('w').textContent = '--';
-      if (wBox) wBox.classList.remove('est');
+      if (wBox) {
+        wBox.classList.remove('est');
+        wBox.title = '';
+      }
       if (wUnit) wUnit.textContent = 'watts';
     }
   }
@@ -2833,6 +2857,7 @@ function restoreRaceState() {
     if (s.kcal == null) s.kcal = 0;
     if (s.kcalActive == null) s.kcalActive = 0;
     if (s.workKj == null) s.workKj = 0;
+    if (s.wEstAny == null && s.wEst != null) s.wEstAny = !!s.wEst;
     const savedPhase = st.phase || 'live';
     if (savedPhase === 'countdown' && Number(st.countdownLeft) > 0) {
       const elapsedSec = Math.max(0, Math.round((Date.now() - (st.savedAt || Date.now())) / 1000));
@@ -3514,7 +3539,7 @@ if ('serviceWorker' in navigator) {
 })();
 /* Estrada 3D progressiva em 4 camadas (streaming, biomas, marcos, Fog of War) */
 </script>
-<script src="training-metrics.js?v=53"></script>
+<script src="training-metrics.js?v=54"></script>
 <script src="world-textures.js?v=49"></script>
 <script src="world-biomes.js?v=49"></script>
 <script src="world-props.js?v=49"></script>

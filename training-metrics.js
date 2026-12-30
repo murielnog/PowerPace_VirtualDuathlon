@@ -124,8 +124,8 @@
     if (o.sport === 'bike') {
       const watts = Number(o.watts);
       let effWatts = Number.isFinite(watts) && watts > 0 ? watts : 0;
-      // Fallback mecânico: se não houver sensor de potência/cadência, estima pelo trabalho contra rolamento, aero e gravidade.
-      if (effWatts <= 0) {
+      // Fallback mecânico apenas quando NÃO há sensor de potência ao vivo (um medidor real reportando 0 W indica roda livre/pausa).
+      if (effWatts <= 0 && !o.wattsFromSensor) {
         const speedKmh = Number(o.speedKmh);
         if (Number.isFinite(speedKmh) && speedKmh >= 0.5) {
           const v = speedKmh / 3.6;

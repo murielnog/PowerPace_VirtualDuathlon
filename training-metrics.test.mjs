@@ -77,6 +77,11 @@ test('estimateCalories matches cycling efficiency and ACSM running cost', () => 
   assert.ok(bikeNoCad.workKj > 500 && bikeNoCad.workKj < 800, `Expected plausible kJ for 30km/h/1h, got ${bikeNoCad.workKj}`);
   assert.ok(bikeNoCad.kcalActive > 500 && bikeNoCad.kcalActive < 800, `Expected plausible work kcal for 30km/h/1h, got ${bikeNoCad.kcalActive}`);
 
+  // Live power sensor reporting 0 W (coasting) must NOT fall back to estimated mechanical work
+  const bikeCoastSensor = T.estimateCalories({ sport: 'bike', seconds: 600, speedKmh: 35, watts: 0, wattsFromSensor: true, grade: 0, profile: { weightKg: 70 } });
+  assert.equal(bikeCoastSensor.workKj, 0);
+  assert.equal(bikeCoastSensor.kcalActive, 0);
+
   // Demo 10x elapsed time scales linearly
   const t1 = T.estimateCalories({ sport: 'bike', seconds: 10, watts: 200 });
   const t10 = T.estimateCalories({ sport: 'bike', seconds: 100, watts: 200 });
