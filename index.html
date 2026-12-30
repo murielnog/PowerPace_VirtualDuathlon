@@ -1788,10 +1788,11 @@ function parse(kind, uuid, d) {
     if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
     if (flags & 64) x.w = d.getInt16(o, true); return;
   }
+  const BIKE_WHEEL_CIRC_M = 1.2;
   if (uuid.startsWith('00002a5b')) {
     let o = 1;
     if (f & 1) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * 2.1 * 3.6; }
+      const r = rate('wheel', rev, t); if (r != null) x.v = r * BIKE_WHEEL_CIRC_M * 3.6; }
     if (f & 2) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
       const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
     return;
@@ -1800,7 +1801,7 @@ function parse(kind, uuid, d) {
     const flags = d.getUint16(0, true); x.w = d.getInt16(2, true); let o = 4;
     if (flags & 1) o += 1; if (flags & 4) o += 2;
     if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * 2.1 * 3.6; }
+      const r = rate('wheel', rev, t); if (r != null) x.v = r * BIKE_WHEEL_CIRC_M * 3.6; }
     if (flags & 32) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
       const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
     return;
