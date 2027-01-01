@@ -324,13 +324,17 @@
     const t = Math.max(0, Math.min(1, (d - p0.d) / span));
     return { d, e: p0.e + (p1.e - p0.e) * t, grade: ((p1.e - p0.e) / span) * 100 };
   }
+  let _lastElevKey = '';
   function drawElevBar(distM) {
     const bar = $('elev-bar');
     if (!bar) return;
     const inTrans = $('trans') && !$('trans').hidden;
     const shouldShow = showElev && !!gpxData && bgMode !== 'youtube' && !$('s3')?.hidden && !inTrans;
     bar.hidden = !shouldShow;
-    if (!shouldShow) return;
+    if (!shouldShow) { _lastElevKey = ''; return; }
+    const key = `${gpxData.name || ''}:${Math.round(distM / 2)}`;
+    if (key === _lastElevKey) return;
+    _lastElevKey = key;
     const cv = $('elev-cv'), info = $('elev-grade');
     if (!cv) return;
     const ctx = cv.getContext('2d');
@@ -746,12 +750,16 @@
     return minimapBaseCv;
   }
 
-  function drawMinimap(sDist, grade, ghostState) {
+  let _lastMmDraw = 0, _lastMmBiome = '', _lastMmAccent = '', _lastMmPct = '', _lastMmGrade = '', _lastMmNext = '';
+  function drawMinimap(sDist, grade, ghostState, force) {
     if (!minimapEl || !minimapCv) return;
     const inTrans = $('trans') && !$('trans').hidden;
     const visible = showMinimap && bgMode === 'road3d' && !$('s3')?.hidden && !inTrans;
     minimapEl.hidden = !visible;
     if (!visible || minimapCollapsed) return;
+    const now = performance.now();
+    if (!force && _lastMmDraw > 0 && now - _lastMmDraw < 100) return;
+    _lastMmDraw = now;
     const B = window.PPWorldBiomes;
     const ctx = minimapCv.getContext('2d');
     const W = minimapCv.width, H = minimapCv.height;
@@ -775,18 +783,22 @@
     ctx.beginPath(); ctx.arc(ax, ay, 5.2, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
     ctx.beginPath(); ctx.arc(ax, ay, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#c6f02b'; ctx.fill();
 
-    // Textos do cabeçalho / rodapé
+    // Textos do cabeçalho / rodapé (atualiza DOM apenas quando mudar)
     const blend = B.getBiomeBlend(sDist);
-    const pct = Math.min(100, Math.round((Object.keys(explore.segs).length / 100) * 100));
-    minimapMeta.biome.textContent = blend.primary.name;
-    minimapMeta.biome.style.color = blend.primary.accent;
-    minimapMeta.pct.textContent = `${pct}%`;
-    minimapMeta.grade.textContent = `${grade >= 0 ? '+' : ''}${(grade * 100).toFixed(1)}%`;
+    const bName = blend.primary.name;
+    const bAcc = blend.primary.accent;
+    const pctTxt = `${Math.min(100, Math.round((Object.keys(explore.segs).length / 100) * 100))}%`;
+    const gTxt = `${grade >= 0 ? '+' : ''}${(grade * 100).toFixed(1)}%`;
+    if (bName !== _lastMmBiome) { _lastMmBiome = bName; minimapMeta.biome.textContent = bName; }
+    if (bAcc !== _lastMmAccent) { _lastMmAccent = bAcc; minimapMeta.biome.style.color = bAcc; }
+    if (pctTxt !== _lastMmPct) { _lastMmPct = pctTxt; minimapMeta.pct.textContent = pctTxt; }
+    if (gTxt !== _lastMmGrade) { _lastMmGrade = gTxt; minimapMeta.grade.textContent = gTxt; }
 
     const d = blend.d;
     const nextLm = B.LANDMARKS.find(l => l.dist > d) || { dist: B.LOOP_LEN + B.LANDMARKS[0].dist, name: B.LANDMARKS[0].name };
     const distToLm = Math.max(0, nextLm.dist - d);
-    minimapMeta.next.textContent = `${nextLm.name.split(' ')[0]} · ${(distToLm / 1000).toFixed(2)} km`;
+    const nextTxt = `${nextLm.name.split(' ')[0]} · ${(distToLm / 1000).toFixed(2)} km`;
+    if (nextTxt !== _lastMmNext) { _lastMmNext = nextTxt; minimapMeta.next.textContent = nextTxt; }
   }
 
   function fmtGap(diffM) {
@@ -822,7 +834,8 @@
     entries.sort((a, b) => b.s - a.s);
 
     const meIdx = entries.findIndex(e => e.me);
-    rankHeadEl.textContent = `P${meIdx + 1}/${entries.length}`;
+    const headTxt = `P${meIdx + 1}/${entries.length}`;
+    if (rankHeadEl.textContent !== headTxt) rankHeadEl.textContent = headTxt;
     if (rankCollapsed) return;
 
     let html = '';
@@ -839,8 +852,12 @@
         `<span class="rk-gap${gapCls}">${gapTxt}</span>` +
         `</div>`;
     }
-    rankListEl.innerHTML = html;
+    if (html !== _lastRankHtml) {
+      _lastRankHtml = html;
+      rankListEl.innerHTML = html;
+    }
   }
+  let _lastRankHtml = '';
 
   /* ---------- Botões do HUD ---------- */
   let camBtn = null;
@@ -1367,6 +1384,11 @@
       const h = Math.max(1, host ? (host.clientHeight || window.innerHeight) : window.innerHeight);
       const pr = state.renderer.getPixelRatio ? state.renderer.getPixelRatio() : 1;
       const isWebGL2 = state.renderer.capabilities && state.renderer.capabilities.isWebGL2;
+      const gl = state.renderer.getContext && state.renderer.getContext();
+      const canHalfFloat = !!(isWebGL2 && gl && (
+        gl.getExtension('EXT_color_buffer_float') ||
+        gl.getExtension('EXT_color_buffer_half_float')
+      ));
       const rt = new THREE.WebGLRenderTarget(
         Math.max(1, Math.floor(w * pr)),
         Math.max(1, Math.floor(h * pr)),
@@ -1374,7 +1396,7 @@
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           format: THREE.RGBAFormat,
-          type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType
+          type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType
         }
       );
       const composer = new THREE.EffectComposer(state.renderer, rt);
@@ -1423,6 +1445,7 @@
         const dist = i * step;
         state.sDist = dist;
         stepWorld(0);
+        if (state.renderer && state.renderer.shadowMap) state.renderer.shadowMap.needsUpdate = true;
         renderFrame();
         state.cachedStations = i + 1;
         state.prerenderProgress = (i + 1) / total;
@@ -1885,7 +1908,20 @@
     if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
     if (state.swTimer) { clearTimeout(state.swTimer); state.swTimer = 0; }
     if (state.resizeHandler) { window.removeEventListener('resize', state.resizeHandler); state.resizeHandler = null; }
+    if (state.orientHandler) { window.removeEventListener('orientationchange', state.orientHandler); state.orientHandler = null; }
+    if (state.orientTimer) { clearTimeout(state.orientTimer); state.orientTimer = 0; }
     if (state.visHandler) { document.removeEventListener('visibilitychange', state.visHandler); state.visHandler = null; }
+    if (state.ctxLostHandler && state.renderer?.domElement) {
+      state.renderer.domElement.removeEventListener('webglcontextlost', state.ctxLostHandler);
+      state.ctxLostHandler = null;
+    }
+    if (state.ctxRestoredHandler && state.renderer?.domElement) {
+      state.renderer.domElement.removeEventListener('webglcontextrestored', state.ctxRestoredHandler);
+      state.ctxRestoredHandler = null;
+    }
+    state.contextLost = false;
+    _lastMmDraw = 0; _lastMmBiome = ''; _lastMmAccent = ''; _lastMmPct = ''; _lastMmGrade = ''; _lastMmNext = '';
+    _lastRankHtml = ''; _lastElevKey = '';
     state.tabHidden = false;
     cleanupPlaybackResources();
     if (state.mixer) { state.mixer.stopAllAction(); state.mixer = null; }
@@ -2111,6 +2147,8 @@
       renderer.toneMappingExposure = 1.08;
       renderer.shadowMap.enabled = !isSw;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
       host.innerHTML = '';
       host.appendChild(renderer.domElement);
 
@@ -2325,6 +2363,35 @@
       };
       state.resizeHandler = onResize;
       window.addEventListener('resize', onResize);
+
+      const onOrient = () => {
+        if (state.orientTimer) clearTimeout(state.orientTimer);
+        state.orientTimer = setTimeout(() => {
+          state.orientTimer = 0;
+          onResize();
+        }, 120);
+      };
+      state.orientHandler = onOrient;
+      window.addEventListener('orientationchange', onOrient);
+
+      const onCtxLost = e => {
+        if (e && e.preventDefault) e.preventDefault();
+        state.contextLost = true;
+        if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
+        if (state.swTimer) { clearTimeout(state.swTimer); state.swTimer = 0; }
+      };
+      const onCtxRestored = () => {
+        state.contextLost = false;
+        const wasStandby = !!state.preloadedStandby;
+        disposeMap3d();
+        if (bgMode === 'road3d' && (!wasStandby || !$('s3')?.hidden)) {
+          initMap3d({ standby: wasStandby && !!$('s3')?.hidden });
+        }
+      };
+      state.ctxLostHandler = onCtxLost;
+      state.ctxRestoredHandler = onCtxRestored;
+      renderer.domElement.addEventListener('webglcontextlost', onCtxLost, false);
+      renderer.domElement.addEventListener('webglcontextrestored', onCtxRestored, false);
 
       const onVis = () => {
         state.tabHidden = document.visibilityState === 'hidden';
@@ -2757,8 +2824,15 @@
 
     state.world.setSkyCenter(state.camera.position.x, state.camera.position.y, state.camera.position.z);
 
+    // Re-rasteriza sombra 4096×4096 apenas quando há movimento, rivais ativos ou atualização forçada
+    if (state.renderer && state.renderer.shadowMap && state.renderer.shadowMap.enabled) {
+      if (dt === 0 || !frozen || playback.forceDirty || (rivalsActive() && state.competitors.length && !paused)) {
+        state.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+
     maybeShowForkPrompt(state.sDist);
-    drawMinimap(state.sDist, pose.grade, ghostState);
+    drawMinimap(state.sDist, pose.grade, ghostState, dt === 0);
     drawRanking(state.sDist, state.competitors, dt === 0);
     drawElevBar(readDistM());
   }
@@ -2778,11 +2852,21 @@
 
   function tickLoop(now) {
     if (!state.active || !state.renderer || !state.scene || !state.camera) return;
+    if (state.contextLost) return;
     if (bgMode !== 'road3d' || $('s3')?.hidden) return;
     if (state.tabHidden) {
       state.lastTime = now;
       afterDraw(tickLoop);
       return;
+    }
+    if (state.pausedNow && playback.pausedRendered && !playback.forceDirty) {
+      const tp = readTelemetrySnapshot();
+      if (tp.effPaused && !tp.effCounting) {
+        state.lastTime = now;
+        afterDraw(tickLoop);
+        return;
+      }
+      playback.forceDirty = true;
     }
     const dt = Math.min(0.08, Math.max(0, (now - state.lastTime) / 1000));
     state.lastTime = now;

@@ -1327,11 +1327,25 @@
     const _gDir = new THREE.Vector3();
     const _samplesCache = { samples: [], sStart: 0 };
     let lastRebuildDist = -9999;
+    let lastNormalsDist = -9999;
     let lastSStart = -999999;
     let lastChoicesSig = '';
+    let lastParkLawnCount = -1;
+    let lastSerraSoilCount = -1;
     let wasNearCoast = false;
     let curParkWeight = 1.0;
     let curLawnWeight = 1.0;
+
+    function computeChoicesSig(map) {
+      if (!map) return '';
+      let sig = '';
+      for (const k in map) {
+        if (Object.prototype.hasOwnProperty.call(map, k)) {
+          sig += k + ':' + map[k] + ';';
+        }
+      }
+      return sig;
+    }
 
     // Colunas extras exclusivas da Serra para cobrir imediatamente atrás do guard-rail (sem calçada)
     const SERRA_EDGE_COLS = [
@@ -2178,11 +2192,12 @@
 
       const sStart = Math.floor((sDist - BEHIND) / STEP) * STEP;
       const sEnd = sStart + WIN_LEN;
-      const choicesSig = JSON.stringify(choicesMap || {});
+      const choicesSig = computeChoicesSig(choicesMap);
       const moved = !_samplesCache.samples.length || Math.abs(sDist - lastRebuildDist) > 1e-5 || choicesSig !== lastChoicesSig;
       const gridShifted = !_samplesCache.samples.length || sStart !== lastSStart || choicesSig !== lastChoicesSig;
+      const needNormals = gridShifted || Math.abs(sDist - lastNormalsDist) >= 1.5;
 
-      const nearCoast = B.getBiomeBlend(sDist).weights.coast > 0.01 ||
+      const nearCoast = biomeBlendNow.weights.coast > 0.01 ||
                         B.getBiomeBlend(sDist + 400).weights.coast > 0.05 ||
                         B.getBiomeBlend(sDist - 90).weights.coast > 0.05;
       // Garante o plano de água reflexiva sob o vão da ponte costeira mesmo se a janela cruzar a transição
@@ -2340,15 +2355,15 @@
           roadGeo.attributes.uv.needsUpdate = true;
           roadGeo.attributes.aBiome.needsUpdate = true;
         }
-        roadGeo.computeVertexNormals();
+        if (needNormals) roadGeo.computeVertexNormals();
 
         curbGeo.attributes.position.needsUpdate = true;
         if (gridShifted) curbGeo.attributes.uv.needsUpdate = true;
-        curbGeo.computeVertexNormals();
+        if (needNormals) curbGeo.computeVertexNormals();
 
         swGeo.attributes.position.needsUpdate = true;
         if (gridShifted) swGeo.attributes.uv.needsUpdate = true;
-        swGeo.computeVertexNormals();
+        if (needNormals) swGeo.computeVertexNormals();
 
         terGeo.attributes.position.needsUpdate = true;
         if (gridShifted) {
@@ -2356,7 +2371,10 @@
           terGeo.attributes.uv.needsUpdate = true;
           terGeo.attributes.aBiome.needsUpdate = true;
         }
-        terGeo.computeVertexNormals();
+        if (needNormals) {
+          terGeo.computeVertexNormals();
+          lastNormalsDist = sDist;
+        }
 
         if (waterActive) {
           waterGeo.attributes.position.needsUpdate = true;
@@ -2613,9 +2631,11 @@
                   _dummy.updateMatrix();
                   const sIdx = cIdx.serraSoil++;
                   pools.serraSoil.setMatrixAt(sIdx, _dummy.matrix);
-                  const sLight = 0.50 + h3 * 0.14 + (1 - earthGap) * 0.04;
-                  _color.setHSL(0.088 + (h1 - 0.5) * 0.016, 0.12 + h2 * 0.05, sLight).convertSRGBToLinear();
-                  pools.serraSoil.setColorAt(sIdx, _color);
+                  if (gridShifted || sIdx >= lastSerraSoilCount) {
+                    const sLight = 0.50 + h3 * 0.14 + (1 - earthGap) * 0.04;
+                    _color.setHSL(0.088 + (h1 - 0.5) * 0.016, 0.12 + h2 * 0.05, sLight).convertSRGBToLinear();
+                    pools.serraSoil.setColorAt(sIdx, _color);
+                  }
                 }
 
                 if (grassEarthMask <= 0.10) continue;
@@ -2634,24 +2654,31 @@
                 const idx = cIdx.parkLawn++;
                 pools.parkLawn.setMatrixAt(idx, _dummy.matrix);
 
-                const nWarm = Math.sin(sFinal * 0.017 - sd * 0.031) * 0.5 + 0.5;
-                const nPatch = Math.sin(sFinal * 0.036 + sd * 0.082) * 0.05;
-                const nAlpine = Math.cos(sFinal * 0.023 + sd * 0.049) * 0.5 + 0.5;
-                const hue = 0.235 + nWarm * 0.036 + mtnW * (0.015 + nAlpine * 0.030) + (h1 - 0.5) * 0.022;
-                const sat = 0.14 + nWarm * 0.07 + mtnW * (0.02 + nAlpine * 0.04);
-                const baseLight = 0.88 - mtnW * (0.05 + (1 - nAlpine) * 0.08) + nWarm * 0.14 + nPatch + (h3 - 0.5) * 0.09;
-                _color.setHSL(hue, sat, Math.min(1.04, Math.max(0.66, baseLight))).convertSRGBToLinear();
-                pools.parkLawn.setColorAt(idx, _color);
+                if (gridShifted || idx >= lastParkLawnCount) {
+                  const nWarm = Math.sin(sFinal * 0.017 - sd * 0.031) * 0.5 + 0.5;
+                  const nPatch = Math.sin(sFinal * 0.036 + sd * 0.082) * 0.05;
+                  const nAlpine = Math.cos(sFinal * 0.023 + sd * 0.049) * 0.5 + 0.5;
+                  const hue = 0.235 + nWarm * 0.036 + mtnW * (0.015 + nAlpine * 0.030) + (h1 - 0.5) * 0.022;
+                  const sat = 0.14 + nWarm * 0.07 + mtnW * (0.02 + nAlpine * 0.04);
+                  const baseLight = 0.88 - mtnW * (0.05 + (1 - nAlpine) * 0.08) + nWarm * 0.14 + nPatch + (h3 - 0.5) * 0.09;
+                  _color.setHSL(hue, sat, Math.min(1.04, Math.max(0.66, baseLight))).convertSRGBToLinear();
+                  pools.parkLawn.setColorAt(idx, _color);
+                }
               }
             }
           }
         }
 
+        const lawnCountChanged = cIdx.parkLawn !== lastParkLawnCount;
+        const soilCountChanged = cIdx.serraSoil !== lastSerraSoilCount;
+        lastParkLawnCount = cIdx.parkLawn;
+        lastSerraSoilCount = cIdx.serraSoil;
         Object.keys(pools).forEach(k => {
           const p = pools[k];
           p.count = cIdx[k];
           p.instanceMatrix.needsUpdate = true;
-          if ((gridShifted || k === 'parkLawn' || k === 'serraSoil') && p.instanceColor) p.instanceColor.needsUpdate = true;
+          const needCol = gridShifted || (k === 'parkLawn' && lawnCountChanged) || (k === 'serraSoil' && soilCountChanged);
+          if (needCol && p.instanceColor) p.instanceColor.needsUpdate = true;
         });
 
         // Marcos (Landmarks)
