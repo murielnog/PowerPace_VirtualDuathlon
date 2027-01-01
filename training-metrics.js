@@ -25,7 +25,10 @@
     CYCLING_GROSS_EFFICIENCY: 0.239, // ~23.9% gross efficiency (~1 kcal per kJ mechanical work)
     ACSM_REST_VO2: 3.5,           // Resting oxygen uptake (ml/kg/min)
     WALK_SPEED_KMH: 6.5,          // Walk-to-run transition threshold (km/h)
-    POWER_EMA_TAU: 2.0            // EMA time constant (s)
+    POWER_EMA_TAU: 2.0,           // EMA time constant (s)
+    FTP_TEST_FACTOR: 0.95,        // FTP = 95% of 20-minute average power
+    FTP_MAIN_SEC: 1200,           // 20-minute main effort
+    FTP_LTHR_WINDOW_SEC: 900      // LTHR from the last 15 minutes of the 20-minute effort
   });
 
   const DEFAULT_PROFILE = Object.freeze({
@@ -33,8 +36,42 @@
     heightCm: 175,
     age: 35,
     sex: 'neutral',
-    wheelCircM: 1.2
+    wheelCircM: 1.2,
+    ftpWatts: 250,
+    lthrBpm: 170,
+    ftpUpdatedAt: 0
   });
+
+  // 7 zonas Coggan de potência (% do FTP)
+  const POWER_ZONES = Object.freeze([
+    { index: 1, code: 'Z1', name: 'Recuperação', color: '#94a3b8', minPct: 0, maxPct: 0.55, rangeText: '<55%' },
+    { index: 2, code: 'Z2', name: 'Resistência', color: '#38bdf8', minPct: 0.55, maxPct: 0.75, rangeText: '56–75%' },
+    { index: 3, code: 'Z3', name: 'Tempo', color: '#34d399', minPct: 0.75, maxPct: 0.90, rangeText: '76–90%' },
+    { index: 4, code: 'Z4', name: 'Limiar', color: '#facc15', minPct: 0.90, maxPct: 1.05, rangeText: '91–105%' },
+    { index: 5, code: 'Z5', name: 'VO2 Máx', color: '#fb923c', minPct: 1.05, maxPct: 1.20, rangeText: '106–120%' },
+    { index: 6, code: 'Z6', name: 'Anaeróbico', color: '#f87171', minPct: 1.20, maxPct: 1.50, rangeText: '121–150%' },
+    { index: 7, code: 'Z7', name: 'Neuromuscular', color: '#e879f9', minPct: 1.50, maxPct: Infinity, rangeText: '>150%' }
+  ]);
+
+  // 5 zonas de FC ancoradas no LTHR (% do LTHR)
+  const HR_ZONES = Object.freeze([
+    { index: 1, code: 'Z1', name: 'Recuperação', color: '#94a3b8', minPct: 0, maxPct: 0.81, rangeText: '<81%' },
+    { index: 2, code: 'Z2', name: 'Base Aeróbica', color: '#38bdf8', minPct: 0.81, maxPct: 0.90, rangeText: '81–89%' },
+    { index: 3, code: 'Z3', name: 'Tempo', color: '#34d399', minPct: 0.90, maxPct: 0.94, rangeText: '90–93%' },
+    { index: 4, code: 'Z4', name: 'Limiar', color: '#facc15', minPct: 0.94, maxPct: 1.00, rangeText: '94–99%' },
+    { index: 5, code: 'Z5', name: 'VO2 / Anaeróbico', color: '#f87171', minPct: 1.00, maxPct: Infinity, rangeText: '≥100%' }
+  ]);
+
+  // Protocolo guiado de Teste de FTP de 20 minutos (em segundos)
+  const FTP_TEST_PHASES = Object.freeze([
+    { id: 'warmup', label: 'Aquecimento leve', durSec: 600, strong: false, desc: 'Pedalada confortável para preparar as pernas' },
+    { id: 'activation', label: '3 tiros de ativação', durSec: 360, strong: true, desc: '3 × (1 min forte / 1 min recuperação)' },
+    { id: 'blowout', label: 'Esforço forte de 5 min', durSec: 300, strong: true, desc: 'Esvazie a reserva anaeróbica em ritmo forte sustentado' },
+    { id: 'recovery', label: 'Recuperação de 5 min', durSec: 300, strong: false, desc: 'Girado leve antes do bloco principal' },
+    { id: 'main', label: 'Bloco principal — 20 min', durSec: 1200, strong: true, desc: 'Máximo sustentável constante; registra potência 20 min e FC dos últimos 15 min' },
+    { id: 'cooldown', label: 'Volta à calma', durSec: 300, strong: false, desc: 'Pedalada leve para encerrar' }
+  ]);
+  const FTP_TEST_TOTAL_SEC = FTP_TEST_PHASES.reduce((a, p) => a + p.durSec, 0);
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -50,13 +87,134 @@
     const h = Number(src.heightCm);
     const a = Number(src.age);
     const wc = Number(src.wheelCircM);
+    const ftp = Number(src.ftpWatts);
+    const lthr = Number(src.lthrBpm);
+    const upd = Number(src.ftpUpdatedAt);
     const sex = src.sex === 'male' || src.sex === 'female' ? src.sex : 'neutral';
     return {
       weightKg: Number.isFinite(w) && w > 0 ? Math.round(clamp(w, 30, 200) * 10) / 10 : DEFAULT_PROFILE.weightKg,
       heightCm: Number.isFinite(h) && h > 0 ? Math.round(clamp(h, 120, 220)) : DEFAULT_PROFILE.heightCm,
       age: Number.isFinite(a) && a > 0 ? Math.round(clamp(a, 10, 100)) : DEFAULT_PROFILE.age,
       sex,
-      wheelCircM: Number.isFinite(wc) && wc > 0 ? Math.round(clamp(wc, 0.5, 3.0) * 1000) / 1000 : DEFAULT_PROFILE.wheelCircM
+      wheelCircM: Number.isFinite(wc) && wc > 0 ? Math.round(clamp(wc, 0.5, 3.0) * 1000) / 1000 : DEFAULT_PROFILE.wheelCircM,
+      ftpWatts: Number.isFinite(ftp) && ftp > 0 ? Math.round(clamp(ftp, 50, 600)) : DEFAULT_PROFILE.ftpWatts,
+      lthrBpm: Number.isFinite(lthr) && lthr > 0 ? Math.round(clamp(lthr, 80, 220)) : DEFAULT_PROFILE.lthrBpm,
+      ftpUpdatedAt: Number.isFinite(upd) && upd > 0 ? Math.round(upd) : 0
+    };
+  }
+
+  /**
+   * Tabela das 7 zonas de potência (Coggan) para um FTP em watts.
+   * Faixas em watts usam percentuais inteiros (55/75/90/105/120/150%).
+   */
+  function powerZoneTable(ftpWatts) {
+    const ftp = clamp(Number(ftpWatts) || DEFAULT_PROFILE.ftpWatts, 50, 600);
+    const maxWatts = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50];
+    return POWER_ZONES.map((z, i) => {
+      const minW = i === 0 ? 0 : Math.round(ftp * maxWatts[i - 1]) + 1;
+      const maxW = i < maxWatts.length ? Math.floor(ftp * maxWatts[i]) : null;
+      return {
+        ...z,
+        minW,
+        maxW,
+        rangeText: z.rangeText,
+        wattsText: maxW == null ? `${minW}+ W` : `${minW}–${maxW} W`
+      };
+    });
+  }
+
+  function classifyPowerZone(watts, ftpWatts) {
+    const w = Number(watts);
+    const ftp = Number(ftpWatts);
+    if (!Number.isFinite(w) || w < 0 || !Number.isFinite(ftp) || ftp <= 0) return null;
+    const ratio = w / ftp;
+    for (let i = 0; i < POWER_ZONES.length; i++) {
+      const z = POWER_ZONES[i];
+      if (z.maxPct === Infinity || ratio <= z.maxPct + 1e-9) return { ...z, ratio };
+    }
+    return { ...POWER_ZONES[POWER_ZONES.length - 1], ratio };
+  }
+
+  function hrZoneTable(lthrBpm) {
+    const lthr = clamp(Number(lthrBpm) || DEFAULT_PROFILE.lthrBpm, 80, 220);
+    const maxPcts = [0.81, 0.90, 0.94, 1.00];
+    return HR_ZONES.map((z, i) => {
+      const minBpm = i === 0 ? 0 : Math.round(lthr * maxPcts[i - 1]) + 1;
+      const maxBpm = i < maxPcts.length ? Math.floor(lthr * maxPcts[i]) : null;
+      return {
+        ...z,
+        minBpm,
+        maxBpm,
+        bpmText: maxBpm == null ? `${minBpm}+ bpm` : `${minBpm}–${maxBpm} bpm`
+      };
+    });
+  }
+
+  function classifyHrZone(bpm, lthrBpm) {
+    const v = Number(bpm);
+    const lthr = Number(lthrBpm);
+    if (!Number.isFinite(v) || v <= 0 || !Number.isFinite(lthr) || lthr <= 0) return null;
+    const ratio = v / lthr;
+    for (let i = 0; i < HR_ZONES.length; i++) {
+      const z = HR_ZONES[i];
+      if (z.maxPct === Infinity || ratio <= z.maxPct + 1e-9) return { ...z, ratio };
+    }
+    return { ...HR_ZONES[HR_ZONES.length - 1], ratio };
+  }
+
+  /**
+   * Resultado do Teste de FTP de 20 minutos:
+   * FTP = 95% da potência média dos 20 min; LTHR = FC média dos últimos 15 min.
+   */
+  function computeFtpTest(opts) {
+    const o = opts || {};
+    const avg20 = Number(o.avg20mW);
+    const avg15Hr = Number(o.avg15mHr);
+    const hasW = Number.isFinite(avg20) && avg20 > 0;
+    const hasHr = Number.isFinite(avg15Hr) && avg15Hr > 0;
+    const ftpWatts = hasW ? Math.round(clamp(avg20 * CONSTANTS.FTP_TEST_FACTOR, 50, 600)) : 0;
+    const lthrBpm = hasHr ? Math.round(clamp(avg15Hr, 80, 220)) : 0;
+    return {
+      avg20mW: hasW ? Math.round(avg20) : 0,
+      ftpWatts,
+      avg15mHr: hasHr ? Math.round(avg15Hr) : 0,
+      lthrBpm,
+      estimatedPower: !!o.estimatedPower
+    };
+  }
+
+  /**
+   * Fase atual do protocolo guiado de FTP para um tempo decorrido (segundos).
+   * Retorna { phase, index, phaseElapsed, phaseRemaining, totalElapsed, totalRemaining, done }.
+   */
+  function ftpTestPhaseAt(elapsedSec) {
+    const t = Math.max(0, Number(elapsedSec) || 0);
+    let acc = 0;
+    for (let i = 0; i < FTP_TEST_PHASES.length; i++) {
+      const p = FTP_TEST_PHASES[i];
+      if (t < acc + p.durSec) {
+        const phaseElapsed = t - acc;
+        return {
+          phase: p,
+          index: i,
+          phaseElapsed,
+          phaseRemaining: p.durSec - phaseElapsed,
+          totalElapsed: t,
+          totalRemaining: Math.max(0, FTP_TEST_TOTAL_SEC - t),
+          done: false
+        };
+      }
+      acc += p.durSec;
+    }
+    const last = FTP_TEST_PHASES[FTP_TEST_PHASES.length - 1];
+    return {
+      phase: last,
+      index: FTP_TEST_PHASES.length - 1,
+      phaseElapsed: last.durSec,
+      phaseRemaining: 0,
+      totalElapsed: t,
+      totalRemaining: 0,
+      done: true
     };
   }
 
@@ -116,8 +274,9 @@
       return { kcal: 0, kcalActive: 0, kcalRest: 0, workKj: 0 };
     }
     const p = migrateProfile(o.profile);
-    const bmr = computeBmr(p);
-    const kcalRest = (bmr / 1440 / 60) * seconds;
+    // Energia ativa = trabalho líquido realizado. TMB/repouso só entra se explicitamente solicitado.
+    const bmr = o.includeRest ? computeBmr(p) : 0;
+    const kcalRest = o.includeRest ? (bmr / 1440 / 60) * seconds : 0;
     let kcalActive = 0;
     let workKj = 0;
 
@@ -139,8 +298,8 @@
         }
       }
       workKj = (effWatts * seconds) / 1000;
-      // Trabalho mecânico (kJ) convertido pela eficiência bruta (~23.9% => ~1 kcal por kJ)
-      kcalActive = workKj / (CONSTANTS.CYCLING_GROSS_EFFICIENCY * 4.184);
+      // Regra do produto: na bike, kcal ativa é estritamente igual ao trabalho mecânico (1 kcal = 1 kJ).
+      kcalActive = workKj;
     } else {
       const speedKmh = Number(o.speedKmh);
       if (Number.isFinite(speedKmh) && speedKmh >= 0.3) {
@@ -240,11 +399,10 @@
     if (
       saved.length === def.length - 1 &&
       unique.size === saved.length &&
-      def.includes('k') &&
-      !unique.has('k') &&
       saved.every(k => validSet.has(k))
     ) {
-      return saved.concat(['k']);
+      const missing = def.filter(k => !unique.has(k));
+      if (missing.length === 1) return saved.concat(missing);
     }
     return def;
   }
@@ -392,9 +550,19 @@
   return {
     CONSTANTS,
     DEFAULT_PROFILE,
+    POWER_ZONES,
+    HR_ZONES,
+    FTP_TEST_PHASES,
+    FTP_TEST_TOTAL_SEC,
     estimateBikePower,
     computeBmr,
     estimateCalories,
+    powerZoneTable,
+    classifyPowerZone,
+    hrZoneTable,
+    classifyHrZone,
+    computeFtpTest,
+    ftpTestPhaseAt,
     parseGoal,
     goalProgress,
     formatDuration,

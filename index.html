@@ -569,6 +569,101 @@ body.intrans #sim{display:none}
 #race-summary .rs-ic{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 12px;border-radius:10px;background:#171b20;border:1px solid var(--line2);font-size:.84rem}
 #race-summary .rs-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 body.countdown .hud-mid{pointer-events:none}
+/* ===== Zonas, FTP/LTHR, resumo e histórico ===== */
+.hud-zones{display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.hz{display:flex;align-items:center;gap:8px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-left:4px solid var(--zc,#94a3b8);border-radius:8px;padding:6px 10px;min-width:138px;box-shadow:0 4px 14px rgba(0,0,0,.32)}
+.hz[hidden]{display:none}
+.hz>b{font:800 1.08rem/1 var(--disp);color:var(--zc,#94a3b8);letter-spacing:.05em}
+.hz .hz-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.hz .hz-txt em{font:700 .68rem var(--disp);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--txt);white-space:nowrap}
+.hz .hz-txt small{font:600 .62rem var(--body);color:var(--mut);white-space:nowrap}
+.m[data-zone="z1"]{border-top-color:#94a3b8}.m[data-zone="z1"] b{color:#cbd5e1}
+.m[data-zone="z2"]{border-top-color:#38bdf8}.m[data-zone="z2"] b{color:#7dd3fc}
+.m[data-zone="z3"]{border-top-color:#34d399}.m[data-zone="z3"] b{color:#6ee7b7}
+.m[data-zone="z4"]{border-top-color:#facc15}.m[data-zone="z4"] b{color:#fde047}
+.m[data-zone="z5"]{border-top-color:#fb923c}.m[data-zone="z5"] b{color:#fdba74}
+.m[data-zone="z6"]{border-top-color:#f87171}.m[data-zone="z6"] b{color:#fca5a5}
+.m[data-zone="z7"]{border-top-color:#e879f9}.m[data-zone="z7"] b{color:#f0abfc}
+.zone-bars{display:flex;flex-direction:column;gap:8px;min-width:0}
+.zone-row{display:flex;flex-direction:column;gap:4px}
+.zone-row-head{display:flex;justify-content:space-between;gap:8px;font:700 .68rem var(--disp);letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+.zone-row-head span:last-child{color:var(--txt);font-family:var(--body);font-weight:600;letter-spacing:0;text-transform:none}
+.zone-stack{display:flex;height:11px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.07)}
+.zone-stack i{display:block;height:100%;min-width:0}
+.zone-legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.68rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.zone-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.zone-legend b{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+#s1 .ftp-zone-wrap{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){#s1 .ftp-zone-wrap{grid-template-columns:1fr}}
+.zone-card{border:1px solid var(--line);border-radius:10px;background:#141414;padding:10px 12px;min-width:0}
+.zone-card h3{font:700 .78rem var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--y);margin:0 0 8px}
+.zone-table{width:100%;border-collapse:collapse;font-size:.76rem;font-variant-numeric:tabular-nums}
+.zone-table th{text-align:left;font:600 .64rem var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:0 4px 4px}
+.zone-table td{padding:5px 4px;border-top:1px solid var(--line);color:var(--mut)}
+.zone-table td:first-child{color:var(--txt);font-weight:700;white-space:nowrap}
+.zone-table td:last-child{text-align:right;color:var(--txt);white-space:nowrap}
+.zone-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.ftp-subsection{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ftp-subsection h3{margin:0 0 10px;font:700 .82rem var(--disp);letter-spacing:.13em;text-transform:uppercase;color:var(--y)}
+.ftp-history{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:.76rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.ftp-history h4{margin:0 0 2px;font:700 .66rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ftp-history-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:5px 8px;border-top:1px solid var(--line)}
+.ftp-history-row b{color:var(--txt);font-weight:700}
+.ft-compare{font-size:.82rem;color:var(--txt);background:#171b20;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;margin:0;font-variant-numeric:tabular-nums}
+.ft-compare b{color:var(--y)}
+.ftp-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#ftp-test-btn{border-color:var(--y);color:var(--y);background:rgba(198,240,43,.08);font:700 .82rem var(--disp);letter-spacing:.09em;text-transform:uppercase}
+#ftp-profile-status{font-size:.78rem;color:var(--bike);min-height:1.1em;margin:8px 0 0}
+#ftp-test{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,8,10,.9);overflow:auto}
+#ftp-test[hidden]{display:none}
+.ft-box{width:min(580px,100%);background:#13161a;border:1px solid var(--line2);border-top:4px solid var(--y);border-radius:16px;padding:22px;color:var(--txt);box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.ft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ft-head h3{margin:4px 0 2px;font:800 1.55rem/1.05 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--y)}
+.ft-sub{font-size:.82rem;color:var(--mut);margin:0}
+.ft-timer{text-align:center;margin:16px 0 12px}
+.ft-timer b{display:block;font:800 3.2rem/1 var(--disp);font-variant-numeric:tabular-nums;color:#fff}
+.ft-timer small{font:700 .72rem var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.ft-progress{height:8px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin:10px 0 14px}
+.ft-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bike),var(--y));transition:width .3s linear}
+.ft-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+@media(max-width:560px){.ft-stats{grid-template-columns:1fr 1fr}}
+.ft-stat{background:#1b1f25;border:1px solid var(--line2);border-radius:10px;padding:9px 8px;text-align:center}
+.ft-stat b{display:block;font:800 1.34rem/1.1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
+.ft-stat small{font-size:.65rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.ft-guide{font-size:.84rem;color:var(--mut);background:#171b20;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ft-guide b{color:var(--txt)}
+.ft-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+.ft-result{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.ft-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ft-result-grid .ft-stat b{color:var(--y);font-size:1.75rem}
+#race-summary .rs-profile-snap .zone-bars{margin-top:2px}
+.rs-profile-snap{font-size:.78rem;color:var(--mut);display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.rs-profile-snap b{color:var(--txt);font-weight:700}
+#race-summary .rs-leg{flex-direction:column;align-items:stretch;gap:6px}
+.rs-leg-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rs-zone-block{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:#171b20;border:1px solid var(--line2)}
+.hist-leg .zone-bars{grid-column:1/-1;margin-top:4px}
+.hist-profile-snap{font-size:.74rem;color:var(--mut);display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}
+.hist-profile-snap b{color:var(--txt);font-weight:600}
+#s2-playback-status{font-size:.72rem;color:var(--bike)}
+#s2-map-playback{min-width:min(280px,100%)}
+/* Sem backdrop-filter sobre o canvas (desempenho em mobile) */
+#stage-ov{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(8,11,15,.84)}
+#race-summary{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(4,6,8,.88)}
+/* Alvos de toque confortáveis no mobile / telas sensíveis ao toque */
+@media(max-width:760px),(pointer:coarse){
+  button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:44px}
+  .order-pill,.goal-preset,.bg-opt,.map-card,.s2-tod-btn,.s2-biome-btn,.s2-gpx-opt summary,
+  .hist-leg button,.hist-actions button,.hud-order-item button,.ftp-actions button,
+  .hud-btns button,#pause,#next,#toggle-next,#cam-btn,#scn-btn,#stage button,#ov-skip,
+  .hist-sync button,.cf-btns button,.rs-btns button{min-height:44px;min-width:44px}
+  .hud-order-item button{padding:8px 10px}
+  #stage-ov .ov-stat{min-width:96px}
+  .hz{min-width:0;padding:5px 8px}
+  .hz .hz-txt em{font-size:.62rem}
+  .hz .hz-txt small{font-size:.58rem}
+  .hud-zones{gap:5px}
+}
 </style>
   <link rel="icon" href="powerpace.png">
   <link rel="apple-touch-icon" href="powerpace.png">
@@ -676,7 +771,30 @@ body.countdown .hud-mid{pointer-events:none}
         </label>
         <label>Circunferência da roda (m) <input id="prof-wheel" type="number" min="0.5" max="3" step="0.001" value="1.2"></label>
        </div>
-       <p class="hint">Calorias estimadas pelo trabalho realizado (potência/kJ na bike e custo líquido ACSM na corrida). A circunferência da roda ajusta a velocidade dos sensores Bluetooth de bike (padrão: <strong>1.2 m</strong>; ref.: 700×25 ≈ 2.105 m, 29″ ≈ 2.288 m).</p>
+       <section class="ftp-subsection" aria-labelledby="ftp-sub-title">
+        <h3 id="ftp-sub-title">FTP, LTHR e Zonas de Treino</h3>
+        <div class="prof-grid">
+         <label>FTP (watts) <input id="prof-ftp" type="number" min="50" max="600" step="1" value="250"></label>
+         <label>LTHR (bpm) <input id="prof-lthr" type="number" min="80" max="220" step="1" value="170"></label>
+        </div>
+        <div class="ftp-actions">
+         <button id="ftp-test-btn" type="button">Fazer Teste de FTP (20 min)</button>
+         <span class="hint" id="ftp-updated"></span>
+        </div>
+        <p id="ftp-profile-status" role="status"></p>
+        <div class="ftp-zone-wrap">
+         <div class="zone-card">
+          <h3>Zonas de potência (Coggan · 7 zonas)</h3>
+          <div id="power-zones-table"></div>
+         </div>
+         <div class="zone-card">
+          <h3>Zonas de frequência cardíaca (5 zonas)</h3>
+          <div id="hr-zones-table"></div>
+         </div>
+        </div>
+        <div id="ftp-history" class="ftp-history" hidden></div>
+       </section>
+       <p class="hint">Calorias estimadas pelo trabalho realizado: na bike <strong>kcal ativa = kJ</strong> (1:1); na corrida, custo líquido ACSM (sem TMB/repouso). A circunferência da roda ajusta a velocidade dos sensores Bluetooth de bike (padrão: <strong>1.2 m</strong>; ref.: 700×25 ≈ 2.105 m, 29″ ≈ 2.288 m). As zonas usam o FTP e o LTHR informados (ou o resultado do teste guiado de 20 min).</p>
       </details>
       <details>
        <summary>Intervals.icu (opcional)</summary>
@@ -778,6 +896,17 @@ body.countdown .hud-mid{pointer-events:none}
         <span>Pacers / Rivais</span>
         <div class="s2-tod-group" id="s2-rivals-group"></div>
        </div>
+       <div class="s2-road3d-bar">
+        <div class="s2-biome-head" style="flex:1;min-width:180px">
+         <span>Reprodução do mapa</span>
+         <small id="s2-playback-status">Detectando aparelho…</small>
+        </div>
+        <select id="s2-map-playback" aria-label="Modo de reprodução do mapa 3D">
+         <option value="auto">Auto · Tempo Real 3D · Pré-renderizado (Vídeo)</option>
+         <option value="realtime">Tempo Real 3D</option>
+         <option value="prerendered">Pré-renderizado (Vídeo)</option>
+        </select>
+       </div>
        <details class="s2-gpx-opt" id="s2-gpx-details">
         <summary>Percurso GPX e altimetria (opcional)</summary>
         <p class="hint" id="s2-gpx-status">Padrão ativo: elevação dinâmica dos biomas e bifurcações (sem arquivo GPX).</p>
@@ -844,7 +973,12 @@ body.countdown .hud-mid{pointer-events:none}
        <div id="segs"></div>
        <div class="hud-chip alt" id="hud-goal">—</div>
       </div>
-      <div class="hud-mid"></div>
+      <div class="hud-mid">
+       <div id="hud-zones" class="hud-zones" aria-live="off">
+        <div class="hz" id="hz-p" hidden style="--zc:#94a3b8"><b id="hzp-code">Z1</b><span class="hz-txt"><em id="hzp-name">Potência · Recuperação</em><small id="hzp-val">-- W</small></span></div>
+        <div class="hz" id="hz-h" hidden style="--zc:#94a3b8"><b id="hzh-code">Z1</b><span class="hz-txt"><em id="hzh-name">FC · Recuperação</em><small id="hzh-val">-- bpm</small></span></div>
+       </div>
+      </div>
       <div class="hud-bottom">
        <div class="speed" data-hud="v">
         <b id="v">0</b><small>km/h</small>
@@ -856,7 +990,7 @@ body.countdown .hud-mid{pointer-events:none}
         <div class="m hot" id="wbox" data-hud="w" hidden>
          <b id="w">--</b><small id="wu">watts</small>
         </div>
-        <div class="m hot" data-hud="h">
+        <div class="m hot" id="hbox" data-hud="h">
          <b id="h">--</b><small>bpm</small>
         </div>
         <div class="m" id="pbox" data-hud="p">
@@ -869,7 +1003,10 @@ body.countdown .hud-mid{pointer-events:none}
          <b id="t">0:00</b><small>tempo</small>
         </div>
         <div class="m" id="kbox" data-hud="k">
-         <b id="k">0</b><small>kcal</small>
+         <b id="k">0</b><small>kcal ativa</small>
+        </div>
+        <div class="m" id="kjbox" data-hud="j" hidden>
+         <b id="j">0</b><small>kJ</small>
         </div>
        </div>
        <div class="hud-btns">
@@ -935,11 +1072,63 @@ body.countdown .hud-mid{pointer-events:none}
     </div>
    </div>
   </div>
+  <div id="ftp-test" hidden role="dialog" aria-modal="true" aria-labelledby="ft-title">
+   <div class="ft-box">
+    <div class="ft-head">
+     <div>
+      <span class="tag">Teste guiado de FTP</span>
+      <h3 id="ft-title">Protocolo de 20 minutos</h3>
+      <p class="ft-sub" id="ft-subtitle">Aquecimento · 3 tiros de ativação · 5 min forte · 5 min recuperação · bloco de 20 min · volta à calma</p>
+     </div>
+     <button id="ft-close" type="button" class="ghost" aria-label="Fechar teste de FTP">Fechar</button>
+    </div>
+    <div id="ft-running">
+     <div class="ft-timer">
+      <b id="ft-phase-time">00:00</b>
+      <small id="ft-phase-label">Aquecimento leve</small>
+     </div>
+     <div class="ft-progress"><i id="ft-total-progress"></i></div>
+     <div class="ft-stats">
+      <div class="ft-stat"><b id="ft-power">--</b><small>Potência</small></div>
+      <div class="ft-stat"><b id="ft-hr">--</b><small>FC</small></div>
+      <div class="ft-stat"><b id="ft-avg20">--</b><small>Média 20 min</small></div>
+      <div class="ft-stat"><b id="ft-avg15hr">--</b><small>FC últimos 15 min</small></div>
+     </div>
+     <div class="ft-guide" id="ft-guide"></div>
+     <div class="ft-controls">
+      <label class="chk" id="ft-speed-wrap" style="margin-right:auto;display:none">Ritmo do teste
+       <select id="ft-speed" style="min-width:90px">
+        <option value="1">1×</option>
+        <option value="10">10×</option>
+        <option value="60">60×</option>
+       </select>
+      </label>
+      <button id="ft-pause" type="button" class="ghost">Pausar</button>
+      <button id="ft-skip-phase" type="button" class="ghost">Pular fase</button>
+      <button id="ft-cancel" type="button" class="ghost">Cancelar</button>
+     </div>
+    </div>
+    <div id="ft-result" class="ft-result" hidden>
+     <div class="ft-result-grid">
+      <div class="ft-stat"><b id="ft-res-ftp">--</b><small>FTP estimado (95%)</small></div>
+      <div class="ft-stat"><b id="ft-res-lthr">--</b><small>LTHR (últimos 15 min)</small></div>
+     </div>
+     <p class="ft-compare" id="ft-res-compare"></p>
+     <p class="ft-guide" id="ft-res-note"></p>
+     <div class="ft-controls">
+      <button id="ft-discard" type="button" class="ghost">Descartar</button>
+      <button id="ft-apply" type="button" class="go" style="padding:12px 24px 12px 16px;font-size:.95rem">Aplicar ao perfil</button>
+     </div>
+    </div>
+   </div>
+  </div>
   <div id="race-summary" hidden role="dialog" aria-modal="true" aria-labelledby="rs-title">
    <div class="rs-box">
     <span class="tag">Resumo da prova</span>
     <h3 id="rs-title">Prova concluída!</h3>
     <div class="rs-kpis" id="rs-kpis"></div>
+    <div class="rs-profile-snap" id="rs-profile-snap"></div>
+    <div class="rs-zone-block" id="rs-zones"></div>
     <div class="rs-legs" id="rs-legs"></div>
     <div class="rs-ic">
      <span id="rs-ic-status">Intervals.icu: verificando…</span>
@@ -1031,7 +1220,15 @@ function syncSend(obj) {
 function syncPushState() {
   if (syncRole !== 'driver') return;
   const phase = !on ? 'off' : !$('trans').hidden ? 'trans' : (racePhase === 'countdown' || racePhase === 'finish' ? racePhase : 'live');
-  const summary = l => ({ k: l.k, t: l.t, d: l.d, hr: l.hr, w: l.w, wEst: !!l.wEst, kcal: Math.round(l.kcal || 0) });
+  const summary = l => ({
+    k: l.k, t: l.t, d: l.d, hr: l.hr, w: l.w, wEst: !!l.wEst,
+    kcal: Math.round(l.kcalActive ?? l.kcal ?? 0),
+    kcalActive: Math.round(l.kcalActive ?? l.kcal ?? 0),
+    workKj: Math.round(l.workKj || 0),
+    zonePwr: Array.isArray(l.zonePwr) ? l.zonePwr : undefined,
+    zoneHr: Array.isArray(l.zoneHr) ? l.zoneHr : undefined,
+    goalMode: l.goalMode, goalSec: l.goalSec || 0, goalKm: l.goalKm || 0
+  });
   syncSend({
     type: 'state',
     state: {
@@ -1163,6 +1360,8 @@ function applyRemoteState(st) {
   $('pbox').hidden = l.k !== 'run';
   $('wbox').hidden = l.k === 'run';
   ['v', 'c', 'h', 'p', 'w', 'k'].forEach((i, n) => { if ($(i) && st.hud[n] != null) $(i).textContent = st.hud[n]; });
+  if ($('kjbox')) $('kjbox').hidden = l.k !== 'bike';
+  if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
   if (l.k === 'bike' && st.s) {
     const isEstLive = !!st.s.wEstLive;
     const wBox = $('wbox'), wUnit = $('wu');
@@ -1174,7 +1373,23 @@ function applyRemoteState(st) {
   }
   $('d').textContent = (s.d || 0).toFixed(2);
   $('t').textContent = fmt(s.t || 0);
-  if ($('k')) $('k').textContent = Math.round(s.kcal || 0);
+  if ($('k')) $('k').textContent = Math.round(s.kcalActive ?? s.kcal ?? 0);
+  const raceProf = normalizeRaceProfile(res?.profile);
+  const remoteW = parseFloat(String(st.hud[4] ?? '').replace('~', ''));
+  const remoteHr = parseFloat(String(st.hud[2] ?? ''));
+  updateHudZones(Number.isFinite(remoteW) ? remoteW : 0, Number.isFinite(remoteHr) ? remoteHr : 0, raceProf, { isBike: l.k === 'bike' });
+  const remoteV = parseFloat(st.hud[0]); const remoteC = parseFloat(st.hud[1]);
+  publishLiveTelemetry({
+    speedKmh: Number.isFinite(remoteV) ? remoteV : 0,
+    cadenceRpm: Number.isFinite(remoteC) ? remoteC : 0,
+    watts: Number.isFinite(remoteW) ? remoteW : 0,
+    hr: Number.isFinite(remoteHr) ? remoteHr : 0,
+    distM: (Number(s.d) || 0) * 1000,
+    isBike: l.k === 'bike',
+    paused: !!paused,
+    counting: st.phase === 'countdown',
+    sessionTime: Number(s.t) || 0
+  });
   updateGoalHud();
 
   if (videoReady) {
@@ -1201,6 +1416,12 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 const val = { run: { v: 0, c: 0, at: 0 }, bike: { v: 0, c: 0, w: 0, wAt: 0, power: 0, at: 0 }, hr: 0 };
 const seen = {};
+/* Barramento contínuo de telemetria (consumido pelo mapa 3D a 60 Hz, sem alocações por frame) */
+window.liveTelemetry = window.liveTelemetry || {
+  speedKmh: 0, targetSpeedKmh: 0, distM: 0, cadenceRpm: 0, watts: 0, hr: 0,
+  isBike: false, paused: false, counting: false, demoMult: 1, updatedAt: 0, sessionTime: 0
+};
+let lastLiveSnapshot = { speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0 };
 
 /* ============================================================
    PLAYER — iframe direto + postMessage (sem depender da IFrame API)
@@ -1781,41 +2002,85 @@ function rate(key, n, t) {
   if (dt) return (n - p[0]) / dt;
   return Date.now() - p[2] > 3000 ? 0 : (seen[key] = p, null);
 }
+function publishSensorLive(kind, now) {
+  if (racePhase !== 'live' || !s || !on) return;
+  const base = {
+    distM: (Number(s.d) || 0) * 1000,
+    isBike: s.k === 'bike',
+    paused: !!paused,
+    counting: false,
+    sessionTime: Number(s.t) || 0
+  };
+  if (kind === 'hr') {
+    publishLiveTelemetry({
+      ...base,
+      speedKmh: lastLiveSnapshot.speedKmh || 0,
+      cadenceRpm: lastLiveSnapshot.cadenceRpm || 0,
+      watts: lastLiveSnapshot.watts || 0,
+      hr: Math.max(0, Number(val.hr) || 0)
+    });
+    return;
+  }
+  if (kind !== s.k) return;
+  const x = val[kind];
+  const fresh = x.at > 0 && now - x.at < 5000;
+  const speed = fresh ? (Number(x.v) || 0) : 0;
+  const cad = fresh ? (Number(x.c) || 0) : 0;
+  const wFresh = val.bike.wAt > 0 && now - val.bike.wAt < 5000;
+  const watts = s.k === 'bike'
+    ? (wFresh ? Math.max(0, Number(val.bike.w) || 0) : (lastLiveSnapshot.watts || 0))
+    : 0;
+  publishLiveTelemetry({
+    ...base,
+    speedKmh: speed,
+    cadenceRpm: cad,
+    watts,
+    hr: Math.max(0, Number(val.hr) || 0)
+  });
+}
 function parse(kind, uuid, d) {
   const x = val[kind];
   const f = d.getUint8(0);
-  if (kind === 'hr') { val.hr = (f & 1) ? d.getUint16(1, true) : d.getUint8(1); return; }
+  if (kind === 'hr') {
+    val.hr = (f & 1) ? d.getUint16(1, true) : d.getUint8(1);
+    publishSensorLive('hr', Date.now());
+    return;
+  }
   x.at = Date.now();
-  if (uuid.startsWith('00002a53')) { x.v = d.getUint16(1, true) / 256 * 3.6; x.c = d.getUint8(3); return; }
-  if (uuid.startsWith('00002acd')) {
-    const flags = d.getUint16(0, true); let o = 2;
-    if (!(flags & 1)) { x.v = d.getUint16(o, true) / 100; o += 2; }
-    if (flags & 2) o += 2; if (flags & 4) o += 3; return;
-  }
-  if (uuid.startsWith('00002ad2')) {
-    const flags = d.getUint16(0, true); let o = 2;
-    if (!(flags & 1)) { x.v = d.getUint16(o, true) / 100; o += 2; }
-    if (flags & 2) o += 2;
-    if (flags & 4) { x.c = d.getUint16(o, true) / 2; o += 2; }
-    if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
-    if (flags & 64) { x.w = Math.max(0, d.getInt16(o, true)); x.wAt = Date.now(); } return;
-  }
-  if (uuid.startsWith('00002a5b')) {
-    let o = 1;
-    if (f & 1) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
-    if (f & 2) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
-      const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
-    return;
-  }
-  if (uuid.startsWith('00002a63')) {
-    const flags = d.getUint16(0, true); x.w = Math.max(0, d.getInt16(2, true)); x.wAt = Date.now(); let o = 4;
-    if (flags & 1) o += 1; if (flags & 4) o += 2;
-    if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
-      const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
-    if (flags & 32) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
-      const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
-    return;
+  try {
+    if (uuid.startsWith('00002a53')) { x.v = d.getUint16(1, true) / 256 * 3.6; x.c = d.getUint8(3); return; }
+    if (uuid.startsWith('00002acd')) {
+      const flags = d.getUint16(0, true); let o = 2;
+      if (!(flags & 1)) { x.v = d.getUint16(o, true) / 100; o += 2; }
+      if (flags & 2) o += 2; if (flags & 4) o += 3; return;
+    }
+    if (uuid.startsWith('00002ad2')) {
+      const flags = d.getUint16(0, true); let o = 2;
+      if (!(flags & 1)) { x.v = d.getUint16(o, true) / 100; o += 2; }
+      if (flags & 2) o += 2;
+      if (flags & 4) { x.c = d.getUint16(o, true) / 2; o += 2; }
+      if (flags & 8) o += 2; if (flags & 16) o += 3; if (flags & 32) o += 2;
+      if (flags & 64) { x.w = Math.max(0, d.getInt16(o, true)); x.wAt = Date.now(); } return;
+    }
+    if (uuid.startsWith('00002a5b')) {
+      let o = 1;
+      if (f & 1) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
+        const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
+      if (f & 2) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
+        const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
+      return;
+    }
+    if (uuid.startsWith('00002a63')) {
+      const flags = d.getUint16(0, true); x.w = Math.max(0, d.getInt16(2, true)); x.wAt = Date.now(); let o = 4;
+      if (flags & 1) o += 1; if (flags & 4) o += 2;
+      if (flags & 16) { const rev = d.getUint32(o, true), t = d.getUint16(o + 4, true); o += 6;
+        const r = rate('wheel', rev, t); if (r != null) x.v = r * bikeWheelCircM * 3.6; }
+      if (flags & 32) { const rev = d.getUint16(o, true), t = d.getUint16(o + 2, true);
+        const r = rate('crank', rev, t); if (r != null) x.c = r * 60; }
+      return;
+    }
+  } finally {
+    publishSensorLive(kind, x.at);
   }
 }
 const SV = {
@@ -1922,43 +2187,208 @@ function segs() {
     return d;
   }));
 }
-/* Perfil do atleta, potência unificada, metas e máquina de estados da etapa */
+/* Perfil do atleta, potência unificada, zonas FTP/LTHR, metas e máquina de estados da etapa */
 let bikeWheelCircM = 1.2;
+const FALLBACK_PROFILE = { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2, ftpWatts: 250, lthrBpm: 170, ftpUpdatedAt: 0 };
 function getAthleteProfile() {
   try {
     const raw = JSON.parse(localStorage.ppProfile || '{}');
-    const p = window.PPTraining ? window.PPTraining.migrateProfile(raw) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
+    const p = window.PPTraining ? window.PPTraining.migrateProfile(raw) : { ...FALLBACK_PROFILE };
     bikeWheelCircM = p.wheelCircM || 1.2;
     return p;
   } catch {
     bikeWheelCircM = 1.2;
-    return { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
+    return { ...FALLBACK_PROFILE };
   }
 }
-function saveAthleteProfile() {
-  const p = window.PPTraining ? window.PPTraining.migrateProfile({
-    weightKg: +($('prof-w')?.value || 70),
-    heightCm: +($('prof-h')?.value || 175),
-    age: +($('prof-a')?.value || 35),
-    sex: $('prof-sex')?.value || 'neutral',
-    wheelCircM: +($('prof-wheel')?.value || 1.2)
-  }) : { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 };
-  bikeWheelCircM = p.wheelCircM || 1.2;
-  try { localStorage.ppProfile = JSON.stringify(p); } catch {}
+function normalizeRaceProfile(raw) {
+  const base = getAthleteProfile();
+  if (raw && typeof raw === 'object') {
+    const merged = { ...base, ...raw };
+    // Provas antigas não tinham FTP/LTHR no snapshot: usa o perfil atual só para esses campos.
+    if (raw.ftpWatts == null) merged.ftpWatts = base.ftpWatts;
+    if (raw.lthrBpm == null) merged.lthrBpm = base.lthrBpm;
+    if (raw.ftpUpdatedAt == null) {
+      merged.ftpUpdatedAt = (raw.ftpWatts == null && raw.lthrBpm == null) ? base.ftpUpdatedAt : 0;
+    }
+    return window.PPTraining ? window.PPTraining.migrateProfile(merged) : merged;
+  }
+  return base;
+}
+function readNumInput(id, fallback) {
+  const el = $(id);
+  if (!el) return fallback;
+  const v = Number(el.value);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+function writeProfileInputs(p) {
   if ($('prof-w')) $('prof-w').value = p.weightKg;
   if ($('prof-h')) $('prof-h').value = p.heightCm;
   if ($('prof-a')) $('prof-a').value = p.age;
   if ($('prof-sex')) $('prof-sex').value = p.sex;
   if ($('prof-wheel')) $('prof-wheel').value = p.wheelCircM;
+  if ($('prof-ftp')) $('prof-ftp').value = p.ftpWatts;
+  if ($('prof-lthr')) $('prof-lthr').value = p.lthrBpm;
+  renderZoneTables(p.ftpWatts, p.lthrBpm, p.ftpUpdatedAt);
+}
+function renderZoneTables(ftpWatts, lthrBpm, ftpUpdatedAt) {
+  const T = window.PPTraining;
+  const pEl = $('power-zones-table');
+  const hEl = $('hr-zones-table');
+  const upEl = $('ftp-updated');
+  const fmtDate = ms => {
+    if (!(ms > 0)) return '';
+    try { return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+    catch { return ''; }
+  };
+  if (pEl && T?.powerZoneTable) {
+    const rows = T.powerZoneTable(ftpWatts);
+    pEl.innerHTML = `<table class="zone-table" aria-label="Zonas de potência por FTP">
+      <thead><tr><th>Zona</th><th>Nome</th><th>% FTP</th><th>Watts</th></tr></thead>
+      <tbody>${rows.map(z => `<tr><td><span class="zone-dot" style="background:${z.color}"></span>${z.code}</td><td>${z.name}</td><td>${z.rangeText}</td><td>${z.wattsText}</td></tr>`).join('')}</tbody>
+    </table>`;
+  }
+  if (hEl && T?.hrZoneTable) {
+    const rows = T.hrZoneTable(lthrBpm);
+    hEl.innerHTML = `<table class="zone-table" aria-label="Zonas de frequência cardíaca por LTHR">
+      <thead><tr><th>Zona</th><th>Nome</th><th>% LTHR</th><th>BPM</th></tr></thead>
+      <tbody>${rows.map(z => `<tr><td><span class="zone-dot" style="background:${z.color}"></span>${z.code}</td><td>${z.name}</td><td>${z.rangeText}</td><td>${z.bpmText}</td></tr>`).join('')}</tbody>
+    </table>`;
+  }
+  if (upEl) {
+    const d = fmtDate(ftpUpdatedAt);
+    upEl.textContent = d ? `Último teste/ajuste: ${d}` : 'Ajuste manual ou faça o teste guiado';
+  }
+}
+function loadFtpTests() {
+  const arr = load('ppFtpTests', []);
+  return Array.isArray(arr) ? arr.filter(t => t && typeof t === 'object').slice(0, 20) : [];
+}
+function saveFtpTest(entry) {
+  if (!entry || typeof entry !== 'object') return;
+  const arr = loadFtpTests();
+  arr.unshift({
+    date: entry.date || Date.now(),
+    avg20mW: Math.round(entry.avg20mW || 0),
+    ftpWatts: Math.round(entry.ftpWatts || 0),
+    avg15mHr: Math.round(entry.avg15mHr || 0),
+    lthrBpm: Math.round(entry.lthrBpm || 0),
+    estimatedPower: !!entry.estimatedPower
+  });
+  try { localStorage.ppFtpTests = JSON.stringify(arr.slice(0, 20)); } catch {}
+  renderFtpHistory();
+}
+function renderFtpHistory() {
+  const host = $('ftp-history');
+  if (!host) return;
+  const rows = loadFtpTests();
+  host.replaceChildren();
+  if (!rows.length) { host.hidden = true; return; }
+  const title = document.createElement('h4');
+  title.textContent = 'Histórico de testes de FTP';
+  host.append(title);
+  rows.slice(0, 5).forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'ftp-history-row';
+    let dateText = '';
+    try { dateText = new Date(t.date).toLocaleDateString('pt-BR'); } catch {}
+    const left = document.createElement('span');
+    left.textContent = `${dateText} · FTP ${t.ftpWatts > 0 ? t.ftpWatts + ' W' : '--'} · LTHR ${t.lthrBpm > 0 ? t.lthrBpm + ' bpm' : '--'}`;
+    const right = document.createElement('span');
+    right.textContent = `20 min: ${t.avg20mW > 0 ? t.avg20mW + ' W' : '--'}${t.estimatedPower ? ' (estimado)' : ''}`;
+    row.append(left, right);
+    host.append(row);
+  });
+  host.hidden = false;
+}
+function saveAthleteProfile(overrides) {
+  const prev = getAthleteProfile();
+  const o = overrides && typeof overrides === 'object' ? overrides : {};
+  const draft = {
+    weightKg: readNumInput('prof-w', prev.weightKg),
+    heightCm: readNumInput('prof-h', prev.heightCm),
+    age: readNumInput('prof-a', prev.age),
+    sex: $('prof-sex')?.value || prev.sex || 'neutral',
+    wheelCircM: readNumInput('prof-wheel', prev.wheelCircM),
+    ftpWatts: readNumInput('prof-ftp', prev.ftpWatts),
+    lthrBpm: readNumInput('prof-lthr', prev.lthrBpm),
+    ftpUpdatedAt: prev.ftpUpdatedAt || 0
+  };
+  if (o.ftpWatts != null) draft.ftpWatts = o.ftpWatts;
+  if (o.lthrBpm != null) draft.lthrBpm = o.lthrBpm;
+  if (o.ftpUpdatedAt != null) draft.ftpUpdatedAt = o.ftpUpdatedAt;
+  const p = window.PPTraining ? window.PPTraining.migrateProfile(draft) : draft;
+  if (o.ftpUpdatedAt == null && (p.ftpWatts !== prev.ftpWatts || p.lthrBpm !== prev.lthrBpm)) {
+    p.ftpUpdatedAt = Date.now();
+  }
+  bikeWheelCircM = p.wheelCircM || 1.2;
+  try { localStorage.ppProfile = JSON.stringify(p); } catch {}
+  writeProfileInputs(p);
   return p;
 }
 function loadProfileInputs() {
   const p = getAthleteProfile();
-  if ($('prof-w')) $('prof-w').value = p.weightKg;
-  if ($('prof-h')) $('prof-h').value = p.heightCm;
-  if ($('prof-a')) $('prof-a').value = p.age;
-  if ($('prof-sex')) $('prof-sex').value = p.sex;
-  if ($('prof-wheel')) $('prof-wheel').value = p.wheelCircM;
+  writeProfileInputs(p);
+  renderFtpHistory();
+}
+
+function publishLiveTelemetry(opts) {
+  const t = window.liveTelemetry || (window.liveTelemetry = {});
+  const o = opts || {};
+  const speed = Number.isFinite(o.speedKmh) ? o.speedKmh : (Number.isFinite(t.targetSpeedKmh) ? t.targetSpeedKmh : 0);
+  t.speedKmh = speed;
+  t.targetSpeedKmh = speed;
+  t.distM = Number.isFinite(o.distM) ? o.distM : (s ? (Number(s.d) || 0) * 1000 : 0);
+  t.cadenceRpm = Number.isFinite(o.cadenceRpm) ? o.cadenceRpm : (lastLiveSnapshot.cadenceRpm || 0);
+  t.watts = Number.isFinite(o.watts) ? o.watts : (lastLiveSnapshot.watts || 0);
+  t.hr = Number.isFinite(o.hr) ? o.hr : (lastLiveSnapshot.hr || 0);
+  t.isBike = o.isBike != null ? !!o.isBike : !!(s && s.k === 'bike');
+  t.paused = o.paused != null ? !!o.paused : !!paused;
+  t.counting = o.counting != null ? !!o.counting : (racePhase === 'countdown');
+  const demoChecked = !!$('demo')?.checked;
+  const speedMult = demoChecked ? Number($('sx')?.value) : 1;
+  t.demoMult = Number.isFinite(o.demoMult) ? o.demoMult : (Number.isFinite(speedMult) && speedMult > 0 ? speedMult : 1);
+  t.sessionTime = Number.isFinite(o.sessionTime) ? o.sessionTime : (s ? (Number(s.t) || 0) : 0);
+  t.updatedAt = Date.now();
+  lastLiveSnapshot = { speedKmh: speed, cadenceRpm: t.cadenceRpm, watts: t.watts, hr: t.hr };
+}
+
+function updateHudZones(watts, hr, profile, opts) {
+  const T = window.PPTraining;
+  if (!T) return;
+  const o = opts || {};
+  const p = profile || normalizeRaceProfile(res?.profile);
+  const isBike = o.isBike != null ? !!o.isBike : (s ? s.k === 'bike' : !$('wbox')?.hidden);
+  const wz = isBike ? T.classifyPowerZone(Number.isFinite(watts) ? watts : 0, p.ftpWatts) : null;
+  const hz = Number.isFinite(hr) && hr > 0 ? T.classifyHrZone(hr, p.lthrBpm) : null;
+  const pChip = $('hz-p'), hChip = $('hz-h');
+  const wBox = $('wbox'), hBox = $('hbox');
+  if (pChip) {
+    pChip.hidden = !wz;
+    if (wz) {
+      pChip.style.setProperty('--zc', wz.color);
+      if ($('hzp-code')) $('hzp-code').textContent = wz.code;
+      if ($('hzp-name')) $('hzp-name').textContent = `Potência · ${wz.name}`;
+      if ($('hzp-val')) $('hzp-val').textContent = `${Math.round(watts)} W · ${Math.round((wz.ratio || 0) * 100)}% FTP`;
+    }
+  }
+  if (wBox) {
+    if (wz) wBox.dataset.zone = 'z' + wz.index;
+    else delete wBox.dataset.zone;
+  }
+  if (hChip) {
+    hChip.hidden = !hz;
+    if (hz) {
+      hChip.style.setProperty('--zc', hz.color);
+      if ($('hzh-code')) $('hzh-code').textContent = hz.code;
+      if ($('hzh-name')) $('hzh-name').textContent = `FC · ${hz.name}`;
+      if ($('hzh-val')) $('hzh-val').textContent = `${Math.round(hr)} bpm · ${Math.round((hz.ratio || 0) * 100)}% LTHR`;
+    }
+  }
+  if (hBox) {
+    if (hz) hBox.dataset.zone = 'z' + hz.index;
+    else delete hBox.dataset.zone;
+  }
 }
 
 function readStageGoal(l, isSecondRun) {
@@ -2057,6 +2487,80 @@ function getBikePower(now, live, speedKmh, cadenceRpm, dt, demo) {
       })
     : 0;
   return { watts: estW, est: true, liveSensor: false };
+}
+
+function normalizeZoneArray(arr, len) {
+  const out = new Array(len).fill(0);
+  if (Array.isArray(arr)) {
+    for (let i = 0; i < len; i++) {
+      const v = Number(arr[i]);
+      if (Number.isFinite(v) && v > 0) out[i] = v;
+    }
+  }
+  return out;
+}
+
+function createZoneBars(data, profile) {
+  const T = window.PPTraining;
+  if (!T) return null;
+  const pz = normalizeZoneArray(data?.zonePwr, 7);
+  const hz = normalizeZoneArray(data?.zoneHr, 5);
+  const totalP = pz.reduce((a, b) => a + b, 0);
+  const totalH = hz.reduce((a, b) => a + b, 0);
+  if (!(totalP > 0) && !(totalH > 0)) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'zone-bars';
+  const addRow = (title, zones, arr, total) => {
+    if (!(total > 0)) return;
+    const row = document.createElement('div');
+    row.className = 'zone-row';
+    const head = document.createElement('div');
+    head.className = 'zone-row-head';
+    const left = document.createElement('span'); left.textContent = title;
+    const right = document.createElement('span'); right.textContent = fmt(Math.round(total));
+    head.append(left, right);
+    const stack = document.createElement('div');
+    stack.className = 'zone-stack';
+    const legend = document.createElement('div');
+    legend.className = 'zone-legend';
+    zones.forEach((z, i) => {
+      if (!(arr[i] > 0)) return;
+      const pct = (arr[i] / total) * 100;
+      const seg = document.createElement('i');
+      seg.style.width = pct.toFixed(2) + '%';
+      seg.style.background = z.color;
+      seg.title = `${z.code} ${z.name}: ${fmt(Math.round(arr[i]))} (${pct.toFixed(1)}%)`;
+      stack.append(seg);
+      if (arr[i] >= 0.5) {
+        const sp = document.createElement('span');
+        const dot = document.createElement('b');
+        dot.style.background = z.color;
+        sp.append(dot, document.createTextNode(`${z.code} ${fmt(Math.round(arr[i]))}`));
+        sp.title = `${z.code} ${z.name}`;
+        legend.append(sp);
+      }
+    });
+    row.append(head, stack, legend);
+    wrap.append(row);
+  };
+  addRow('Potência · tempo por zona', T.POWER_ZONES, pz, totalP);
+  addRow('FC · tempo por zona', T.HR_ZONES, hz, totalH);
+  return wrap.children.length ? wrap : null;
+}
+
+function profileSnapshotEl(profile, className, prefix) {
+  if (!profile || (profile.ftpWatts == null && profile.lthrBpm == null)) return null;
+  const p = normalizeRaceProfile(profile);
+  const el = document.createElement('div');
+  el.className = className || 'hist-profile-snap';
+  const add = txt => el.append(document.createTextNode(txt));
+  const bold = txt => { const b = document.createElement('b'); b.textContent = txt; return b; };
+  add((prefix || 'Perfil da prova') + ': FTP '); el.append(bold(Math.round(p.ftpWatts) + ' W'));
+  add(' · LTHR '); el.append(bold(Math.round(p.lthrBpm) + ' bpm'));
+  if (p.ftpUpdatedAt > 0) {
+    try { add(' · ajustado em ' + new Date(p.ftpUpdatedAt).toLocaleDateString('pt-BR')); } catch {}
+  }
+  return el;
 }
 
 let racePhase = 'idle'; // 'idle' | 'countdown' | 'live' | 'finish'
@@ -2181,6 +2685,7 @@ function activateLiveLeg() {
     if (videoId !== l.id) loadVideo(l.id, 120);
     else if (videoReady) ytPlay();
   }
+  publishLiveTelemetry({ speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0, paused: false, counting: false });
   syncMapStage('live');
   step();
   tick = setInterval(step, 1000);
@@ -2202,6 +2707,7 @@ function beginCountdown(seconds, reuseState) {
       k: l.k, t: 0, d: 0, hs: 0, hn: 0, pts: [], n: 0,
       ws: 0, wn: 0, wEstAny: false, lastW: undefined,
       kcal: 0, kcalActive: 0, workKj: 0,
+      pwrZone: [0, 0, 0, 0, 0, 0, 0], hrZone: [0, 0, 0, 0, 0],
       last: Date.now(),
       ...goalInfo
     };
@@ -2210,6 +2716,8 @@ function beginCountdown(seconds, reuseState) {
   const isRun = l.k === 'run';
   $('pbox').hidden = !isRun;
   $('wbox').hidden = isRun;
+  if ($('kjbox')) $('kjbox').hidden = isRun;
+  if ($('j')) $('j').textContent = '0';
   $('v').textContent = '0.0';
   $('c').textContent = '0';
   $('d').textContent = (s.d || 0).toFixed(2);
@@ -2217,6 +2725,8 @@ function beginCountdown(seconds, reuseState) {
   if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
   if ($('w')) $('w').textContent = '--';
   if ($('wbox')) $('wbox').classList.remove('est');
+  updateHudZones(0, 0, normalizeRaceProfile(res?.profile), { isBike: !isRun });
+  publishLiveTelemetry({ speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0, distM: (s.d || 0) * 1000, isBike: !isRun, paused: false, counting: true, sessionTime: s.t });
   updateGoalHud();
   if ($('demo').checked) preset(l.k);
   if (isYtBg() && videoId !== l.id) loadVideo(l.id, 120);
@@ -2295,6 +2805,9 @@ function step() {
   s.last = now;
   if (paused || racePhase !== 'live') return;
 
+  if (!Array.isArray(s.pwrZone) || s.pwrZone.length !== 7) s.pwrZone = [0, 0, 0, 0, 0, 0, 0];
+  if (!Array.isArray(s.hrZone) || s.hrZone.length !== 5) s.hrZone = [0, 0, 0, 0, 0];
+
   const x = val[s.k];
   const demo = $('demo').checked;
   const rawF = demo ? Number($('sx').value) : 1;
@@ -2352,6 +2865,7 @@ function step() {
     }
   }
 
+  const profNow = normalizeRaceProfile(res?.profile);
   if (window.PPTraining && effDtSim > 0) {
     const tel = window.ppMap3d?.getTelemetry?.() || {};
     const cal = window.PPTraining.estimateCalories({
@@ -2361,11 +2875,19 @@ function step() {
       grade: tel.grade || 0,
       watts: curW,
       wattsFromSensor: s.k === 'bike' && wLiveSensor,
-      profile: res?.profile || getAthleteProfile()
+      profile: profNow
     });
     s.kcal = (s.kcal || 0) + cal.kcal;
     s.kcalActive = (s.kcalActive || 0) + cal.kcalActive;
     s.workKj = (s.workKj || 0) + (cal.workKj || 0);
+    if (s.k === 'bike' && curW > 0) {
+      const pz = window.PPTraining.classifyPowerZone(curW, profNow.ftpWatts);
+      if (pz) s.pwrZone[pz.index - 1] += effDtSim;
+    }
+    if (live && val.hr > 0) {
+      const hz = window.PPTraining.classifyHrZone(val.hr, profNow.lthrBpm);
+      if (hz) s.hrZone[hz.index - 1] += effDtSim;
+    }
   }
 
   s.pts.push([
@@ -2380,8 +2902,16 @@ function step() {
 
   $('v').textContent = v.toFixed(1);
   $('c').textContent = cad;
-  $('h').textContent = live && val.hr ? val.hr : '--';
+  const liveHr = live && val.hr ? val.hr : 0;
+  $('h').textContent = liveHr ? liveHr : '--';
   if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
+  if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
+  updateHudZones(curW, liveHr, profNow, { isBike: s.k === 'bike' });
+  publishLiveTelemetry({
+    speedKmh: v, cadenceRpm: cad, watts: curW, hr: liveHr,
+    distM: s.d * 1000, isBike: s.k === 'bike', paused: false, counting: false,
+    demoMult: f, sessionTime: s.t
+  });
 
   if (s.k === 'run') {
     $('p').textContent = v > 1 ? fmt(3600 / v) : '--';
@@ -2438,6 +2968,8 @@ const leg = () => ({
   goalSec: s.goalSec || 0,
   goalKm: s.goalKm || 0,
   goalAchieved: s.goalMode === 'distance' ? (s.goalKm > 0 && s.d >= s.goalKm) : (s.goalSec > 0 && s.t >= s.goalSec),
+  zonePwr: (s.pwrZone || []).map(x => Math.round(x || 0)),
+  zoneHr: (s.hrZone || []).map(x => Math.round(x || 0)),
   pts: s.pts
 });
 
@@ -2488,6 +3020,16 @@ $('start').onclick = () => {
 $('pause').onclick = () => {
   paused = !paused; $('pause').textContent = paused ? 'Continuar' : 'Pausar';
   if (videoReady && racePhase === 'live') paused ? ytPause() : ytPlay();
+  publishLiveTelemetry({
+    speedKmh: paused ? 0 : (lastLiveSnapshot.speedKmh || 0),
+    cadenceRpm: lastLiveSnapshot.cadenceRpm || 0,
+    watts: lastLiveSnapshot.watts || 0,
+    hr: lastLiveSnapshot.hr || 0,
+    distM: s ? (Number(s.d) || 0) * 1000 : 0,
+    isBike: s ? s.k === 'bike' : false,
+    paused, counting: racePhase === 'countdown',
+    sessionTime: s ? (Number(s.t) || 0) : 0
+  });
   syncPushState();
 };
 
@@ -2532,14 +3074,15 @@ function showRaceSummary(race) {
   lastSummaryRace = race;
   const totD = race.legs.reduce((a, l) => a + (+l.d || 0), 0);
   const totT = race.legs.reduce((a, l) => a + (+l.t || 0), 0);
-  const totK = race.legs.reduce((a, l) => a + (+l.kcal || 0), 0);
+  const totK = race.legs.reduce((a, l) => a + (Number.isFinite(+l.kcalActive) ? +l.kcalActive : (+l.kcal || 0)), 0);
+  const totKj = race.legs.reduce((a, l) => a + (+l.workKj || 0), 0);
   const hrLegs = race.legs.filter(l => l.hr);
   const avgHr = hrLegs.length ? Math.round(hrLegs.reduce((a, l) => a + (+l.hr || 0), 0) / hrLegs.length) : 0;
 
   $('rs-kpis').replaceChildren(...[
     { v: totD.toFixed(2) + ' km', l: 'Distância' },
     { v: fmt(totT), l: 'Tempo' },
-    { v: Math.round(totK) + ' kcal', l: 'Calorias' },
+    { v: Math.round(totK) + ' kcal', l: 'Kcal ativa' + (totKj > 0 ? ` · ${Math.round(totKj)} kJ` : '') },
     { v: avgHr ? avgHr + ' bpm' : '--', l: 'FC média' }
   ].map(x => {
     const d = document.createElement('div'); d.className = 'rs-kpi';
@@ -2548,14 +3091,52 @@ function showRaceSummary(race) {
     d.append(b, sm); return d;
   }));
 
+  const snapHost = $('rs-profile-snap');
+  if (snapHost) {
+    const snap = profileSnapshotEl(race.profile, 'rs-profile-snap', 'Snapshot usado na prova');
+    if (snap) {
+      snapHost.replaceChildren(...snap.childNodes);
+      snapHost.hidden = false;
+    } else {
+      const p = normalizeRaceProfile(race.profile);
+      snapHost.textContent = `Snapshot usado na prova: FTP ${p.ftpWatts} W · LTHR ${p.lthrBpm} bpm`;
+      snapHost.hidden = false;
+    }
+  }
+
+  const zoneHost = $('rs-zones');
+  if (zoneHost) {
+    const aggPwr = [0, 0, 0, 0, 0, 0, 0];
+    const aggHr = [0, 0, 0, 0, 0];
+    race.legs.forEach(l => {
+      normalizeZoneArray(l.zonePwr, 7).forEach((v, i) => { aggPwr[i] += v; });
+      normalizeZoneArray(l.zoneHr, 5).forEach((v, i) => { aggHr[i] += v; });
+    });
+    const bars = createZoneBars({ zonePwr: aggPwr, zoneHr: aggHr }, race.profile);
+    if (bars) {
+      const title = document.createElement('div');
+      title.className = 'zone-row-head';
+      title.innerHTML = '<span>Tempo por zona · prova completa</span>';
+      zoneHost.replaceChildren(title, bars);
+      zoneHost.hidden = false;
+    } else {
+      zoneHost.textContent = 'Sem amostras suficientes para o gráfico de zonas nesta prova.';
+      zoneHost.hidden = false;
+    }
+  }
+
   $('rs-legs').replaceChildren(...race.legs.map((l, i) => {
     const row = document.createElement('div'); row.className = 'rs-leg';
+    const top = document.createElement('div'); top.className = 'rs-leg-top';
     const nm = document.createElement('strong'); nm.textContent = `${i + 1}. ${NAME[l.k]}`;
     const det = document.createElement('span');
     det.textContent = `${(+l.d || 0).toFixed(2)} km · ${fmt(l.t)} · ${Math.round(l.kcalActive ?? l.kcal ?? 0)} kcal` +
       (l.k === 'bike' && l.w ? ` · ${l.wEst ? '~' : ''}${l.w} W` : '') +
       (l.k === 'bike' && l.workKj > 0 ? ` · ${l.workKj} kJ` : '');
-    row.append(nm, det);
+    top.append(nm, det);
+    row.append(top);
+    const zb = createZoneBars(l, race.profile);
+    if (zb) row.append(zb);
     return row;
   }));
 
@@ -2731,7 +3312,7 @@ function hist() {
       }
       if (l.hr) items.push(`FC <b>${l.hr}</b> bpm`);
       if (l.w) items.push(`Pot <b>${l.wEst ? '~' : ''}${l.w}</b> W${l.wEst ? ' (est.)' : ''}`);
-      if (l.kcal || l.kcalActive) items.push(`Kcal <b>${Math.round(l.kcalActive ?? l.kcal ?? 0)}</b>`);
+      if (l.kcal || l.kcalActive) items.push(`Kcal ativa <b>${Math.round(l.kcalActive ?? l.kcal ?? 0)}</b>`);
       if (l.k === 'bike' && l.workKj > 0) items.push(`Trab <b>${l.workKj}</b> kJ`);
       if (l.goalMode === 'time' && l.goalSec > 0) items.push(`Meta <b>${fmt(l.goalSec)}</b>`);
       else if (l.goalKm > 0) items.push(`Meta <b>${l.goalKm} km</b>`);
@@ -2742,8 +3323,14 @@ function hist() {
         row.append(button('TCX ↓', () =>
           down(`${r.test ? 'TESTE-' : ''}duathlon-${r.id}-${i + 1}-${l.k}.tcx`, tcx(l, r, i))));
       }
+      const zBars = createZoneBars(l, r.profile);
+      if (zBars) row.append(zBars);
       body.append(row);
     });
+
+    // Snapshot FTP/LTHR usado na prova
+    const snap = profileSnapshotEl(r.profile, 'hist-profile-snap', 'Snapshot FTP/LTHR');
+    if (snap) body.append(snap);
 
     // Status de sincronização Intervals.icu por prova
     const syncRow = document.createElement('div');
@@ -2872,7 +3459,10 @@ function restoreRaceState() {
     const isRun = l.k === 'run';
     $('pbox').hidden = !isRun;
     $('wbox').hidden =  isRun;
+    if ($('kjbox')) $('kjbox').hidden = isRun;
+    if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
     if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
+    updateHudZones(0, 0, normalizeRaceProfile(res?.profile), { isBike: !isRun });
     updateGoalHud();
     $('pause').textContent = paused ? 'Continuar' : 'Pausar';
     if (isYtBg() && videoId !== l.id) loadVideo(l.id, 120);
@@ -3023,9 +3613,279 @@ $('isave').onclick = async () => {
     );
   };
 })();
-['prof-w', 'prof-h', 'prof-a', 'prof-sex', 'prof-wheel'].forEach(id => {
+/* ============================================================
+   Teste guiado de FTP de 20 minutos (protocolo + resultado)
+   ============================================================ */
+(() => {
+  const modal = $('ftp-test');
+  if (!modal) return;
+  const runBox = $('ft-running');
+  const resBox = $('ft-result');
+  const T = () => window.PPTraining;
+  const st = { active: false, paused: false, elapsed: 0, last: 0, timer: 0, speed: 1, pW: 0, pT: 0, hrS: 0, hrT: 0, est: false, result: null, lastPhase: -1 };
+
+  function clock(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function phaseEnd(info) {
+    const phases = T()?.FTP_TEST_PHASES || [];
+    let acc = 0;
+    for (let i = 0; i <= info.index && i < phases.length; i++) acc += phases[i].durSec;
+    return acc;
+  }
+  function simulateReadings(profile, phase, phaseElapsed, elapsed) {
+    if ($('drop')?.checked) return { watts: 0, hr: 0, estimated: true };
+    const ftp = profile.ftpWatts || 250;
+    const lthr = profile.lthrBpm || 170;
+    let ratio = 0.5, hrRatio = 0.78;
+    if (phase.id === 'warmup') { ratio = 0.55; hrRatio = 0.78; }
+    else if (phase.id === 'activation') {
+      const strong = Math.floor(phaseElapsed / 60) % 2 === 0;
+      ratio = strong ? 0.95 : 0.50;
+      hrRatio = strong ? 0.92 : 0.83;
+    } else if (phase.id === 'blowout') { ratio = 1.02; hrRatio = 0.98; }
+    else if (phase.id === 'recovery') { ratio = 0.52; hrRatio = 0.82; }
+    else if (phase.id === 'main') { ratio = 1.065; hrRatio = 0.97 + 0.03 * Math.min(1, phaseElapsed / 1200); }
+    else if (phase.id === 'cooldown') { ratio = 0.5; hrRatio = 0.78; }
+    const wave = 0.985 + 0.02 * Math.sin(elapsed * 0.07);
+    return {
+      watts: Math.max(0, Math.round(ftp * ratio * wave)),
+      hr: Math.max(0, Math.round(lthr * hrRatio + 2 * Math.sin(elapsed * 0.05))),
+      estimated: true
+    };
+  }
+  function currentReadings(now, info, profile) {
+    const demo = !!$('demo')?.checked;
+    if (demo) return simulateReadings(profile, info.phase, info.phaseElapsed, st.elapsed);
+    const b = val.bike;
+    let watts = 0, estimated = false;
+    if (b.wAt > 0 && now - b.wAt < 5000 && Number.isFinite(b.w)) {
+      watts = Math.max(0, b.w);
+    } else if (b.at > 0 && now - b.at < 5000) {
+      watts = T()?.estimateBikePower ? T().estimateBikePower({
+        speedKmh: b.v, grade: 0, cadenceRpm: b.c, weightKg: profile.weightKg, dt: 1
+      }) : 0;
+      estimated = watts > 0;
+    }
+    const hr = Math.max(0, Number(val.hr) || 0);
+    return { watts, hr, estimated };
+  }
+  function activationInfo(info) {
+    const cycle = Math.floor(info.phaseElapsed / 60);
+    const strong = cycle % 2 === 0;
+    const tiro = Math.min(3, Math.floor(cycle / 2) + 1);
+    const subRemaining = 60 - (info.phaseElapsed % 60);
+    return { strong, tiro, subRemaining };
+  }
+  function guideHtml(info, profile, readings) {
+    const ftp = profile.ftpWatts || 250;
+    const range = (lo, hi) => `<b>${Math.round(ftp * lo)}–${Math.round(ftp * hi)} W</b> (${Math.round(lo * 100)}–${Math.round(hi * 100)}% FTP)`;
+    const id = info.phase.id;
+    if (id === 'warmup') return `Pedale leve e progressivo, ${range(0.5, 0.6)}. Prepare as pernas sem acumular fadiga.`;
+    if (id === 'activation') {
+      const a = activationInfo(info);
+      return a.strong
+        ? `<b>Tiro ${a.tiro}/3 · FORTE</b> por mais ${Math.ceil(a.subRemaining)} s — alvo ${range(0.9, 1.0)}. Gire firme sem sair do controle.`
+        : `<b>Tiro ${a.tiro}/3 · recuperação</b> por mais ${Math.ceil(a.subRemaining)} s — pedale leve, ${range(0.45, 0.55)}.`;
+    }
+    if (id === 'blowout') return `Esforço forte de 5 min: ${range(0.98, 1.06)}. Serve para esvaziar a reserva anaeróbica.`;
+    if (id === 'recovery') return `Recuperação de 5 min: pedale solto, ${range(0.48, 0.58)}, respirando fundo para o bloco principal.`;
+    if (id === 'main') return `Bloco principal de 20 min: ritmo máximo sustentável e constante, ${range(0.98, 1.06)}. A potência média dos 20 min vira o FTP (×95%) e a FC dos últimos 15 min define o LTHR.`;
+    if (id === 'cooldown') return `Volta à calma: pedale leve, ${range(0.45, 0.55)}, até encerrar.`;
+    return '';
+  }
+  function render() {
+    const Lib = T();
+    if (!Lib) return;
+    const info = Lib.ftpTestPhaseAt(st.elapsed);
+    const profile = getAthleteProfile();
+    const readings = currentReadings(Date.now(), info, profile);
+    const active = document.activeElement;
+    if ($('ft-phase-time')) $('ft-phase-time').textContent = clock(info.done ? 0 : info.phaseRemaining);
+    let label = info.phase.label;
+    if (info.phase.id === 'activation') {
+      const a = activationInfo(info);
+      label = `Ativação · tiro ${a.tiro}/3 — ${a.strong ? 'forte' : 'recuperação'} (${clock(a.subRemaining)})`;
+      if (info.phaseRemaining <= 0.5) label = info.phase.label;
+    }
+    if ($('ft-phase-label')) $('ft-phase-label').textContent = label;
+    if ($('ft-total-progress')) $('ft-total-progress').style.width = Math.min(100, (st.elapsed / Lib.FTP_TEST_TOTAL_SEC) * 100).toFixed(1) + '%';
+    if ($('ft-power')) $('ft-power').textContent = readings.watts > 0 || info.phase.id === 'main' ? Math.round(readings.watts) + ' W' : '--';
+    if ($('ft-hr')) $('ft-hr').textContent = readings.hr > 0 ? Math.round(readings.hr) + ' bpm' : '--';
+    if ($('ft-avg20')) $('ft-avg20').textContent = st.pT > 0 ? Math.round(st.pW / st.pT) + ' W' : '--';
+    if ($('ft-avg15hr')) $('ft-avg15hr').textContent = st.hrT > 0 ? Math.round(st.hrS / st.hrT) + ' bpm' : '--';
+    const guide = $('ft-guide');
+    if (guide) guide.innerHTML = guideHtml(info, profile, readings);
+    if (info.index !== st.lastPhase) {
+      const prev = st.lastPhase;
+      st.lastPhase = info.index;
+      if (prev >= 0 && st.active && st.speed <= 10) playStageChime('beep');
+    }
+    return info;
+  }
+  function finishTest() {
+    clearInterval(st.timer);
+    st.timer = 0;
+    const Lib = T();
+    if (!Lib) return closeModal();
+    const res = Lib.computeFtpTest({
+      avg20mW: st.pT > 0 ? st.pW / st.pT : 0,
+      avg15mHr: st.hrT > 0 ? st.hrS / st.hrT : 0,
+      estimatedPower: st.est || !!$('demo')?.checked
+    });
+    st.result = res;
+    st.active = false;
+    if (runBox) runBox.hidden = true;
+    if (resBox) resBox.hidden = false;
+    if ($('ft-res-ftp')) $('ft-res-ftp').textContent = res.ftpWatts > 0 ? `${res.ftpWatts} W` : '--';
+    if ($('ft-res-lthr')) $('ft-res-lthr').textContent = res.lthrBpm > 0 ? `${res.lthrBpm} bpm` : '--';
+    const cur = getAthleteProfile();
+    const compare = $('ft-res-compare');
+    if (compare) {
+      const parts = [];
+      if (res.ftpWatts > 0) {
+        const d = res.ftpWatts - cur.ftpWatts;
+        parts.push(`FTP: <b>${cur.ftpWatts} W → ${res.ftpWatts} W</b> (${d >= 0 ? '+' : ''}${d} W)`);
+      }
+      if (res.lthrBpm > 0) {
+        const d = res.lthrBpm - cur.lthrBpm;
+        parts.push(`LTHR: <b>${cur.lthrBpm} bpm → ${res.lthrBpm} bpm</b> (${d >= 0 ? '+' : ''}${d} bpm)`);
+      }
+      compare.innerHTML = parts.length ? parts.join(' · ') : 'Nenhum valor novo calculado para comparar com o perfil atual.';
+    }
+    const notes = [];
+    if (res.ftpWatts > 0) notes.push(`FTP = 95% de ${res.avg20mW} W (média dos 20 min) = ${res.ftpWatts} W.`);
+    else notes.push('Sem dados de potência suficientes no bloco principal para calcular o FTP.');
+    if (res.lthrBpm > 0) notes.push(`LTHR = FC média dos últimos 15 min = ${res.lthrBpm} bpm.`);
+    else notes.push('Sem dados de frequência cardíaca nos últimos 15 min do bloco principal para calcular o LTHR.');
+    if (res.estimatedPower) notes.push('Atenção: potência estimada sem sensor (modo de testes ou estimativa por velocidade e cadência).');
+    if ($('ft-res-note')) $('ft-res-note').textContent = notes.join(' ');
+    const applyBtn = $('ft-apply');
+    if (applyBtn) applyBtn.disabled = !(res.ftpWatts > 0 || res.lthrBpm > 0);
+  }
+  function tick() {
+    if (!st.active || st.paused) return;
+    const now = performance.now();
+    const realDt = Math.max(0, Math.min(0.35, (now - st.last) / 1000));
+    st.last = now;
+    const Lib = T();
+    if (!Lib) return;
+    let remaining = realDt * st.speed;
+    const profile = getAthleteProfile();
+    while (remaining > 0 && st.active) {
+      const step = Math.min(remaining, 1);
+      const info = Lib.ftpTestPhaseAt(st.elapsed);
+      if (info.done) { finishTest(); return; }
+      const readings = currentReadings(Date.now(), info, profile);
+      const mainMid = info.phase.id === 'main' ? info.phaseElapsed + step * 0.5 : -1;
+      if (mainMid >= 0 && mainMid <= 1200) {
+        if (readings.watts > 0) {
+          st.pW += readings.watts * step;
+          st.pT += step;
+          if (readings.estimated) st.est = true;
+        }
+        if (mainMid >= 300 && readings.hr > 0) {
+          st.hrS += readings.hr * step;
+          st.hrT += step;
+        }
+      }
+      st.elapsed = Math.min(Lib.FTP_TEST_TOTAL_SEC, st.elapsed + step);
+      remaining -= step;
+      if (st.elapsed >= Lib.FTP_TEST_TOTAL_SEC) { finishTest(); return; }
+    }
+    render();
+  }
+  function openModal() {
+    if (st.active) return;
+    if (on && racePhase !== 'idle') {
+      if ($('ftp-profile-status')) $('ftp-profile-status').textContent = 'Finalize ou pare a prova antes de iniciar o teste de FTP.';
+      return;
+    }
+    const Lib = T();
+    if (!Lib) return;
+    st.active = true; st.paused = false; st.elapsed = 0; st.pW = 0; st.pT = 0; st.hrS = 0; st.hrT = 0;
+    st.est = false; st.result = null; st.lastPhase = -1;
+    st.last = performance.now();
+    st.speed = Number($('ft-speed')?.value) || 1;
+    if ($('ft-speed-wrap')) $('ft-speed-wrap').style.display = $('demo')?.checked ? '' : 'none';
+    if ($('ft-pause')) $('ft-pause').textContent = 'Pausar';
+    modal.hidden = false;
+    if (runBox) runBox.hidden = false;
+    if (resBox) resBox.hidden = true;
+    if ($('ftp-profile-status')) $('ftp-profile-status').textContent = '';
+    render();
+    clearInterval(st.timer);
+    st.timer = setInterval(tick, 100);
+  }
+  function closeModal() {
+    clearInterval(st.timer);
+    st.timer = 0;
+    st.active = false;
+    modal.hidden = true;
+  }
+  if ($('ftp-test-btn')) $('ftp-test-btn').onclick = openModal;
+  if ($('ft-close')) $('ft-close').onclick = closeModal;
+  if ($('ft-cancel')) $('ft-cancel').onclick = closeModal;
+  if ($('ft-discard')) $('ft-discard').onclick = closeModal;
+  if ($('ft-pause')) $('ft-pause').onclick = () => {
+    if (!st.active) return;
+    st.paused = !st.paused;
+    $('ft-pause').textContent = st.paused ? 'Continuar' : 'Pausar';
+    if (!st.paused) st.last = performance.now();
+  };
+  if ($('ft-skip-phase')) $('ft-skip-phase').onclick = () => {
+    if (!st.active) return;
+    const Lib = T(); if (!Lib) return;
+    const info = Lib.ftpTestPhaseAt(st.elapsed);
+    const end = phaseEnd(info);
+    if (end >= Lib.FTP_TEST_TOTAL_SEC) { st.elapsed = Lib.FTP_TEST_TOTAL_SEC; finishTest(); return; }
+    st.elapsed = end;
+    const nextInfo = Lib.ftpTestPhaseAt(st.elapsed);
+    st.lastPhase = nextInfo.index;
+    render();
+  };
+  if ($('ft-speed')) $('ft-speed').onchange = () => { st.speed = Number($('ft-speed').value) || 1; st.last = performance.now(); };
+  if ($('ft-apply')) $('ft-apply').onclick = () => {
+    const r = st.result;
+    if (!r) return;
+    const ov = { ftpUpdatedAt: Date.now() };
+    if (r.ftpWatts > 0) ov.ftpWatts = r.ftpWatts;
+    if (r.lthrBpm > 0) ov.lthrBpm = r.lthrBpm;
+    const p = saveAthleteProfile(ov);
+    saveFtpTest({
+      date: ov.ftpUpdatedAt,
+      avg20mW: r.avg20mW,
+      ftpWatts: r.ftpWatts,
+      avg15mHr: r.avg15mHr,
+      lthrBpm: r.lthrBpm,
+      estimatedPower: r.estimatedPower
+    });
+    if ($('ftp-profile-status')) $('ftp-profile-status').textContent = `Perfil atualizado: FTP ${p.ftpWatts} W · LTHR ${p.lthrBpm} bpm. Teste salvo no histórico.`;
+    closeModal();
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+})();
+
+['prof-ftp', 'prof-lthr'].forEach(id => {
   const el = $(id);
-  if (el) el.addEventListener('change', saveAthleteProfile);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    const p = getAthleteProfile();
+    const ftp = id === 'prof-ftp' ? Number(el.value) : p.ftpWatts;
+    const lthr = id === 'prof-lthr' ? Number(el.value) : p.lthrBpm;
+    renderZoneTables(
+      Number.isFinite(ftp) && ftp > 0 ? ftp : p.ftpWatts,
+      Number.isFinite(lthr) && lthr > 0 ? lthr : p.lthrBpm,
+      p.ftpUpdatedAt
+    );
+  });
+});
+['prof-w', 'prof-h', 'prof-a', 'prof-sex', 'prof-wheel', 'prof-ftp', 'prof-lthr'].forEach(id => {
+  const el = $(id);
+  if (el) el.addEventListener('change', () => saveAthleteProfile());
 });
 
 let installEv;
@@ -3087,12 +3947,14 @@ let idleT;
 const wake=()=>{document.body.classList.remove('hud-idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(document.body.classList.contains('racing'))document.body.classList.add('hud-idle');},4000);};
 ['mousemove','touchstart','keydown'].forEach(e=>addEventListener(e,wake,{passive:true}));
 wake();
-/* Feedback visual de zona de esforço (bpm e watts) */
+/* Zonas semânticas ao vivo (Potência Z1–Z7 pelo FTP e FC Z1–Z5 pelo LTHR) */
 setInterval(()=>{
   if(!document.body.classList.contains('racing'))return;
   const hEl=document.getElementById('h'), wEl=document.getElementById('w');
-  if(hEl){const v=parseFloat(hEl.textContent);const box=hEl.closest('[data-hud]');if(box)box.dataset.zone=isNaN(v)?'':v<130?'low':v<160?'mid':'high';}
-  if(wEl){const v=parseFloat(wEl.textContent);const box=wEl.closest('[data-hud]');if(box)box.dataset.zone=isNaN(v)?'':v<150?'low':v<230?'mid':'high';}
+  const rawW=wEl?parseFloat(String(wEl.textContent||'').replace('~','')):NaN;
+  const rawH=hEl?parseFloat(hEl.textContent):NaN;
+  const isBike=s?s.k==='bike':!document.getElementById('wbox')?.hidden;
+  updateHudZones(isBike&&Number.isFinite(rawW)?rawW:0,Number.isFinite(rawH)?rawH:0,normalizeRaceProfile(res?.profile),{isBike});
 },500);
 const full=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
 const syncFs=()=>document.body.classList.toggle('is-fs',!!document.fullscreenElement);
@@ -3106,15 +3968,15 @@ if ('serviceWorker' in navigator) {
 (() => {
   const DEFAULTS = {
     run:  ['v', 'c', 'h', 'p', 'd', 't', 'k'],
-    bike: ['v', 'c', 'w', 'h', 'd', 't', 'k']
+    bike: ['v', 'c', 'w', 'h', 'd', 't', 'k', 'j']
   };
   const STORAGE_KEYS = {
     run:  'hudOrderRun',
     bike: 'hudOrderBike'
   };
   const HUD_LABELS = {
-    run:  { v: 'Velocidade (km/h)', c: 'Cadência (spm)', h: 'Batimentos (bpm)', p: 'Pace (/km)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias (kcal)' },
-    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias (kcal)' }
+    run:  { v: 'Velocidade (km/h)', c: 'Cadência (spm)', h: 'Batimentos (bpm)', p: 'Pace (/km)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias ativas (kcal)' },
+    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias ativas (kcal)', j: 'Trabalho (kJ)' }
   };
   const HUD_PREVIEW = {
     run: {
@@ -3133,7 +3995,8 @@ if ('serviceWorker' in navigator) {
       h: { val: '148',  unit: 'bpm',  cls: 'hot' },
       d: { val: '20.00',unit: 'km',   cls: 'acc' },
       t: { val: '37:00',unit: 'tempo',cls: 'acc' },
-      k: { val: '450',  unit: 'kcal', cls: '' }
+      k: { val: '450',  unit: 'kcal', cls: '' },
+      j: { val: '450',  unit: 'kJ',   cls: '' }
     }
   };
   const bottom = document.querySelector('.hud-bottom');
@@ -3539,20 +4402,64 @@ if ('serviceWorker' in navigator) {
 })();
 /* Estrada 3D progressiva em 4 camadas (streaming, biomas, marcos, Fog of War) */
 </script>
-<script src="training-metrics.js?v=54"></script>
-<script src="world-textures.js?v=49"></script>
-<script src="world-biomes.js?v=49"></script>
-<script src="world-props.js?v=49"></script>
-<script src="world-streaming.js?v=49"></script>
-<script src="world-cyclist.js?v=49"></script>
-<script src="world-avatar-look.js?v=49"></script>
+<script src="training-metrics.js?v=55"></script>
+<script src="world-textures.js?v=50"></script>
+<script src="world-biomes.js?v=50"></script>
+<script src="world-props.js?v=50"></script>
+<script src="world-streaming.js?v=50"></script>
+<script src="world-cyclist.js?v=50"></script>
+<script src="world-avatar-look.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" crossorigin="anonymous"></script>
-<script src="map3d.js?v=49"></script>
+<script src="map3d.js?v=50"></script>
+<script>
+/* Seletor de reprodução do mapa 3D: Auto · Tempo Real 3D · Pré-renderizado (Vídeo) */
+(() => {
+  const sel = document.getElementById('s2-map-playback');
+  const status = document.getElementById('s2-playback-status');
+  const VALID = ['auto', 'realtime', 'prerendered'];
+  const labelOf = m => m === 'prerendered' ? 'Pré-renderizado (vídeo)' : m === 'realtime' ? 'Tempo real 3D' : 'Auto';
+  function updateStatus() {
+    const mp = window.ppMap3d;
+    const st = mp?.getState?.() || {};
+    const mode = sel?.value || 'auto';
+    if (!status) return;
+    const active = st.activePlaybackMode || st.playbackMode || mp?.getActivePlaybackMode?.();
+    const eff = active === 'prerendered' ? 'Pré-renderizado (vídeo)' : active === 'realtime' ? 'Tempo real 3D' : '…';
+    const dev = st.deviceModest ? 'aparelho modesto detectado' : (mode === 'auto' ? 'aparelho capaz' : 'seleção manual');
+    let txt = mode === 'auto' ? `Auto → ${eff} · ${dev}` : `${labelOf(mode)} · ${dev}`;
+    if (st.prerenderActive) txt += ' · pré-render ativo';
+    else if (st.prerenderFailed) txt += ' · fallback tempo real';
+    else if (st.prerenderProgress != null && mode !== 'realtime' && active === 'prerendered' && !st.prerenderReady) {
+      txt += ` · preparando ${Math.round((st.prerenderProgress || 0) * 100)}%`;
+    }
+    status.textContent = txt;
+  }
+  function apply(mode) {
+    const m = VALID.includes(mode) ? mode : 'auto';
+    try { localStorage.ppMapPlaybackMode = m; } catch {}
+    if (sel) sel.value = m;
+    try { window.ppMap3d?.setPlaybackMode?.(m); } catch {}
+    updateStatus();
+  }
+  if (sel) {
+    let saved = 'auto';
+    try { saved = localStorage.ppMapPlaybackMode || 'auto'; } catch {}
+    if (!VALID.includes(saved)) saved = 'auto';
+    sel.value = saved;
+    sel.addEventListener('change', () => apply(sel.value));
+    setTimeout(() => {
+      try { window.ppMap3d?.setPlaybackMode?.(sel.value); } catch {}
+      updateStatus();
+    }, 0);
+  }
+  setInterval(updateStatus, 1200);
+})();
+</script>
 <script>
 /* Mostrar/ocultar o painel do simulador durante a prova */
 (() => {

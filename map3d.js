@@ -50,6 +50,59 @@
   const getLS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
   const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
+  /* ---------- Helpers puros (telemetria suave / modo de reprodução) ---------- */
+  /* PURE_HELPERS_START */
+  const PLAYBACK_MODES = ['auto', 'realtime', 'prerendered'];
+  function ppDetectModestDevice(info) {
+    const i = info || {};
+    if (i.softwareGl) return true;
+    if (i.mobile === true) return true;
+    const ua = String(i.ua || '');
+    if (/Mobi|Android|iPhone|iPad|iPod|Windows Phone|Opera Mini|IEMobile|Tablet|Silk/i.test(ua)) return true;
+    // iPadOS recente usa UA de Macintosh, mas com múltiplos toques.
+    if (Number(i.maxTouchPoints) > 1 && /Macintosh/.test(ua)) return true;
+    const mem = Number(i.deviceMemory);
+    if (Number.isFinite(mem) && mem > 0 && mem <= 4) return true;
+    return false;
+  }
+  function ppResolvePlaybackMode(pref, info) {
+    if (pref === 'realtime' || pref === 'prerendered') return pref;
+    return ppDetectModestDevice(info) ? 'prerendered' : 'realtime';
+  }
+  function ppSmoothExponential(current, target, dt, tau) {
+    if (!(dt > 0)) return target;
+    const t = tau > 0 ? tau : 0.25;
+    const k = 1 - Math.exp(-dt / t);
+    return current + (target - current) * k;
+  }
+  function ppReconcileDistance(current, target, dt, opts) {
+    const o = opts || {};
+    const snap = Number.isFinite(o.snap) ? o.snap : 150;
+    const gain = Number.isFinite(o.gain) ? o.gain : 2.2;
+    const maxSpeed = Number.isFinite(o.maxSpeed) ? o.maxSpeed : 3;
+    const err = target - current;
+    if (!Number.isFinite(err)) return current;
+    if (!(dt > 0)) return Math.abs(err) >= snap ? target : current;
+    if (Math.abs(err) >= snap) return target;
+    const desired = err * (1 - Math.exp(-gain * dt));
+    const maxStep = maxSpeed * dt;
+    const corr = desired > maxStep ? maxStep : (desired < -maxStep ? -maxStep : desired);
+    return current + corr;
+  }
+  /* PURE_HELPERS_END */
+
+  const SPEED_SMOOTH_TAU = 0.28;   // s — suaviza alvo de velocidade (sem degraus de 1 s)
+  const ACCEL_SMOOTH_TAU = 0.18;   // s — suaviza aceleração exposta
+  const RECONCILE_OPTS = { snap: 150, gain: 2.2, maxSpeed: 3 };
+  const PLAYBACK_PREF_KEY = 'ppMapPlaybackMode';
+  const PLAYBACK_CONFIG = {
+    captureFpsHigh: 15,
+    captureFpsLow: 12,
+    captureMaxWidthHigh: 1280,
+    captureMaxWidthLow: 640,
+    ringSize: 4
+  };
+
   let bgMode = (() => {
     const m = getLS('bgMode', 'road3d');
     return VALID_MODES.includes(m) ? m : 'road3d';
@@ -69,6 +122,10 @@
   let minimapCollapsed = getLS('pp3d_minimap_collapsed', '0') === '1';
   let rankCollapsed = getLS('pp3d_rank_collapsed', '0') === '1';
   let showElev = getLS('pp3d_elev', '0') === '1';
+  let playbackPref = (() => {
+    const p = getLS(PLAYBACK_PREF_KEY, 'auto');
+    return PLAYBACK_MODES.includes(p) ? p : 'auto';
+  })();
 
   /* ---------- Pelotão de Pacers / Rivais (clones reais do avatar principal) ---------- */
   const RIVAL_ROSTER = [
@@ -426,6 +483,52 @@
     bgMode = next;
     setLS('bgMode', bgMode);
     syncModeUI();
+  }
+
+  function setPlaybackMode(next) {
+    if (!PLAYBACK_MODES.includes(next)) return playbackPref;
+    playbackPref = next;
+    state.playbackPref = playbackPref;
+    setLS(PLAYBACK_PREF_KEY, playbackPref);
+    const resolved = refreshPlaybackDecision(state.isSoftwareGl);
+    if (state.active && state.renderer) {
+      if (resolved === 'prerendered') {
+        state.prerenderFailed = false;
+        state.activePlaybackMode = 'prerendered';
+        state.prerenderActive = true;
+        state.prerenderReady = false;
+        state.prerenderProgress = 0;
+        playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
+        if (ensurePlaybackOverlay()) {
+          syncPlaybackOverlaySize();
+          for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
+          playback.ring = [];
+          playback.seq = 0;
+          playback.playbackTime = 0;
+          playback.lastCaptureT = -1;
+          playback.lastInterval = playback.captureInterval;
+          playback.overlay.style.display = 'block';
+        } else {
+          disablePrerenderPlayback('Overlay indisponível');
+        }
+      } else {
+        state.prerenderFailed = false;
+        state.activePlaybackMode = 'realtime';
+        state.prerenderActive = false;
+        state.prerenderReady = false;
+        state.prerenderProgress = 0;
+        if (playback.overlay) playback.overlay.style.display = 'none';
+        for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
+        playback.ring = [];
+        playback.seq = 0;
+        playback.playbackTime = 0;
+        playback.lastCaptureT = -1;
+        renderFrame();
+      }
+    } else {
+      state.activePlaybackMode = resolved;
+    }
+    return state.activePlaybackMode;
   }
 
   /* ---------- Overlays da Prova (Toast KM, Bifurcação, Minimapa) ---------- */
@@ -801,15 +904,145 @@
     cvRaf = requestAnimationFrame(loop);
   }
 
-  /* ---------- Leitura de telemetria ---------- */
-  function readSpeedKmh() { const n = parseFloat($('v')?.textContent || '0'); return isFinite(n) && n >= 0 ? n : 0; }
-  function readCadence() { const n = parseFloat($('c')?.textContent || '0'); return isFinite(n) && n >= 0 ? n : 0; }
-  function readDistM() { const km = parseFloat($('d')?.textContent || '0'); return isFinite(km) && km >= 0 ? km * 1000 : 0; }
-  function readIsBike() { return ($('cu')?.textContent || '').toLowerCase().includes('rpm'); }
-  function readDemoMult() {
+  /* ---------- Leitura de telemetria (barramento global + fallback DOM) ---------- */
+  const busState = {
+    hasBus: false,
+    hasSpeed: false,
+    hasTarget: false,
+    hasDist: false,
+    hasCadence: false,
+    hasBike: false,
+    hasPaused: false,
+    hasCounting: false,
+    hasDemoMult: false,
+    speedKmh: 0,
+    targetSpeedKmh: 0,
+    distM: 0,
+    cadenceRpm: 0,
+    watts: 0,
+    hr: 0,
+    isBike: false,
+    paused: false,
+    counting: false,
+    demoMult: 1,
+    updatedAt: 0,
+    effSpeed: 0,
+    effTarget: 0,
+    effDist: 0,
+    effCadence: 0,
+    effIsBike: false,
+    effPaused: false,
+    effCounting: false,
+    effDemoMult: 1
+  };
+
+  function readBusIntoState() {
+    const b = window.liveTelemetry;
+    const s = busState;
+    if (!b || typeof b !== 'object') {
+      s.hasBus = false;
+      s.hasSpeed = false;
+      s.hasTarget = false;
+      s.hasDist = false;
+      s.hasCadence = false;
+      s.hasBike = false;
+      s.hasPaused = false;
+      s.hasCounting = false;
+      s.hasDemoMult = false;
+      s.speedKmh = 0;
+      s.targetSpeedKmh = 0;
+      s.distM = 0;
+      s.cadenceRpm = 0;
+      s.watts = 0;
+      s.hr = 0;
+      s.isBike = false;
+      s.paused = false;
+      s.counting = false;
+      s.demoMult = 1;
+      s.updatedAt = 0;
+      return s;
+    }
+    s.hasBus = true;
+    const nSpeed = Number(b.speedKmh);
+    s.hasSpeed = Number.isFinite(nSpeed) && nSpeed >= 0;
+    s.speedKmh = s.hasSpeed ? nSpeed : 0;
+    const nTarget = Number(b.targetSpeedKmh);
+    s.hasTarget = Number.isFinite(nTarget) && nTarget >= 0;
+    s.targetSpeedKmh = s.hasTarget ? nTarget : s.speedKmh;
+    const nDist = Number(b.distM);
+    s.hasDist = Number.isFinite(nDist) && nDist >= 0;
+    s.distM = s.hasDist ? nDist : 0;
+    const nCad = Number(b.cadenceRpm);
+    s.hasCadence = Number.isFinite(nCad) && nCad >= 0;
+    s.cadenceRpm = s.hasCadence ? nCad : 0;
+    const nW = Number(b.watts);
+    s.watts = Number.isFinite(nW) && nW >= 0 ? nW : 0;
+    const nHr = Number(b.hr);
+    s.hr = Number.isFinite(nHr) && nHr >= 0 ? nHr : 0;
+    s.hasBike = typeof b.isBike === 'boolean';
+    s.isBike = s.hasBike ? b.isBike : false;
+    s.hasPaused = typeof b.paused === 'boolean';
+    s.paused = s.hasPaused ? b.paused : false;
+    s.hasCounting = typeof b.counting === 'boolean';
+    s.counting = s.hasCounting ? b.counting : false;
+    const nMult = Number(b.demoMult);
+    s.hasDemoMult = Number.isFinite(nMult) && nMult > 0;
+    s.demoMult = s.hasDemoMult ? nMult : 1;
+    const nUpd = Number(b.updatedAt);
+    s.updatedAt = Number.isFinite(nUpd) ? nUpd : 0;
+    return s;
+  }
+
+  function domSpeedKmh() { const n = parseFloat($('v')?.textContent || '0'); return isFinite(n) && n >= 0 ? n : 0; }
+  function domCadence() { const n = parseFloat($('c')?.textContent || '0'); return isFinite(n) && n >= 0 ? n : 0; }
+  function domDistM() { const km = parseFloat($('d')?.textContent || '0'); return isFinite(km) && km >= 0 ? km * 1000 : 0; }
+  function domIsBike() { return ($('cu')?.textContent || '').toLowerCase().includes('rpm'); }
+  function domDemoMult() {
     const demo = $('demo'), sx = $('sx');
     if (demo && demo.checked && sx) { const m = parseFloat(sx.value); return isFinite(m) && m > 0 ? m : 1; }
     return 1;
+  }
+
+  function readTelemetrySnapshot() {
+    const s = readBusIntoState();
+    if (s.hasBus && s.hasSpeed) s.effSpeed = s.speedKmh;
+    else if (s.hasBus && s.hasTarget) s.effSpeed = s.targetSpeedKmh;
+    else s.effSpeed = domSpeedKmh();
+    s.effTarget = (s.hasBus && s.hasTarget) ? s.targetSpeedKmh : s.effSpeed;
+    s.effCadence = (s.hasBus && s.hasCadence) ? s.cadenceRpm : domCadence();
+    s.effDist = (s.hasBus && s.hasDist) ? s.distM : domDistM();
+    s.effIsBike = (s.hasBus && s.hasBike) ? s.isBike : domIsBike();
+    const body = document.body;
+    const bodyPaused = !!(body && body.classList.contains('paused'));
+    const bodyCountdown = !!(body && body.classList.contains('countdown'));
+    s.effPaused = bodyPaused || (s.hasBus && s.paused);
+    s.effCounting = bodyCountdown || (s.hasBus && s.counting);
+    s.effDemoMult = (s.hasBus && s.hasDemoMult) ? s.demoMult : domDemoMult();
+    return s;
+  }
+
+  function readSpeedKmh() {
+    const s = readBusIntoState();
+    if (s.hasBus && s.hasSpeed) return s.speedKmh;
+    if (s.hasBus && s.hasTarget) return s.targetSpeedKmh;
+    return domSpeedKmh();
+  }
+  function readCadence() {
+    const s = readBusIntoState();
+    return (s.hasBus && s.hasCadence) ? s.cadenceRpm : domCadence();
+  }
+  function readDistM() {
+    const s = readBusIntoState();
+    return (s.hasBus && s.hasDist) ? s.distM : domDistM();
+  }
+  function readIsBike() {
+    const s = readBusIntoState();
+    return (s.hasBus && s.hasBike) ? s.isBike : domIsBike();
+  }
+  function readDemoMult() {
+    const s = readBusIntoState();
+    if (s.hasBus && s.hasDemoMult) return s.demoMult;
+    return domDemoMult();
   }
 
   function detectSoftwareGl() {
@@ -857,6 +1090,25 @@
     actions: {},
     activeAction: null,
     sDist: 0,
+    startOffset: 0,
+    distSeekOffset: 0,
+    offLastDist: null,
+    offLastUpdated: null,
+    offSampleAt: -1,
+    offBaseAbs: 0,
+    speedCurKmh: 0,
+    targetSpeedKmh: 0,
+    accelMs2: 0,
+    pausedNow: false,
+    playbackPref,
+    activePlaybackMode: 'realtime',
+    resolvedPlaybackMode: 'realtime',
+    prerenderActive: false,
+    prerenderReady: false,
+    prerenderFailed: false,
+    prerenderProgress: 0,
+    prerenderLowRes: false,
+    deviceInfo: null,
     lastKmCrossed: 0,
     lastBiomeId: 'park',
     lastMilestonePulse: -99,
@@ -939,6 +1191,271 @@
     } else {
       state.renderer.render(state.scene, state.camera);
     }
+  }
+
+  /* ---------- Reprodução pré-renderizada (vídeo leve sincronizado ao percurso) ---------- */
+  const playback = {
+    overlay: null,
+    ctx: null,
+    ring: [],
+    seq: 0,
+    captureW: 0,
+    captureH: 0,
+    captureInterval: 1 / 15,
+    lastInterval: 1 / 15,
+    playbackTime: 0,
+    lastCaptureT: -1,
+    captureCount: 0
+  };
+
+  function buildDeviceInfo(softwareGl) {
+    const nav = window.navigator || {};
+    return {
+      softwareGl: !!softwareGl,
+      deviceMemory: nav.deviceMemory,
+      ua: nav.userAgent || '',
+      maxTouchPoints: nav.maxTouchPoints || 0,
+      mobile: !!(nav.userAgentData && nav.userAgentData.mobile)
+    };
+  }
+
+  function refreshPlaybackDecision(softwareGl) {
+    const info = buildDeviceInfo(softwareGl !== undefined ? softwareGl : state.isSoftwareGl);
+    state.deviceInfo = info;
+    state.prerenderLowRes = ppDetectModestDevice(info);
+    playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
+    const resolved = ppResolvePlaybackMode(playbackPref, info);
+    state.resolvedPlaybackMode = resolved;
+    if (!state.active) state.activePlaybackMode = resolved;
+    return resolved;
+  }
+
+  function ensurePlaybackOverlay() {
+    if (playback.overlay && playback.overlay.parentNode) return playback.overlay;
+    const host = $('bg-road3d');
+    if (!host) return null;
+    const cvs = document.createElement('canvas');
+    cvs.id = 'r3d-playback';
+    cvs.setAttribute('aria-hidden', 'true');
+    cvs.style.position = 'absolute';
+    cvs.style.inset = '0';
+    cvs.style.width = '100%';
+    cvs.style.height = '100%';
+    cvs.style.pointerEvents = 'none';
+    cvs.style.display = 'none';
+    host.appendChild(cvs);
+    const ctx = cvs.getContext('2d');
+    if (!ctx) {
+      try { cvs.remove(); } catch {}
+      return null;
+    }
+    playback.overlay = cvs;
+    playback.ctx = ctx;
+    return cvs;
+  }
+
+  function syncPlaybackOverlaySize() {
+    const ov = playback.overlay;
+    if (!ov) return;
+    const host = $('bg-road3d');
+    if (!host) return;
+    const w = Math.max(1, host.clientWidth || window.innerWidth || 1);
+    const h = Math.max(1, host.clientHeight || window.innerHeight || 1);
+    const pr = state.renderer
+      ? Math.max(1, state.renderer.getPixelRatio ? state.renderer.getPixelRatio() : 1)
+      : Math.min(2, window.devicePixelRatio || 1);
+    const ow = Math.max(1, Math.round(w * pr));
+    const oh = Math.max(1, Math.round(h * pr));
+    if (ov.width !== ow || ov.height !== oh) {
+      ov.width = ow;
+      ov.height = oh;
+    }
+    const maxW = state.prerenderLowRes ? PLAYBACK_CONFIG.captureMaxWidthLow : PLAYBACK_CONFIG.captureMaxWidthHigh;
+    const cw = Math.max(1, Math.min(ow, maxW));
+    const ch = Math.max(1, Math.round(cw * (oh / ow)));
+    if (playback.captureW !== cw || playback.captureH !== ch) {
+      playback.captureW = cw;
+      playback.captureH = ch;
+      for (let i = 0; i < playback.ring.length; i++) {
+        const f = playback.ring[i];
+        if (f.canvas) { f.canvas.width = cw; f.canvas.height = ch; }
+        f.valid = false;
+      }
+      playback.lastCaptureT = -1;
+    }
+  }
+
+  function capturePlaybackFrame() {
+    const src = state.renderer && state.renderer.domElement;
+    if (!src || !src.width || !src.height) throw new Error('Canvas WebGL indisponível');
+    if (!(playback.captureW > 0 && playback.captureH > 0)) syncPlaybackOverlaySize();
+    const w = playback.captureW, h = playback.captureH;
+    if (!(w > 0 && h > 0)) throw new Error('Buffer de reprodução sem dimensões');
+    let slot = null;
+    if (playback.ring.length < PLAYBACK_CONFIG.ringSize) {
+      const cvs = document.createElement('canvas');
+      cvs.width = w;
+      cvs.height = h;
+      const ctx = cvs.getContext('2d');
+      if (!ctx) throw new Error('Contexto 2D indisponível');
+      slot = { canvas: cvs, ctx, t: -1, sDist: 0, valid: false };
+      playback.ring.push(slot);
+    } else {
+      slot = playback.ring[playback.seq % PLAYBACK_CONFIG.ringSize];
+    }
+    playback.seq++;
+    if (slot.canvas.width !== w) slot.canvas.width = w;
+    if (slot.canvas.height !== h) slot.canvas.height = h;
+    slot.ctx.globalAlpha = 1;
+    slot.ctx.globalCompositeOperation = 'source-over';
+    slot.ctx.imageSmoothingEnabled = true;
+    slot.ctx.drawImage(src, 0, 0, w, h);
+    slot.t = playback.playbackTime;
+    slot.sDist = state.sDist;
+    slot.valid = true;
+    playback.captureCount++;
+    state.prerenderReady = true;
+    state.prerenderProgress = 1;
+  }
+
+  function drawPlaybackFrame() {
+    const ov = playback.overlay, ctx = playback.ctx;
+    if (!ov || !ctx) return;
+    const frames = playback.ring;
+    let oldest = null, latest = null, prev = null, next = null;
+    const delay = Math.max(playback.captureInterval, Math.min(0.2, playback.lastInterval || playback.captureInterval));
+    const tNow = state.pausedNow ? 1e12 : (playback.playbackTime - delay);
+    for (let i = 0; i < frames.length; i++) {
+      const f = frames[i];
+      if (!f || !f.valid) continue;
+      if (!oldest || f.t < oldest.t) oldest = f;
+      if (!latest || f.t > latest.t) latest = f;
+      if (f.t <= tNow) { if (!prev || f.t > prev.t) prev = f; }
+      else { if (!next || f.t < next.t) next = f; }
+    }
+    if (!oldest || !latest) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = true;
+    if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
+    if (tNow <= oldest.t) {
+      ctx.clearRect(0, 0, ov.width, ov.height);
+      ctx.drawImage(oldest.canvas, 0, 0, ov.width, ov.height);
+    } else if (tNow >= latest.t) {
+      ctx.clearRect(0, 0, ov.width, ov.height);
+      ctx.drawImage(latest.canvas, 0, 0, ov.width, ov.height);
+    } else if (prev && next) {
+      const span = next.t - prev.t;
+      const alpha = span > 1e-5 ? Math.max(0, Math.min(1, (tNow - prev.t) / span)) : 1;
+      ctx.clearRect(0, 0, ov.width, ov.height);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(prev.canvas, 0, 0, ov.width, ov.height);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(next.canvas, 0, 0, ov.width, ov.height);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.clearRect(0, 0, ov.width, ov.height);
+      ctx.drawImage(latest.canvas, 0, 0, ov.width, ov.height);
+    }
+  }
+
+  function resetPlaybackRing() {
+    for (let i = 0; i < playback.ring.length; i++) {
+      const f = playback.ring[i];
+      if (f.canvas) { f.canvas.width = 1; f.canvas.height = 1; }
+      f.valid = false;
+      f.t = -1;
+    }
+    playback.ring = [];
+    playback.seq = 0;
+    playback.lastCaptureT = -1;
+    playback.captureCount = 0;
+    playback.lastInterval = playback.captureInterval;
+  }
+
+  function disablePrerenderPlayback(reason) {
+    state.prerenderFailed = true;
+    state.prerenderActive = false;
+    state.prerenderReady = false;
+    state.prerenderProgress = 0;
+    state.activePlaybackMode = 'realtime';
+    if (playback.overlay) playback.overlay.style.display = 'none';
+    for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
+    resetPlaybackRing();
+    try { console.warn('Pré-renderização do mapa indisponível; usando tempo real:', reason); } catch {}
+  }
+
+  function refreshPrerenderNow() {
+    if (!state.prerenderActive || state.prerenderFailed) return;
+    try {
+      syncPlaybackOverlaySize();
+      for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
+      playback.seq = 0;
+      playback.playbackTime = 0;
+      playback.lastCaptureT = -1;
+      playback.lastInterval = playback.captureInterval;
+      renderFrame();
+      capturePlaybackFrame();
+      playback.lastCaptureT = playback.playbackTime;
+      drawPlaybackFrame();
+    } catch (err) {
+      disablePrerenderPlayback(err);
+      renderFrame();
+    }
+  }
+
+  function cleanupPlaybackResources() {
+    if (playback.overlay) {
+      try { playback.overlay.remove(); } catch {
+        if (playback.overlay.parentNode) playback.overlay.parentNode.removeChild(playback.overlay);
+      }
+      playback.overlay = null;
+    }
+    playback.ctx = null;
+    resetPlaybackRing();
+    playback.captureW = 0;
+    playback.captureH = 0;
+    playback.playbackTime = 0;
+    state.prerenderActive = false;
+    state.prerenderReady = false;
+    state.prerenderFailed = false;
+    state.prerenderProgress = 0;
+    state.pausedNow = false;
+  }
+
+  function updateFrameOutput(dt) {
+    if (!state.prerenderActive || state.prerenderFailed) {
+      renderFrame();
+      return;
+    }
+    if (!state.pausedNow) playback.playbackTime += dt;
+    const due = playback.lastCaptureT < 0 || (playback.playbackTime - playback.lastCaptureT) >= playback.captureInterval;
+    if (due) {
+      try {
+        renderFrame();
+        capturePlaybackFrame();
+        if (playback.lastCaptureT >= 0) {
+          const iv = playback.playbackTime - playback.lastCaptureT;
+          playback.lastInterval = Math.max(0.016, Math.min(0.25, iv));
+        }
+        playback.lastCaptureT = playback.playbackTime;
+      } catch (err) {
+        disablePrerenderPlayback(err);
+        renderFrame();
+        return;
+      }
+    }
+    drawPlaybackFrame();
+  }
+
+  function discardTemporaryPrepResources() {
+    // Libera apenas listas temporárias de render (não toca em texturas/geometrias da cena).
+    try {
+      if (state.renderer && state.renderer.renderLists && state.renderer.renderLists.dispose) {
+        state.renderer.renderLists.dispose();
+      }
+    } catch {}
   }
 
   function buildPrebakedEnvironments(renderer) {
@@ -1195,6 +1712,7 @@
     if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
     if (state.swTimer) { clearTimeout(state.swTimer); state.swTimer = 0; }
     if (state.resizeHandler) { window.removeEventListener('resize', state.resizeHandler); state.resizeHandler = null; }
+    cleanupPlaybackResources();
     if (state.mixer) { state.mixer.stopAllAction(); state.mixer = null; }
     if (state.avatarLook) { state.avatarLook.dispose(); state.avatarLook = null; }
     if (state.bike) { state.bike.dispose(); state.bike = null; }
@@ -1266,6 +1784,16 @@
     state.actions = {};
     state.activeAction = null;
     state.camOffsetCur = null;
+    state.speedCurKmh = 0;
+    state.targetSpeedKmh = 0;
+    state.accelMs2 = 0;
+    state.pausedNow = false;
+    state.distSeekOffset = 0;
+    state.offLastDist = null;
+    state.offLastUpdated = null;
+    state.offSampleAt = -1;
+    state.offBaseAbs = 0;
+    state.activePlaybackMode = ppResolvePlaybackMode(playbackPref, state.deviceInfo || buildDeviceInfo(state.isSoftwareGl));
     hideForkPrompt();
     setPreload(false);
     if (minimapEl) minimapEl.hidden = true;
@@ -1289,6 +1817,7 @@
     try {
       const isSw = detectSoftwareGl();
       state.isSoftwareGl = isSw;
+      refreshPlaybackDecision(isSw);
       const wInit = host.clientWidth || window.innerWidth;
       const hInit = Math.max(1, host.clientHeight || window.innerHeight);
       const pr = isSw ? 1 : Math.min(2, window.devicePixelRatio || 1);
@@ -1462,6 +1991,20 @@
       state.botGltf = botGltf;
       const B = window.PPWorldBiomes;
       const startOffset = B.getBiomeStartOffset ? B.getBiomeStartOffset(startBiome) : 0;
+      state.startOffset = startOffset;
+      state.distSeekOffset = 0;
+      state.offLastDist = null;
+      state.offLastUpdated = null;
+      state.offSampleAt = -1;
+      state.offBaseAbs = 0;
+      state.speedCurKmh = 0;
+      state.targetSpeedKmh = 0;
+      state.accelMs2 = 0;
+      state.pausedNow = false;
+      state.prerenderFailed = false;
+      state.prerenderReady = false;
+      state.prerenderProgress = 0;
+      refreshPlaybackDecision(isSw);
       state.sDist = Math.max(0, startOffset + readDistM());
       state.sessionStartDist = state.sDist;
       state.sessionTime = 0;
@@ -1483,6 +2026,34 @@
       if (world.prewarm) world.prewarm(renderer, camera);
       else renderer.compile(scene, camera);
       renderFrame();
+      discardTemporaryPrepResources();
+
+      // Preparação do modo pré-renderizado (mesma cena/aparência; apenas buffer de reprodução leve)
+      state.activePlaybackMode = state.resolvedPlaybackMode;
+      state.prerenderActive = false;
+      if (state.activePlaybackMode === 'prerendered') {
+        setPreload(true, 95, 'Pré-renderizando quadros do percurso…');
+        await new Promise(r => requestAnimationFrame(r));
+        if (myToken !== state.loadToken) {
+          (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
+          world.dispose(); texLib.dispose(); renderer.dispose(); return;
+        }
+        try {
+          playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
+          if (!ensurePlaybackOverlay()) throw new Error('Overlay de reprodução indisponível');
+          syncPlaybackOverlaySize();
+          setPreload(true, 97, 'Capturando quadros em reprodução pré-renderizada…');
+          playback.playbackTime = 0;
+          playback.lastCaptureT = -1;
+          playback.lastInterval = playback.captureInterval;
+          renderFrame();
+          capturePlaybackFrame();
+          playback.lastCaptureT = playback.playbackTime;
+          setPreload(true, 99, 'Reprodução pré-renderizada pronta');
+        } catch (prepErr) {
+          disablePrerenderPlayback(prepErr);
+        }
+      }
 
       const onResize = () => {
         if (!state.renderer || !state.camera) return;
@@ -1493,6 +2064,7 @@
         state.renderer.setSize(w, h);
         if (state.composer) state.composer.setSize(w, h);
         if (state.bloomPass && state.bloomPass.setSize) state.bloomPass.setSize(w, h);
+        syncPlaybackOverlaySize();
       };
       state.resizeHandler = onResize;
       window.addEventListener('resize', onResize);
@@ -1500,6 +2072,16 @@
       state.loading = false;
       state.active = true;
       state.lastTime = performance.now();
+      if (state.activePlaybackMode === 'prerendered' && !state.prerenderFailed) {
+        state.prerenderActive = true;
+        if (playback.overlay) playback.overlay.style.display = 'block';
+        playback.playbackTime = 0;
+        playback.lastCaptureT = 0;
+        playback.lastInterval = playback.captureInterval;
+      } else {
+        state.prerenderActive = false;
+        if (playback.overlay) playback.overlay.style.display = 'none';
+      }
       setPreload(false);
       ensureHudButtons();
       syncHudButtons();
@@ -1510,23 +2092,42 @@
       if (myToken !== state.loadToken) return;
       console.error('Erro ao inicializar Estrada 3D:', err);
       state.loading = false;
+      cleanupPlaybackResources();
       setPreload(true, 0, 'Não foi possível inicializar a cena 3D.');
     }
   }
 
   function stepWorld(dt) {
     const B = window.PPWorldBiomes;
-    const paused = document.body.classList.contains('paused');
-    const counting = document.body.classList.contains('countdown') || (state.stage.active && state.stage.phase === 'countdown');
+    const tp = readTelemetrySnapshot();
+    const paused = tp.effPaused;
+    const counting = tp.effCounting || (state.stage.active && state.stage.phase === 'countdown');
     const inFinish = state.stage.active && state.stage.phase === 'finish';
     const rollingFinish = inFinish && state.elapsed < state.finishRollUntil;
     const frozen = paused || counting || (inFinish && !rollingFinish);
+    state.pausedNow = paused;
 
-    const speedKmh = readSpeedKmh();
-    const effSpeedKmh = rollingFinish ? Math.max(8, speedKmh) : (counting ? 0 : speedKmh);
+    const rawTargetKmh = tp.effTarget;
+    const mult = rollingFinish ? 1 : (tp.effDemoMult > 0 ? tp.effDemoMult : 1);
+    const isBike = tp.effIsBike;
+
+    let desiredKmh = rawTargetKmh;
+    if (counting || (frozen && !rollingFinish)) desiredKmh = 0;
+    else if (rollingFinish) desiredKmh = Math.max(8, rawTargetKmh);
+
+    const prevSpeedMs = state.speedCurKmh / 3.6;
+    state.speedCurKmh = ppSmoothExponential(state.speedCurKmh, desiredKmh, dt, SPEED_SMOOTH_TAU);
+    if (Math.abs(state.speedCurKmh) < 0.005) state.speedCurKmh = 0;
+    state.targetSpeedKmh = desiredKmh;
+    const effSpeedKmh = state.speedCurKmh;
     const speedMs = effSpeedKmh / 3.6;
-    const mult = rollingFinish ? 1 : readDemoMult();
-    const isBike = readIsBike();
+    if (dt > 0) {
+      const rawAcc = Math.max(-12, Math.min(12, (speedMs - prevSpeedMs) / dt));
+      state.accelMs2 = ppSmoothExponential(state.accelMs2, rawAcc, dt, ACCEL_SMOOTH_TAU);
+      if (!Number.isFinite(state.accelMs2)) state.accelMs2 = 0;
+    } else {
+      state.accelMs2 = 0;
+    }
 
     // Garante pelotão inicializado e sincronizado com esporte atual
     if (!state.competitors.length && state.rivalCountCfg > 0) {
@@ -1541,6 +2142,21 @@
     } else if (!frozen && dt > 0) {
       const ds = speedMs * dt * mult;
       state.sDist += ds;
+      // Reconciliação suave com a distância oficial do barramento (evita saltos e deriva)
+      if (tp.hasBus && tp.hasDist && !inFinish && mult <= 1.05) {
+        const baseDist = (state.stage.active && Number.isFinite(state.stage.startDist)) ? state.stage.startDist : state.startOffset;
+        const officialAbs = baseDist + state.distSeekOffset + tp.distM;
+        const nowMs = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+        if (tp.distM !== state.offLastDist || tp.updatedAt !== state.offLastUpdated || state.offSampleAt < 0) {
+          state.offBaseAbs = officialAbs;
+          state.offLastDist = tp.distM;
+          state.offLastUpdated = tp.updatedAt;
+          state.offSampleAt = nowMs;
+        }
+        const age = Math.max(0, Math.min(1.5, (nowMs - state.offSampleAt) / 1000));
+        const officialPredicted = state.offBaseAbs + speedMs * mult * age;
+        state.sDist = ppReconcileDistance(state.sDist, officialPredicted, dt, RECONCILE_OPTS);
+      }
       state.elapsed += dt;
       if (!inFinish) state.sessionTime += dt * mult;
 
@@ -1589,6 +2205,7 @@
       state.rivalRank = 1;
       state.rivalCount = 0;
     }
+    if (frozen) state.offSampleAt = -1;
 
     // Marcos de KM / transição de bioma
     const kmNow = Math.floor(state.sDist / 1000);
@@ -1664,7 +2281,7 @@
         state.bike.group.visible = true;
       }
       state.botRoot.rotation.z = Math.max(-0.14, Math.min(0.14, -pose.curv * speedMs * 2.2));
-      const crankAngle = state.bike.update(dt, speedMs, readCadence(), frozen);
+      const crankAngle = state.bike.update(dt, speedMs, tp.effCadence, frozen);
       state.cyclist.applyCyclingPose(state.bike, crankAngle);
     } else {
       if (state.wasBike) {
@@ -1733,7 +2350,7 @@
 
     // Imersão sensorial: FOV dinâmico (sprints), banking nas curvas e pitch nas rampas
     const fwdX = Math.sin(pose.yaw), fwdZ = -Math.cos(pose.yaw);
-    const boostFrac = Math.min(1, Math.max(0, (speedKmh - 10) / 28));
+    const boostFrac = Math.min(1, Math.max(0, (effSpeedKmh - 10) / 28));
     const targetFov = RENDER_ART_CONFIG.baseFov + RENDER_ART_CONFIG.maxFovBoost * boostFrac;
     const targetRoll = Math.max(-0.085, Math.min(0.085, -pose.curv * speedMs * 2.1));
     const targetPitch = Math.max(-0.12, Math.min(0.16, pose.grade * 1.4));
@@ -1787,7 +2404,7 @@
 
   function afterDraw(fn) {
     if (!state.active) return;
-    if (!state.isSoftwareGl) {
+    if (!state.isSoftwareGl || state.prerenderActive) {
       state.raf = requestAnimationFrame(fn);
       return;
     }
@@ -1804,7 +2421,7 @@
     const dt = Math.min(0.08, Math.max(0, (now - state.lastTime) / 1000));
     state.lastTime = now;
     stepWorld(dt);
-    renderFrame();
+    updateFrameOutput(dt);
     afterDraw(tickLoop);
   }
 
@@ -1851,6 +2468,7 @@
 
   /* ---------- Boot ---------- */
   function boot() {
+    refreshPlaybackDecision(state.isSoftwareGl);
     renderMapCard();
     renderBiomeButtons();
     renderTodButtons();
@@ -1926,6 +2544,9 @@
     RENDER_ART_CONFIG,
     getMode: () => bgMode,
     setMode,
+    getPlaybackMode: () => playbackPref,
+    setPlaybackMode,
+    getActivePlaybackMode: () => state.activePlaybackMode,
     getStartBiome: () => startBiome,
     setStartBiome: id => {
       if (!VALID_BIOMES.includes(id)) return;
@@ -1937,20 +2558,36 @@
     setDist: m => {
       if (!state.active) return;
       state.sDist = Math.max(0, Number(m) || 0);
+      const tp = readTelemetrySnapshot();
+      if (tp.hasBus && tp.hasDist) {
+        const baseDist = (state.stage.active && Number.isFinite(state.stage.startDist)) ? state.stage.startDist : state.startOffset;
+        state.distSeekOffset = state.sDist - (baseDist + tp.distM);
+      }
+      state.offLastDist = null;
+      state.offLastUpdated = null;
+      state.offSampleAt = -1;
       if (state.competitors.length) {
         const isBike = readIsBike();
         state.competitors = buildCompetitors(state.rivalCountCfg, isBike, state.sDist, state.rivalSeed);
       }
       stepWorld(0);
-      renderFrame();
+      if (state.prerenderActive) refreshPrerenderNow();
+      else renderFrame();
     },
     setStage: info => {
       const i = info || {};
       const prevPhase = state.stage.phase;
+      const nextStartDist = Number.isFinite(i.startDist) ? i.startDist : (state.stage.startDist || state.sDist);
+      if (nextStartDist !== state.stage.startDist) {
+        state.distSeekOffset = 0;
+        state.offLastDist = null;
+        state.offLastUpdated = null;
+        state.offSampleAt = -1;
+      }
       state.stage = {
         active: !!i.active,
         phase: i.phase === 'countdown' || i.phase === 'finish' ? i.phase : 'live',
-        startDist: Number.isFinite(i.startDist) ? i.startDist : (state.stage.startDist || state.sDist),
+        startDist: nextStartDist,
         finishDist: (typeof i.finishDist === 'number' && Number.isFinite(i.finishDist)) ? i.finishDist : null,
         remainingSec: (typeof i.remainingSec === 'number' && Number.isFinite(i.remainingSec)) ? i.remainingSec : null,
         avgSpeedMs: Number.isFinite(i.avgSpeedMs) ? i.avgSpeedMs : 0,
@@ -1982,14 +2619,27 @@
     },
     getTelemetry: () => ({
       grade: state.lastGrade || 0,
-      speedKmh: readSpeedKmh(),
+      speedKmh: state.speedCurKmh,
+      targetSpeedKmh: state.targetSpeedKmh,
+      acceleration: state.accelMs2,
+      accelerationKmhS: state.accelMs2 * 3.6,
+      cadenceRpm: readCadence(),
+      isBike: state.wasBike,
       rivalRank: state.rivalRank || 1,
-      rivalCount: state.rivalCount || 0
+      rivalCount: state.rivalCount || 0,
+      playbackMode: playbackPref,
+      activePlaybackMode: state.activePlaybackMode,
+      prerenderActive: !!state.prerenderActive,
+      prerenderReady: !!state.prerenderReady
     }),
     setTod: m => {
       if (!TOD_MODES.some(x => x.id === m)) return;
       tod = m; setLS('pp3d_tod', tod); renderTodButtons(); syncHudButtons();
-      if (state.active) { stepWorld(0); renderFrame(); }
+      if (state.active) {
+        stepWorld(0);
+        if (state.prerenderActive) refreshPrerenderNow();
+        else renderFrame();
+      }
     },
     getState: () => ({
       active: state.active,
@@ -2005,6 +2655,14 @@
       rivalRank: state.rivalRank,
       rivalCount: state.rivalCount,
       showRivals,
+      playbackMode: playbackPref,
+      activePlaybackMode: state.activePlaybackMode,
+      resolvedPlaybackMode: state.resolvedPlaybackMode,
+      prerenderActive: !!state.prerenderActive,
+      prerenderReady: !!state.prerenderReady,
+      prerenderFailed: !!state.prerenderFailed,
+      prerenderProgress: state.prerenderProgress || 0,
+      deviceModest: state.deviceInfo ? ppDetectModestDevice(state.deviceInfo) : false,
       botPos: state.botRoot ? [state.botRoot.position.x, state.botRoot.position.y, state.botRoot.position.z] : null,
       camPos: state.camera ? [state.camera.position.x, state.camera.position.y, state.camera.position.z] : null
     })

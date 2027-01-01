@@ -412,9 +412,20 @@
     const naturalY = -0.025 * (1 - shoulder) + nearProfile + relief + microNoise * (weights.coast > 0.5 && sideDist > 0 ? 0.35 : 1.0);
 
     if (bridgeDrop > 0.01) {
-      const lateralClear = smoothstep(5.20, 6.4, absD);
-      const valley = -bridgeDrop * (1 - smoothstep(44, 132, absD) * 0.55) * lateralClear;
-      return Math.min(naturalY, valley) - bridgeDrop * 0.18 * lateralClear;
+      if (br.bridge.type === 'viaduct') {
+        // Vale mais profundo e encostas laterais suaves em forma de calha (taludes contínuos)
+        const lateralClear = smoothstep(5.20, 8.8, absD);
+        const bowl = 1.14 - 0.18 * smoothstep(6.0, 40.0, absD) - 0.58 * smoothstep(40.0, 126.0, absD);
+        const floorVar = Math.sin(s * 0.045 + sideDist * 0.08) * 0.55 * lateralClear * smoothstep(14.0, 44.0, absD);
+        const valley = -bridgeDrop * bowl * lateralClear + floorVar;
+        return Math.min(naturalY, valley) - bridgeDrop * 0.18 * lateralClear;
+      }
+      // Ponte costeira (km 8): canal/rio mais definido, com taludes de areia suaves
+      // (a coluna 7.8m fica acima do nível d'água; a lâmina d'água encontra a margem em ~9m)
+      const creekProfile = smoothstep(5.15, 14.5, absD) * (1.0 - smoothstep(16.0, 44.0, absD));
+      const bedVar = Math.sin(s * 0.06 + sideDist * 0.12) * 0.30 * creekProfile;
+      const channel = -bridgeDrop * creekProfile * 1.08 + bedVar;
+      return Math.min(naturalY, channel) - bridgeDrop * 0.16 * creekProfile;
     }
     return naturalY;
   }
@@ -516,12 +527,23 @@
       }
     }
 
-    // Leito do rio/vale sob viaduto em musgo escuro rico (sem cinza chapado)
+    // Leito do rio/vale sob pontes: musgo escuro no viaduto; areia úmida escura no canal costeiro
     if (br && br.factor > 0.1) {
-      const bf = br.factor * 0.72;
-      r = lerp(r, 0.12, bf);
-      g = lerp(g, 0.19, bf);
-      b = lerp(b, 0.09, bf);
+      if (br.bridge.type === 'coast') {
+        const bf = br.factor * 0.80;
+        const bank = smoothstep(6.0, 34.0, absD);
+        const wr = lerp(0.15, 0.23, bank) + nPatch * 0.25;
+        const wg = lerp(0.115, 0.18, bank) + nPatch * 0.20;
+        const wb = lerp(0.065, 0.105, bank) + nPatch * 0.12;
+        r = lerp(r, wr, bf);
+        g = lerp(g, wg, bf);
+        b = lerp(b, wb, bf);
+      } else {
+        const bf = br.factor * 0.72;
+        r = lerp(r, 0.12, bf);
+        g = lerp(g, 0.19, bf);
+        b = lerp(b, 0.09, bf);
+      }
     }
 
     out.setRGB(Math.max(0.01, Math.min(1, r)), Math.max(0.01, Math.min(1, g)), Math.max(0.01, Math.min(1, b)));

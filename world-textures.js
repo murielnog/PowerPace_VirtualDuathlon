@@ -1627,6 +1627,208 @@
     return configureTex(c, true, maxAniso, 1, 1, THREE.ClampToEdgeWrapping);
   }
 
+  function buildSand(maxAniso) {
+    // Kit PBR dedicado de areia: albedo granular com microgrãos/quartzo/pequenas conchas,
+    // bump/normal de ondulações de vento + grão fino e roughness map coeso.
+    const W = 1024, H = 1024;
+    const rng = mulberry32(707);
+    const cAlb = makeCanvas(W, H), ctx = cAlb.getContext('2d', { willReadFrequently: true });
+    const cBmp = makeCanvas(W, H), bctx = cBmp.getContext('2d', { willReadFrequently: true });
+    const cRgh = makeCanvas(W, H), rctx = cRgh.getContext('2d', { willReadFrequently: true });
+    const albImg = ctx.createImageData(W, H), bmpImg = bctx.createImageData(W, H), rghImg = rctx.createImageData(W, H);
+    const ad = albImg.data, bd = bmpImg.data, rd = rghImg.data;
+    const TAU = Math.PI * 2;
+
+    for (let y = 0; y < H; y++) {
+      const v = y / H;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        // Ondulações de vento suaves com warp periódico (emendam sem costura)
+        const warp = Math.sin(u * TAU * 2.0 + 0.4) * 0.55
+          + Math.sin(v * TAU * 1.0 + u * TAU * 1.0) * 0.32
+          + Math.sin((u + v) * TAU * 3.0 + 1.7) * 0.16;
+        const ripple = Math.sin(v * TAU * 15.0 + warp * 2.8 + u * TAU * 2.0);
+        const rippleFine = Math.sin(v * TAU * 34.0 + u * TAU * 5.0 + warp * 6.2 + 1.3);
+        const dune = Math.sin(u * TAU * 2.0 + v * TAU * 1.0 + warp * 1.1) * 0.5 + 0.5;
+        const grain = rng();
+        const shade = 0.88 + 0.11 * (dune - 0.5) + 0.072 * ripple + 0.028 * rippleFine + 0.048 * (grain - 0.5);
+        // Areia dourada clara (sRGB) que preserva o tom quente mesmo após decodificação linear
+        let r = 199 * shade;
+        let g = 160 * shade;
+        let b = 107 * shade;
+        // Microgrãos de quartzo claros e minerais escuros já no albedo base
+        if (grain > 0.972) {
+          const q = 16 + (grain - 0.972) * 620;
+          r += q; g += q * 0.94; b += q * 0.78;
+        } else if (grain < 0.036) {
+          const q = 22 + (0.036 - grain) * 520;
+          r -= q * 0.72; g -= q * 0.78; b -= q * 0.84;
+        } else if (grain > 0.955 && grain <= 0.972) {
+          // Lascas róseas/âmbar de concha e feldspato
+          r += 17; g += 7; b += 4;
+        }
+        const h = 0.5 + 0.235 * ripple + 0.055 * rippleFine + 0.032 * (dune - 0.5) + 0.05 * (grain - 0.5);
+        const i = (y * W + x) * 4;
+        ad[i] = Math.max(0, Math.min(255, r));
+        ad[i + 1] = Math.max(0, Math.min(255, g));
+        ad[i + 2] = Math.max(0, Math.min(255, b));
+        ad[i + 3] = 255;
+        const bv = Math.max(0, Math.min(255, h * 255));
+        bd[i] = bd[i + 1] = bd[i + 2] = bv;
+        bd[i + 3] = 255;
+        // Rugosidade base alta (areia seca ~0.80-0.90), com leve variação nas cristas/grãos
+        const rv = Math.max(0, Math.min(255, (208 + ripple * 8 + (grain - 0.5) * 22 + (dune - 0.5) * 12)));
+        rd[i] = rd[i + 1] = rd[i + 2] = rv;
+        rd[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(albImg, 0, 0);
+    bctx.putImageData(bmpImg, 0, 0);
+    rctx.putImageData(rghImg, 0, 0);
+
+    // Desenho periódico (repete nas bordas para manter tile contínuo)
+    function wrapDraw(x, y, rad, fn) {
+      for (let ox = -W; ox <= W; ox += W) {
+        for (let oy = -H; oy <= H; oy += H) {
+          const px = x + ox, py = y + oy;
+          if (px + rad < 0 || px - rad > W || py + rad < 0 || py - rad > H) continue;
+          fn(px, py);
+        }
+      }
+    }
+
+    // Grãos de quartzo brilhantes, feldspato e mica escura (definição de perto)
+    for (let i = 0; i < 5200; i++) {
+      const x = rng() * W, y = rng() * H;
+      const rad = 0.45 + rng() * 1.35;
+      const pick = rng();
+      let col, ba, ra;
+      if (pick < 0.46) {
+        const q = 218 + Math.floor(rng() * 37);
+        col = `rgba(${q},${q - 5},${q - 18},${(0.34 + rng() * 0.36).toFixed(2)})`;
+        ba = 168 + Math.floor(rng() * 40);
+        ra = 176 + Math.floor(rng() * 30);
+      } else if (pick < 0.78) {
+        const q = 152 + Math.floor(rng() * 52);
+        col = `rgba(${q + 10},${q},${q - 28},${(0.22 + rng() * 0.26).toFixed(2)})`;
+        ba = 144 + Math.floor(rng() * 26);
+        ra = 206 + Math.floor(rng() * 30);
+      } else {
+        const q = 54 + Math.floor(rng() * 42);
+        col = `rgba(${q},${q - 4},${q - 10},${(0.28 + rng() * 0.32).toFixed(2)})`;
+        ba = 96 + Math.floor(rng() * 34);
+        ra = 224 + Math.floor(rng() * 22);
+      }
+      wrapDraw(x, y, rad + 1, (px, py) => {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(px, py, rad, 0, TAU); ctx.fill();
+        bctx.fillStyle = `rgba(${ba},${ba},${ba},0.42)`;
+        bctx.beginPath(); bctx.arc(px, py, rad * 1.05, 0, TAU); bctx.fill();
+        rctx.fillStyle = `rgba(${ra},${ra},${ra},0.34)`;
+        rctx.beginPath(); rctx.arc(px, py, rad, 0, TAU); rctx.fill();
+      });
+    }
+
+    // Pequenas conchas/fragmentos calcários claros (arcos e leques) espalhados na areia
+    for (let i = 0; i < 74; i++) {
+      const x = rng() * W, y = rng() * H;
+      const sz = 2.2 + rng() * 4.6;
+      const rot = rng() * TAU;
+      const tone = 224 + Math.floor(rng() * 25);
+      const alpha = (0.40 + rng() * 0.34).toFixed(2);
+      wrapDraw(x, y, sz + 2, (px, py) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rot);
+        ctx.fillStyle = `rgba(${tone},${tone - 14},${tone - 44},${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, sz, -0.72, 0.72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${tone - 68},${tone - 84},${tone - 98},0.34)`;
+        ctx.lineWidth = 0.9;
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(k * 0.36) * sz * 0.9, Math.sin(k * 0.36) * sz * 0.9);
+          ctx.stroke();
+        }
+        ctx.restore();
+        bctx.save();
+        bctx.translate(px, py);
+        bctx.rotate(rot);
+        bctx.fillStyle = 'rgba(186,186,186,0.55)';
+        bctx.beginPath();
+        bctx.moveTo(0, 0);
+        bctx.arc(0, 0, sz, -0.72, 0.72);
+        bctx.closePath();
+        bctx.fill();
+        bctx.restore();
+        rctx.save();
+        rctx.translate(px, py);
+        rctx.rotate(rot);
+        rctx.fillStyle = 'rgba(168,168,168,0.48)';
+        rctx.beginPath();
+        rctx.arc(0, 0, sz * 0.85, 0, TAU);
+        rctx.fill();
+        rctx.restore();
+      });
+    }
+
+    // Manchas sutis de umidade/minerais para quebrar repetição em grandes áreas
+    for (let i = 0; i < 90; i++) {
+      const x = rng() * W, y = rng() * H, rad = 18 + rng() * 46;
+      const dark = rng() < 0.5;
+      const sh = dark ? 148 : 230;
+      wrapDraw(x, y, rad, (px, py) => {
+        const g = ctx.createRadialGradient(px, py, 1, px, py, rad);
+        g.addColorStop(0, `rgba(${sh},${sh - 22},${sh - 52},0.10)`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(px, py, rad, 0, TAU); ctx.fill();
+        const bg = bctx.createRadialGradient(px, py, 1, px, py, rad);
+        const bsh = dark ? 112 : 152;
+        bg.addColorStop(0, `rgba(${bsh},${bsh},${bsh},0.10)`);
+        bg.addColorStop(1, 'rgba(0,0,0,0)');
+        bctx.fillStyle = bg;
+        bctx.beginPath(); bctx.arc(px, py, rad, 0, TAU); bctx.fill();
+      });
+    }
+
+    // Versão linear do albedo para amostragem manual no shader do terreno (sem dupla decodificação)
+    const albData = ctx.getImageData(0, 0, W, H).data;
+    const linCanvas = makeCanvas(W, H), lctx = linCanvas.getContext('2d');
+    const linImg = lctx.createImageData(W, H), ld = linImg.data;
+    let sumR = 0, sumG = 0, sumB = 0;
+    // LUT sRGB -> linear evita ~3 milhões de pow() na construção do kit
+    const srgbLUT = new Float32Array(256);
+    for (let c = 0; c < 256; c++) {
+      const v = c / 255;
+      srgbLUT[c] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    for (let i = 0; i < albData.length; i += 4) {
+      const lr = srgbLUT[albData[i]];
+      const lg = srgbLUT[albData[i + 1]];
+      const lb = srgbLUT[albData[i + 2]];
+      sumR += lr; sumG += lg; sumB += lb;
+      ld[i] = Math.round(lr * 255);
+      ld[i + 1] = Math.round(lg * 255);
+      ld[i + 2] = Math.round(lb * 255);
+      ld[i + 3] = 255;
+    }
+    lctx.putImageData(linImg, 0, 0);
+    const nPix = W * H;
+    const meanLinear = [sumR / nPix, sumG / nPix, sumB / nPix];
+
+    const map = configureTex(cAlb, true, maxAniso, 1, 1);
+    const linearMap = configureTex(linCanvas, false, maxAniso, 1, 1);
+    const bumpMap = configureTex(cBmp, false, maxAniso, 1, 1);
+    const normalMap = buildNormalFromBump(cBmp, 1.85, maxAniso, 1, 1);
+    const roughnessMap = configureTex(cRgh, false, maxAniso, 1, 1);
+    return { map, linearMap, bumpMap, normalMap, roughnessMap, meanLinear };
+  }
+
   function buildContactShadow() {
     const S = 128;
     const c = makeCanvas(S, S), ctx = c.getContext('2d');
@@ -1847,6 +2049,7 @@
     const sidewalk = buildSidewalkTex(maxAniso);
     const guardrail = buildGuardrailTex(maxAniso);
     const roadSign = buildRoadSignAtlas(maxAniso);
+    const sand = buildSand(maxAniso);
     const contactShadow = buildContactShadow();
 
     const bannerCache = new Map();
@@ -1915,6 +2118,7 @@
       sidewalk,
       guardrail,
       roadSign,
+      sand,
       contactShadow,
       buildKmBannerTex,
       buildGateBannerTex,
@@ -1944,6 +2148,7 @@
           sidewalk.map, sidewalk.bumpMap,
           guardrail.map, guardrail.bumpMap,
           roadSign,
+          sand.map, sand.linearMap, sand.bumpMap, sand.normalMap, sand.roughnessMap,
           contactShadow
         ].forEach(t => { if (t && t.dispose) t.dispose(); });
       }

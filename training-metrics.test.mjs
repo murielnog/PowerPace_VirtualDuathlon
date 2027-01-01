@@ -36,7 +36,7 @@ test('estimateBikePower EMA smooths step jumps', () => {
   assert.ok(smoothed > 0 && smoothed < raw * 0.3, `Expected EMA step < 30% of raw (${smoothed} vs ${raw})`);
 });
 
-test('estimateCalories matches cycling efficiency and ACSM running cost', () => {
+test('estimateCalories matches kcal = workKj on bike and ACSM net running cost', () => {
   const bike1h = T.estimateCalories({
     sport: 'bike',
     seconds: 3600,
@@ -44,8 +44,10 @@ test('estimateCalories matches cycling efficiency and ACSM running cost', () => 
     watts: 200,
     profile: { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral' }
   });
-  assert.ok(Math.abs(bike1h.kcalActive - 720) < 1, `Expected ~720 kcal active for 200W/1h, got ${bike1h.kcalActive}`);
-  assert.ok(bike1h.kcal > bike1h.kcalActive);
+  assert.equal(bike1h.workKj, 720);
+  assert.equal(bike1h.kcalActive, bike1h.workKj);
+  assert.equal(bike1h.kcal, bike1h.workKj);
+  assert.equal(bike1h.kcalRest, 0);
 
   const run1h = T.estimateCalories({
     sport: 'run',
@@ -120,22 +122,82 @@ test('parseDuration, formatDuration, parseGoal and goalProgress work as expected
   assert.equal(progD.remaining, 2.5);
 });
 
-test('migrateProfile clamps values and migrateHudOrder preserves legacy 6-item layouts', () => {
-  assert.deepEqual(T.migrateProfile(null), { weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2 });
-  assert.deepEqual(T.migrateProfile({ weightKg: 10, heightCm: 300, age: 200, sex: 'male', wheelCircM: 0.1 }), {
+test('migrateProfile clamps values (including FTP/LTHR) and migrateHudOrder preserves legacy 6-item layouts', () => {
+  assert.deepEqual(T.migrateProfile(null), {
+    weightKg: 70, heightCm: 175, age: 35, sex: 'neutral', wheelCircM: 1.2,
+    ftpWatts: 250, lthrBpm: 170, ftpUpdatedAt: 0
+  });
+  assert.deepEqual(T.migrateProfile({ weightKg: 10, heightCm: 300, age: 200, sex: 'male', wheelCircM: 0.1, ftpWatts: 10, lthrBpm: 999, ftpUpdatedAt: -5 }), {
     weightKg: 30,
     heightCm: 220,
     age: 100,
     sex: 'male',
-    wheelCircM: 0.5
+    wheelCircM: 0.5,
+    ftpWatts: 50,
+    lthrBpm: 220,
+    ftpUpdatedAt: 0
   });
   assert.equal(T.migrateProfile({ wheelCircM: 5 }).wheelCircM, 3);
   assert.equal(T.migrateProfile({ wheelCircM: 2.105 }).wheelCircM, 2.105);
+  assert.equal(T.migrateProfile({ ftpWatts: 300, lthrBpm: 168, ftpUpdatedAt: 1700000000000 }).ftpWatts, 300);
+  assert.equal(T.migrateProfile({ lthrBpm: 168 }).lthrBpm, 168);
 
   const runDef = ['v', 'c', 'h', 'p', 'd', 't', 'k'];
   assert.deepEqual(T.migrateHudOrder(['v', 'h', 'c', 'd', 'p', 't'], runDef), ['v', 'h', 'c', 'd', 'p', 't', 'k']);
   assert.deepEqual(T.migrateHudOrder(['k', 'v', 'c', 'h', 'p', 'd', 't'], runDef), ['k', 'v', 'c', 'h', 'p', 'd', 't']);
   assert.deepEqual(T.migrateHudOrder(['bad'], runDef), runDef);
+  const bikeDef = ['v', 'c', 'w', 'h', 'd', 't', 'k', 'j'];
+  assert.deepEqual(T.migrateHudOrder(['v', 'w', 'c', 'h', 'd', 't', 'k'], bikeDef), ['v', 'w', 'c', 'h', 'd', 't', 'k', 'j']);
+  assert.deepEqual(T.migrateHudOrder(['j', 'v', 'c', 'w', 'h', 'd', 't'], bikeDef), ['j', 'v', 'c', 'w', 'h', 'd', 't', 'k']);
+  assert.deepEqual(T.migrateHudOrder(['j', 'v', 'c', 'w', 'h', 'd', 't', 'k'], bikeDef), ['j', 'v', 'c', 'w', 'h', 'd', 't', 'k']);
+});
+
+test('power and HR zones classify Coggan 7 zones and LTHR 5 zones', () => {
+  assert.equal(T.POWER_ZONES.length, 7);
+  assert.equal(T.HR_ZONES.length, 5);
+  assert.equal(T.classifyPowerZone(130, 250).code, 'Z1');
+  assert.equal(T.classifyPowerZone(150, 250).code, 'Z2'); // 60%
+  assert.equal(T.classifyPowerZone(200, 250).code, 'Z3'); // 80%
+  assert.equal(T.classifyPowerZone(250, 250).code, 'Z4'); // 100%
+  assert.equal(T.classifyPowerZone(290, 250).code, 'Z5'); // 116%
+  assert.equal(T.classifyPowerZone(340, 250).code, 'Z6'); // 136%
+  assert.equal(T.classifyPowerZone(400, 250).code, 'Z7'); // 160%
+  assert.equal(T.classifyPowerZone(0, 250).code, 'Z1');
+  assert.equal(T.classifyPowerZone(200, 0), null);
+
+  const pz = T.powerZoneTable(250);
+  assert.equal(pz.length, 7);
+  assert.equal(pz[3].code, 'Z4');
+  assert.equal(pz[3].minW, 226);
+  assert.equal(pz[3].maxW, 262);
+  assert.equal(pz[6].maxW, null);
+  assert.equal(pz[6].minW, 376);
+
+  assert.equal(T.classifyHrZone(130, 170).code, 'Z1');
+  assert.equal(T.classifyHrZone(145, 170).code, 'Z2'); // 85%
+  assert.equal(T.classifyHrZone(156, 170).code, 'Z3'); // 92%
+  assert.equal(T.classifyHrZone(165, 170).code, 'Z4'); // 97%
+  assert.equal(T.classifyHrZone(172, 170).code, 'Z5');
+  assert.equal(T.classifyHrZone(0, 170), null);
+  assert.equal(T.hrZoneTable(170).length, 5);
+});
+
+test('20-minute FTP test protocol computes 95% FTP and last-15-min LTHR with phases', () => {
+  assert.equal(T.FTP_TEST_TOTAL_SEC, 3060);
+  const r = T.computeFtpTest({ avg20mW: 280, avg15mHr: 171.4, estimatedPower: true });
+  assert.equal(r.ftpWatts, 266);
+  assert.equal(r.lthrBpm, 171);
+  assert.equal(r.avg20mW, 280);
+  assert.equal(r.estimatedPower, true);
+
+  const warm = T.ftpTestPhaseAt(0);
+  assert.equal(warm.phase.id, 'warmup');
+  assert.equal(warm.phaseRemaining, 600);
+  const main = T.ftpTestPhaseAt(600 + 360 + 300 + 300 + 60);
+  assert.equal(main.phase.id, 'main');
+  assert.equal(main.phaseElapsed, 60);
+  const done = T.ftpTestPhaseAt(99999);
+  assert.equal(done.done, true);
 });
 
 test('buildTcx outputs valid XML with Calories, Watts, per-point speed, Notes and stable externalId', () => {

@@ -1,13 +1,19 @@
 /* =====================================================================
-   PowerPace — Camadas & Texturas PBR para Personagem (Xbot.glb)
-   Preserva 100% das proporções originais do modelo, adicionando:
-   1. Traje técnico multicamadas (macaquinho/camisa de duathlon com bolsos
+   PowerPace — Camadas, Texturas PBR e Proporções Anatômicas (Xbot.glb)
+   Preserva a topologia e o esqueleto Mixamo originais, adicionando:
+   1. Recalibragem antropométrica suave (~7,5 cabeças) em espaço de bind:
+      cintura/quadril mais naturais, ombros sem excesso, membros e
+      articulações (ombro, cotovelo, quadril, joelho) com transição
+      contínua. Aplicada ao atributo de posição compartilhado, portanto
+      vale para corrida/caminhada (clips Mixamo) e bicicleta, além de
+      todos os clones/rivais criados via enhanceCharacter.
+   2. Traje técnico multicamadas (macaquinho/camisa de duathlon com bolsos
       traseiros e painéis respiráveis, bretelle carbono, pele atlética
       natural nos membros expostos e articulações integradas por zona
       anatômica — sem aspecto robótico metálico).
-   2. Microtextura têxtil hexagonal, costuras e dorsal "POWERPACE 042"
+   3. Microtextura têxtil hexagonal, costuras e dorsal "POWERPACE 042"
       nítido nas costas via onBeforeCompile.
-   3. Camadas de equipamento presas aos ossos sem alterar proporções:
+   4. Camadas de equipamento presas aos ossos:
       rabo de cavalo atlético, óculos espelhados, viseira esportiva
       (Corrida), capacete aero ventilado com LED (Bike) e relógio GPS.
    ===================================================================== */
@@ -740,13 +746,215 @@
     };
   }
 
+  /* ===================================================================
+     Proporções anatômicas humanas (~7,5 cabeças) para o Xbot.glb
+     -------------------------------------------------------------------
+     O Xbot original (altura ~1,806 m, cabeça ~0,24 m ≈ 7,5 cabeças) tem
+     silhueta em ampulheta: cintura com ~0,154 m de largura contra ~0,41 m
+     no quadril e ~0,45 m nos ombros/deltoides. Aqui corrigimos apenas as
+     secções transversais em espaço de bind (X e Z), preservando Y:
+       - pés continuam exatamente em y=0 e a altura total não muda;
+       - comprimentos ósseos (mixamo/IK) e faixas de cor do traje em Y
+         permanecem intactos;
+       - a deformação é gravada na geometria compartilhada, sobrevivendo
+         às tracks de escala/translação das animações Mixamo (run/walk/idle)
+         e sendo reaproveitada por todos os clones/rivais.
+     =================================================================== */
+  const ANATOMICAL_PROPORTIONS = {
+    targetHeadsTall: 7.5,
+    heightM: 1.806,
+    // Perfil do tronco por altura Y (m): [y, fator largura X, fator profundidade Z]
+    torsoProfile: [
+      [0.78, 1.000, 1.000],
+      [0.86, 1.000, 1.000],
+      [0.90, 0.985, 0.990],
+      [0.98, 0.995, 1.000],
+      [1.04, 1.000, 1.000],
+      [1.08, 1.050, 1.010],
+      [1.12, 1.580, 1.160],
+      [1.14, 1.740, 1.200],
+      [1.16, 1.800, 1.240],
+      [1.18, 1.690, 1.180],
+      [1.20, 1.480, 1.060],
+      [1.22, 1.400, 1.020],
+      [1.24, 1.340, 1.000],
+      [1.28, 1.260, 1.000],
+      [1.32, 1.210, 1.000],
+      [1.36, 1.150, 1.000],
+      [1.42, 1.070, 1.000],
+      [1.50, 1.020, 1.000],
+      [1.56, 1.000, 1.000],
+      [1.62, 1.000, 1.000]
+    ],
+    // Perfil radial dos braços ao longo de |x| (m): suaviza ombro/cotovelo/punho
+    armRadialProfile: [
+      [0.16, 0.940],
+      [0.20, 0.930],
+      [0.30, 0.960],
+      [0.40, 0.960],
+      [0.44, 0.940],
+      [0.50, 0.960],
+      [0.60, 0.980],
+      [0.69, 0.970],
+      [0.74, 1.000],
+      [0.90, 1.000]
+    ],
+    // Perfil radial das pernas por altura Y (m): suaviza coxa/joelho/panturrilha
+    legRadialProfile: [
+      [0.00, 1.000],
+      [0.12, 1.000],
+      [0.28, 1.015],
+      [0.40, 1.000],
+      [0.50, 0.965],
+      [0.54, 0.965],
+      [0.62, 0.985],
+      [0.72, 0.985],
+      [0.86, 1.000]
+    ],
+    limbLengths: { thigh: 1.0, shin: 1.0, upperArm: 1.0, forearm: 1.0 },
+    hipHeightScale: 1.0,
+    seat: { forwardOffsetM: 0.010, sinkM: 0.006, stanceExtraHalfWidthM: 0.013 }
+  };
+
+  function smoothStep01(edge0, edge1, value) {
+    const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function sampleTripleProfile(profile, value, colA, colB) {
+    if (value <= profile[0][0]) return [profile[0][colA], profile[0][colB]];
+    for (let i = 0; i < profile.length - 1; i++) {
+      const a = profile[i];
+      const b = profile[i + 1];
+      if (value <= b[0]) {
+        const t = smoothStep01(a[0], b[0], value);
+        return [a[colA] + (b[colA] - a[colA]) * t, a[colB] + (b[colB] - a[colB]) * t];
+      }
+    }
+    const last = profile[profile.length - 1];
+    return [last[colA], last[colB]];
+  }
+
+  function samplePairProfile(profile, value) {
+    if (value <= profile[0][0]) return profile[0][1];
+    for (let i = 0; i < profile.length - 1; i++) {
+      const a = profile[i];
+      const b = profile[i + 1];
+      if (value <= b[0]) {
+        const t = smoothStep01(a[0], b[0], value);
+        return a[1] + (b[1] - a[1]) * t;
+      }
+    }
+    return profile[profile.length - 1][1];
+  }
+
+  function warpAnatomicalPosition(x, y, z, out, index) {
+    const ax = Math.abs(x);
+    const side = x >= 0 ? 1 : -1;
+    let nx = x;
+    let ny = y;
+    let nz = z;
+
+    // 1) Tronco/quadril/cintura/peito: alarga cintura e suaviza transições.
+    const torsoYMask = smoothStep01(0.80, 0.88, y) * (1 - smoothStep01(1.50, 1.58, y));
+    const torsoXZ = sampleTripleProfile(ANATOMICAL_PROPORTIONS.torsoProfile, y, 1, 2);
+    const torsoWeight = (1 - smoothStep01(0.15, 0.235, ax)) * torsoYMask;
+    nx = x * (1 + (torsoXZ[0] - 1) * torsoWeight);
+    nz = z * (1 + (torsoXZ[1] - 1) * torsoWeight);
+
+    // 2) Braços: reduz ligeiramente deltoide e fecha a transição do cotovelo.
+    const armMask = smoothStep01(0.16, 0.23, ax) *
+      smoothStep01(1.30, 1.36, y) *
+      (1 - smoothStep01(1.53, 1.60, y));
+    if (armMask > 0) {
+      const armScale = samplePairProfile(ANATOMICAL_PROPORTIONS.armRadialProfile, ax);
+      const armBlend = 1 + (armScale - 1) * armMask;
+      ny = 1.432 + (ny - 1.432) * armBlend;
+      nz = -0.05 + (nz + 0.05) * armBlend;
+    }
+
+    // 3) Pernas: suaviza volume de coxa/joelho/panturrilha sem tocar nos pés.
+    const legMask = (1 - smoothStep01(0.78, 0.88, y)) * smoothStep01(0.0, 0.025, y);
+    if (legMask > 0) {
+      const legScale = samplePairProfile(ANATOMICAL_PROPORTIONS.legRadialProfile, y);
+      const legBlend = 1 + (legScale - 1) * legMask;
+      const legCenterX = side * 0.082;
+      nx = legCenterX + (nx - legCenterX) * legBlend;
+    }
+
+    out[index] = nx;
+    out[index + 1] = ny;
+    out[index + 2] = nz;
+  }
+
   /**
-   * Aplica materiais texturizados em camadas e equipamentos sobre o Xbot.glb
-   * mantendo intactas todas as proporções, geometria e esqueleto originais.
+   * Rotina idempotente executada em qualquer root passado a enhanceCharacter.
+   * Marca o root e a geometria compartilhada para nunca aplicar duas vezes.
+   */
+  function applyAnatomicalProportions(botRoot) {
+    if (!botRoot) return null;
+    if (!botRoot.userData) botRoot.userData = {};
+    if (botRoot.userData.ppProportions) return botRoot.userData.ppProportions;
+
+    const ap = ANATOMICAL_PROPORTIONS;
+    const meshes = [];
+    botRoot.traverse(obj => {
+      if (obj && obj.isMesh && obj.geometry && obj.geometry.attributes &&
+          obj.geometry.attributes.position) {
+        meshes.push(obj);
+      }
+    });
+
+    for (let i = 0; i < meshes.length; i++) {
+      const geo = meshes[i].geometry;
+      if (!geo.userData) geo.userData = {};
+      if (geo.userData.ppAnatomicalProportionsApplied) continue;
+      const posAttr = geo.attributes.position;
+      const arr = posAttr.array;
+      for (let k = 0; k < arr.length; k += 3) {
+        warpAnatomicalPosition(arr[k], arr[k + 1], arr[k + 2], arr, k);
+      }
+      posAttr.needsUpdate = true;
+      if (typeof geo.computeVertexNormals === 'function') geo.computeVertexNormals();
+      if (typeof geo.computeBoundingBox === 'function') geo.computeBoundingBox();
+      if (typeof geo.computeBoundingSphere === 'function') geo.computeBoundingSphere();
+      geo.userData.ppAnatomicalProportionsApplied = true;
+    }
+
+    const proportions = {
+      applied: true,
+      targetHeadsTall: ap.targetHeadsTall,
+      heightM: ap.heightM,
+      waistWidthScale: 1.80,
+      hipWidthScale: 0.985,
+      shoulderRadialScale: 0.93,
+      elbowRadialScale: 0.94,
+      kneeRadialScale: 0.965,
+      limbLengths: {
+        thigh: ap.limbLengths.thigh,
+        shin: ap.limbLengths.shin,
+        upperArm: ap.limbLengths.upperArm,
+        forearm: ap.limbLengths.forearm
+      },
+      hipHeightScale: ap.hipHeightScale,
+      seat: {
+        forwardOffsetM: ap.seat.forwardOffsetM,
+        sinkM: ap.seat.sinkM,
+        stanceExtraHalfWidthM: ap.seat.stanceExtraHalfWidthM
+      }
+    };
+    botRoot.userData.ppProportions = proportions;
+    return proportions;
+  }
+
+  /**
+   * Aplica proporções anatômicas, materiais texturizados em camadas e
+   * equipamentos sobre o Xbot.glb preservando topologia e esqueleto.
    */
   function enhanceCharacter(botRoot, renderer, opts) {
     const o = opts || {};
     const pal = resolvePalette(o);
+    const proportions = applyAnatomicalProportions(botRoot);
     const ownsWeave = !o.weaveTex;
     const weaveTex = o.weaveTex || createWeaveTexture(renderer);
     const bibTex = createBibTexture(renderer, pal);
@@ -770,6 +978,7 @@
 
     return {
       weaveTex,
+      proportions,
       setBikeMode: isBike => gear.setBikeMode(isBike),
       dispose() {
         gear.dispose();
@@ -783,6 +992,8 @@
 
   window.PPWorldAvatarLook = {
     enhanceCharacter,
-    createWeaveTexture
+    createWeaveTexture,
+    applyAnatomicalProportions,
+    ANATOMICAL_PROPORTIONS
   };
 })();

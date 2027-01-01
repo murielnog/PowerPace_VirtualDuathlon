@@ -1242,10 +1242,17 @@
     const ringB = new THREE.TorusGeometry(0.12, 0.025, 4, 8);
     ringB.rotateX(Math.PI * 0.5); ringB.translate(0, 5.20, 0);
 
-    // Braço arqueado em pescoço de ganso projetando a lanterna em direção à pista (+X)
-    const armArch = new THREE.TorusGeometry(0.72, 0.045, 6, 12, Math.PI * 0.55);
-    armArch.rotateZ(-Math.PI * 0.5);
-    armArch.translate(0.68, 5.48, 0);
+    // Braço arqueado em pescoço de ganso: nasce exatamente no eixo do fuste (x=0, ~5.5m),
+    // arqueia acima e conecta ao topo do chapéu da lanterna (x≈1.36) sem atravessar o domo
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 5.50, 0.0),
+      new THREE.Vector3(0.10, 5.90, 0.0),
+      new THREE.Vector3(0.46, 6.19, 0.0),
+      new THREE.Vector3(0.92, 6.22, 0.0),
+      new THREE.Vector3(1.24, 6.10, 0.0),
+      new THREE.Vector3(1.36, 5.99, 0.0)
+    ]);
+    const armArch = new THREE.TubeGeometry(armCurve, 20, 0.045, 6, false);
 
     const hoodCap = new THREE.ConeGeometry(0.32, 0.22, 6);
     hoodCap.translate(1.36, 5.86, 0);

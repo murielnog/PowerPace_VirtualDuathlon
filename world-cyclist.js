@@ -267,6 +267,7 @@
       wheelRadius: WHEEL_R,
       crankRadius: CRANK_R,
       bbPos: { x: BB[0], y: BB[1], z: BB[2] },
+      saddle: { x: 0, y: 0.912, z: -0.255, halfHeight: 0.018 },
       hoodL: { x: 0.205, y: 0.905, z: 0.505 },
       hoodR: { x: -0.205, y: 0.905, z: 0.505 },
       getCrankAngle: () => crankAngle,
@@ -296,10 +297,81 @@
         if (shortName) bones[shortName] = o;
         restPose.set(o, {
           pos: o.position.clone(),
-          quat: o.quaternion.clone()
+          quat: o.quaternion.clone(),
+          scale: o.scale ? o.scale.clone() : null
         });
       }
     });
+
+    // Deriva comprimentos/centros reais do esqueleto já ajustado pelas
+    // proporções anatômicas (world-avatar-look.js), com fallback coerente.
+    const prop = (botRoot.userData && botRoot.userData.ppProportions) || {};
+    const limbScale = prop.limbLengths || {};
+    const seatProp = prop.seat || {};
+    function numOr(v, fallback) {
+      return (typeof v === 'number' && isFinite(v) && v > 0) ? v : fallback;
+    }
+
+    botRoot.updateMatrixWorld(true);
+    const _rootInv = new THREE.Matrix4().copy(botRoot.matrixWorld).invert();
+    const _tmpA = new THREE.Vector3();
+    const _tmpB = new THREE.Vector3();
+    function restPosInRoot(bone, out) {
+      if (!bone) return null;
+      return out.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(_rootInv);
+    }
+    function boneDistance(a, b) {
+      if (!a || !b) return 0;
+      if (!restPosInRoot(a, _tmpA) || !restPosInRoot(b, _tmpB)) return 0;
+      return _tmpA.distanceTo(_tmpB);
+    }
+    function limbLength(a, b, key, fallback) {
+      const d = boneDistance(a, b);
+      if (!(d > 0.05)) return fallback;
+      return d * numOr(limbScale[key], 1);
+    }
+
+    const THIGH_L = limbLength(
+      bones.LeftUpLeg || bones.RightUpLeg,
+      bones.LeftLeg || bones.RightLeg, 'thigh', 0.444
+    );
+    const SHIN_L = limbLength(
+      bones.LeftLeg || bones.RightLeg,
+      bones.LeftFoot || bones.RightFoot, 'shin', 0.444
+    );
+    const UARM_L = limbLength(
+      bones.LeftArm || bones.RightArm,
+      bones.LeftForeArm || bones.RightForeArm, 'upperArm', 0.278
+    );
+    const FARM_L = limbLength(
+      bones.LeftForeArm || bones.RightForeArm,
+      bones.LeftHand || bones.RightHand, 'forearm', 0.283
+    );
+
+    const hips = bones.Hips;
+    // Unidades locais dos ossos (Armature do Xbot = 0,01 m/unidade).
+    let hipUnitToMeters = 0.01;
+    if (hips && hips.parent && hips.parent.scale) {
+      const s = Math.abs(hips.parent.scale.x);
+      if (s > 1e-5) hipUnitToMeters = s;
+    }
+    const hipHeightScale = numOr(prop.hipHeightScale, 1);
+    let hipJointBelowHips = 0.0675 * hipHeightScale;
+    if (hips) {
+      const upLeg = bones.LeftUpLeg || bones.RightUpLeg;
+      if (upLeg && restPosInRoot(hips, _tmpA) && restPosInRoot(upLeg, _tmpB)) {
+        const dy = Math.abs(_tmpA.y - _tmpB.y);
+        if (dy > 0.02 && dy < 0.15) hipJointBelowHips = dy * hipHeightScale;
+      }
+    }
+    let hipHalfWidth = 0.082;
+    const upLegRef = bones.LeftUpLeg || bones.RightUpLeg;
+    if (upLegRef && restPosInRoot(upLegRef, _tmpA)) {
+      const hx = Math.abs(_tmpA.x);
+      if (hx > 0.04 && hx < 0.14) hipHalfWidth = hx;
+    }
+    const stanceHalfWidth = hipHalfWidth +
+      numOr(seatProp.stanceExtraHalfWidthM, 0.013);
 
     const _invBot = new THREE.Matrix4();
     const _invPar = new THREE.Matrix4();
@@ -366,6 +438,7 @@
       restPose.forEach((rest, obj) => {
         obj.position.copy(rest.pos);
         obj.quaternion.copy(rest.quat);
+        if (rest.scale && obj.scale) obj.scale.copy(rest.scale);
       });
       botRoot.updateMatrixWorld(true);
     }
@@ -377,8 +450,20 @@
       // Garante pose base limpa em cada quadro (sem resíduo de animação de corrida)
       resetAllBones();
 
-      // Posiciona pélvis exatamente no selim (y ≈ 0.92m, z ≈ -0.25m)
-      hips.position.set(0, 99.2, -24.5);
+      // Posiciona pélvis no selim usando o offset real Hips->UpLeg e as
+      // dimensões do selim da bicicleta (sem constantes mágicas em cm).
+      const saddle = bike.saddle || { x: 0, y: 0.912, z: -0.255, halfHeight: 0.018 };
+      const saddleHalfH = typeof saddle.halfHeight === 'number' ? saddle.halfHeight : 0.018;
+      const hipJointTargetY = saddle.y + saddleHalfH - numOr(seatProp.sinkM, 0.006);
+      const hipsWorldY = hipJointTargetY + hipJointBelowHips;
+      const hipsWorldZ = (saddle.z !== undefined ? saddle.z : -0.255) +
+        numOr(seatProp.forwardOffsetM, 0.010);
+      const hipsWorldX = saddle.x || 0;
+      hips.position.set(
+        hipsWorldX / hipUnitToMeters,
+        hipsWorldY / hipUnitToMeters,
+        hipsWorldZ / hipUnitToMeters
+      );
       hips.rotation.set(0, 0, Math.sin(crankAngle) * 0.025);
 
       // Inclinação aerodinâmica de ciclismo de estrada (+X inclina tronco para +Z)
@@ -422,14 +507,12 @@
         }
       ];
 
-      const THIGH_L = 0.444;
-      const SHIN_L = 0.444;
       for (const ls of legSides) {
         if (!ls.up || !ls.leg) continue;
         const pedalY = bike.bbPos.y + bike.crankRadius * Math.cos(ls.theta);
         const pedalZ = bike.bbPos.z + bike.crankRadius * Math.sin(ls.theta);
         // Tornozelo fica ligeiramente acima e atrás da sapatilha apoiada no pedal
-        const ankleX = ls.side * 0.095;
+        const ankleX = ls.side * stanceHalfWidth;
         const ankleY = pedalY + 0.082;
         const ankleZ = pedalZ - 0.032;
 
@@ -476,8 +559,6 @@
         }
       ];
 
-      const UARM_L = 0.278;
-      const FARM_L = 0.283;
       for (const as of armSides) {
         if (!as.arm || !as.fore) continue;
         getPosInBot(as.arm, _sPos);

@@ -32,7 +32,7 @@
   const TER_COLS = SIDE_OFFSETS.length;
 
   // Inclui faixa sob a ponte do km 8 sem aparecer sob falésias normais
-  const WATER_OFFSETS = [-26, -10, 0, 10, 22, 48, 110, 210, 340, 480];
+  const WATER_OFFSETS = [-70, -26, -10, 0, 10, 22, 48, 110, 210, 340, 480];
   const WATER_COLS = WATER_OFFSETS.length;
 
   function makeDummy() {
@@ -377,6 +377,20 @@
     terGeo.setAttribute('aBiome', new THREE.BufferAttribute(terBiome, 3));
     terGeo.setIndex(terIdx);
 
+    const sandKit = texLib.sand || null;
+    const sandUniforms = {
+      uSandMap: { value: (sandKit && (sandKit.linearMap || sandKit.map)) || texLib.terrain.map },
+      uSandRoughMap: { value: (sandKit && (sandKit.roughnessMap || sandKit.map)) || texLib.terrain.map },
+      uSandMean: { value: new THREE.Vector3(
+        ...((sandKit && sandKit.meanLinear) || [0.56, 0.34, 0.14])
+      ) }
+    };
+    const creekBridgeDef = B.BRIDGES.find(b => b.type === 'coast') || null;
+    const viaductBridgeDef = B.BRIDGES.find(b => b.type === 'viaduct') || null;
+    const bridgeUniforms = {
+      uCreekStart: { value: creekBridgeDef ? creekBridgeDef.start : 7945 },
+      uCreekEnd: { value: creekBridgeDef ? creekBridgeDef.end : 8055 }
+    };
     const terMat = new THREE.MeshStandardMaterial({
       map: texLib.terrain.map,
       bumpMap: texLib.terrain.bumpMap,
@@ -388,8 +402,13 @@
       metalness: 0.0,
       envMapIntensity: 0.16
     });
-    terMat.customProgramCacheKey = () => 'pp_ter_splat_v17_coast';
+    terMat.customProgramCacheKey = () => 'pp_ter_splat_v18_coast_sand';
     terMat.onBeforeCompile = shader => {
+      shader.uniforms.uSandMap = sandUniforms.uSandMap;
+      shader.uniforms.uSandRoughMap = sandUniforms.uSandRoughMap;
+      shader.uniforms.uSandMean = sandUniforms.uSandMean;
+      shader.uniforms.uCreekStart = bridgeUniforms.uCreekStart;
+      shader.uniforms.uCreekEnd = bridgeUniforms.uCreekEnd;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -421,6 +440,11 @@
            varying vec3 vTerBiome;
            varying float vTerCamDist;
            varying float vTerParkMask;
+           uniform sampler2D uSandMap;
+           uniform sampler2D uSandRoughMap;
+           uniform vec3 uSandMean;
+           uniform float uCreekStart;
+           uniform float uCreekEnd;
            float terHash(vec2 p) {
              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
            }
@@ -543,6 +567,14 @@
              beachSand *= 0.86 + 0.15 * sandMed + 0.11 * sandFine + 0.10 * duneRipple;
              float shellFleck = smoothstep(0.86, 0.99, terNoise(mCoord * 21.0 + vec2(8.7, -2.2)));
              beachSand = mix(beachSand, vec3(0.62, 0.54, 0.40), shellFleck * 0.30 * (1.0 - wetBeach * 0.6));
+
+             // Mapa PBR dedicado de areia (microgrãos, quartzo, conchas e ondulações) modula a areia da praia
+             vec3 sandTexA = texture2D(uSandMap, mCoord * 0.085 + vec2(0.17, 0.31)).rgb;
+             vec3 sandTexB = texture2D(uSandMap, mCoord * 0.23 + vec2(0.63, 0.47)).rgb;
+             vec3 sandTex = mix(sandTexA, sandTexB, 0.34);
+             vec3 sandDetail = clamp(sandTex / max(uSandMean, vec3(0.05)), vec3(0.45), vec3(1.75));
+             beachSand *= mix(vec3(1.0), sandDetail, 0.42);
+             beachSand *= mix(1.0, 0.92, wetBeach);
              // Faixa escura de sargaço/restos vegetais na linha de maré visível + manchas na areia seca
              float wrack = (1.0 - smoothstep(1.2, 2.6, abs(mCoord.x - 13.8))) * smoothstep(0.42, 0.68, nMid * 0.6 + nMacro * 0.4);
              float wrackPatch = smoothstep(0.60, 0.78, terNoise(mCoord * 1.35 + vec2(-3.2, 6.1)))
@@ -582,6 +614,15 @@
              coastCol *= 1.0 - 0.16 * coastSpeckDark;
              coastCol *= clamp(terMapTex * 1.22, vec3(0.60), vec3(1.22));
 
+             // Margens úmidas de areia escura ao redor do canal da ponte costeira (km 8)
+             float sCreekMod = mod(vTerDetail.y, 10000.0);
+             float creekBand = smoothstep(uCreekStart - 14.0, uCreekStart + 6.0, sCreekMod)
+                             * (1.0 - smoothstep(uCreekEnd - 6.0, uCreekEnd + 14.0, sCreekMod));
+             float creekWet = creekBand * (1.0 - smoothstep(18.0, 46.0, abs(mCoord.x)));
+             vec3 creekWetSand = mix(vec3(0.105, 0.082, 0.050), vec3(0.235, 0.180, 0.105), clamp(nMid * 0.55 + nMicro * 0.45, 0.0, 1.0));
+             creekWetSand *= 0.86 + 0.22 * smoothstep(0.2, 0.8, duneFine);
+             coastCol = mix(coastCol, creekWetSand, creekWet * 0.82 * (1.0 - cliffMask * 0.45));
+
              diffuseColor.rgb = mix(diffuseColor.rgb, coastCol, coastW * natMask);
            }
 
@@ -590,6 +631,24 @@
            float oBand = terNoise(vec2(mCoord.x * 0.25 + mCoord.y * 0.15, vTerDetail.w * 0.65 + nMacro * 3.4));
            vec3 cliffRock = mix(vec3(0.150, 0.140, 0.125), vec3(0.290, 0.270, 0.235), clamp(oBand * 0.62 + nMicro * 0.38, 0.0, 1.0)) * clamp(terMapTex * 1.38, vec3(0.6), vec3(1.3));
            diffuseColor.rgb = mix(diffuseColor.rgb, cliffRock, otherSlope * 0.58);`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+           // Rugosidade PBR da areia: seca e fosca (~0.95) na praia alta; úmida e com leve brilho (~0.50) perto da água
+           float rSandSide = smoothstep(-1.0, 3.0, mCoord.x) * smoothstep(0.72, 0.92, vTerDetail.z);
+           float rCreekMod = mod(vTerDetail.y, 10000.0);
+           float rCreekBand = smoothstep(uCreekStart - 14.0, uCreekStart + 6.0, rCreekMod)
+                            * (1.0 - smoothstep(uCreekEnd - 6.0, uCreekEnd + 14.0, rCreekMod));
+           float rCreekWet = rCreekBand * (1.0 - smoothstep(18.0, 46.0, abs(mCoord.x)));
+           float rSandMask = clamp(vTerBiome.z * max(rSandSide, rCreekWet * 0.9), 0.0, 1.0);
+           if (rSandMask > 0.001) {
+             float rWet = max(smoothstep(16.0, 64.0, mCoord.x), rCreekWet);
+             vec2 rSandUv = mCoord * 0.085 + vec2(0.17, 0.31);
+             float rSandTex = texture2D(uSandRoughMap, rSandUv).g;
+             float sandRough = mix(0.95, 0.50, rWet) * mix(0.90, 1.08, rSandTex);
+             roughnessFactor = mix(roughnessFactor, clamp(sandRough, 0.44, 0.97), rSandMask);
+           }`
         )
         .replace(
           '#include <fog_fragment>',
@@ -774,12 +833,12 @@
       rockA: 240,
       rockB: 240,
       rockC: 200,
-      rockCoastA: 80,
-      rockCoastB: 80,
-      rockCoastC: 80,
+      rockCoastA: 120,
+      rockCoastB: 120,
+      rockCoastC: 120,
       rockCoast: 110,
-      cliffA: 96,
-      cliffB: 96,
+      cliffA: 120,
+      cliffB: 120,
       brokenBranch: 160
     };
 
@@ -1073,6 +1132,110 @@
       return { def: lm, mesh };
     });
 
+    /* ---- 5b. Névoa sutil no fundo do vale do Viaduto da Serra (km 5) ---- */
+    const mistTimeUniform = { value: 0 };
+    const mistColorUniform = { value: new THREE.Color(0xb8d0e0).convertSRGBToLinear() };
+    const mistMatBase = {
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        float mistHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float mistNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mistHash(i), mistHash(i + vec2(1.0, 0.0)), u.x),
+            mix(mistHash(i + vec2(0.0, 1.0)), mistHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        void main() {
+          vec2 p = vUv;
+          float drift = uTime * 0.014;
+          float n1 = mistNoise(vec2(p.x * 4.0 + drift, p.y * 2.4 - drift * 0.35));
+          float n2 = mistNoise(vec2(p.x * 9.5 - drift * 1.25, p.y * 5.2 + 2.7));
+          float wisps = smoothstep(0.32, 0.86, n1 * 0.66 + n2 * 0.34);
+          float edge = smoothstep(0.0, 0.24, p.x) * smoothstep(1.0, 0.78, p.x)
+                     * smoothstep(0.0, 0.26, p.y) * smoothstep(1.0, 0.76, p.y);
+          float alpha = wisps * edge * uOpacity;
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(uColor, alpha);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }
+      `
+    };
+    const viaductMist = new THREE.Group();
+    viaductMist.visible = false;
+    const mistBaseGeo = new THREE.PlaneGeometry(1, 1);
+    mistBaseGeo.rotateX(-Math.PI * 0.5);
+    const mistLayers = [
+      { y: -15.0, w: 40, l: 124, o: 0.30 },
+      { y: -13.0, w: 52, l: 136, o: 0.25 },
+      { y: -11.0, w: 36, l: 112, o: 0.19 },
+      { y: -9.3,  w: 46, l: 138, o: 0.14 }
+    ];
+    mistLayers.forEach((ly, idx) => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: mistTimeUniform,
+          uColor: mistColorUniform,
+          uOpacity: { value: ly.o }
+        },
+        ...mistMatBase
+      });
+      mat.depthTest = true;
+      mat.depthWrite = false;
+      const mesh = new THREE.Mesh(mistBaseGeo, mat);
+      mesh.position.set(0, ly.y, 0);
+      mesh.scale.set(ly.w, 1, ly.l);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2 + idx * 0.1;
+      viaductMist.add(mesh);
+    });
+    // Cartões verticais de névoa (visíveis de perfil a partir do tabuleiro/acessos do viaduto)
+    const mistVertGeo = new THREE.PlaneGeometry(1, 1);
+    const mistCards = [
+      { z: -36, y: -14.7, w: 48, h: 10.0, o: 0.20 },
+      { z: 3,   y: -14.3, w: 56, h: 12.0, o: 0.22 },
+      { z: 38,  y: -14.8, w: 46, h: 9.6,  o: 0.18 }
+    ];
+    mistCards.forEach((mc, idx) => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: mistTimeUniform,
+          uColor: mistColorUniform,
+          uOpacity: { value: mc.o }
+        },
+        ...mistMatBase
+      });
+      mat.depthTest = true;
+      mat.depthWrite = false;
+      const mesh = new THREE.Mesh(mistVertGeo, mat);
+      mesh.position.set(0, mc.y, mc.z);
+      mesh.scale.set(mc.w, mc.h, 1);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 3 + idx * 0.1;
+      viaductMist.add(mesh);
+    });
+    group.add(viaductMist);
+
     /* ---- 6. Pórticos de Quilometragem Estruturais Avançados ---- */
     const gantryPool = [];
     for (let i = 0; i < 3; i++) {
@@ -1237,11 +1400,31 @@
         const { weights } = B.getBiomeBlend(baseS);
         const brCenter = B.getBridgeInfo(baseS + CHUNK_SIZE * 0.5);
         const onBridge = !!(brCenter && brCenter.factor > 0.25);
+        // Identifica se o chunk intersecta o vão/cabeceiras de alguma ponte (mesmo nos chunks de borda)
+        let bridgeZone = null;
+        for (let bi = 0; bi < B.BRIDGES.length; bi++) {
+          const bb = B.BRIDGES[bi];
+          if (baseS + CHUNK_SIZE > bb.start && baseS < bb.end) { bridgeZone = bb; break; }
+        }
+        const COAST_INTRUSIVE = {
+          palmTrunk: 1, palmCrown: 1, coastLampPole: 1, coastLampGlow: 1,
+          lampPole: 1, lampGlow: 1, benchWood: 1, benchMetal: 1,
+          boardwalkRail: 1, delineator: 1, signCurve: 1, signRoute: 1,
+          urbanTrunk: 1, urbanCrown: 1, pineTrunk: 1, pineTop: 1
+        };
         const items = [];
         const sideStreets = [];
         let hasWallL = false;
         let hasWallR = false;
-        const addItem = (pool, sLocal, sd, yOff, rx, ry, rz, sx, sy, sz, cr, cg, cb) => {
+        const addItem = (pool, sLocal, sd, yOff, rx, ry, rz, sx, sy, sz, cr, cg, cb, force) => {
+          if (!force && bridgeZone) {
+            const gs = sLocal;
+            if (bridgeZone.type === 'coast') {
+              if (gs > bridgeZone.start - 20 && gs < bridgeZone.end + 20 && COAST_INTRUSIVE[pool]) return;
+            } else if (bridgeZone.type === 'viaduct') {
+              if (gs > bridgeZone.start - 1 && gs < bridgeZone.end + 1 && pool !== 'grass' && pool !== 'shrub' && pool !== 'fern') return;
+            }
+          }
           items.push({ pool, sLocal, sd, yOff, rx, ry, rz, sx, sy, sz, cr, cg, cb });
         };
 
@@ -1794,6 +1977,145 @@
           addItem(poolKey, sLoc, sd, rockAnchorY, rx, B.hash(ck * 149 + r) * Math.PI * 2, rz, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b);
         }
 
+        // Cenário dedicado ao redor das pontes (sem tocar na estrutura existente)
+        if (bridgeZone && bridgeZone.type === 'viaduct') {
+          // Pinheiros bem distribuídos nas encostas externas, fora da faixa do tabuleiro e dos pilares
+          for (let vp = 0; vp < 8; vp++) {
+            const sLoc = baseS + 1.2 + B.hash(ck * 431 + vp * 3.7) * 22.6;
+            const side = (vp & 1) === 0 ? -1 : 1;
+            const absSd = 11.4 + Math.pow(B.hash(ck * 433 + vp * 5.1), 1.15) * 34.0;
+            const sd = side * absSd;
+            if (Math.abs(sampleBakedMeshY(sLoc, sd + 1.1) - sampleBakedMeshY(sLoc, sd - 1.1)) > 1.5) continue;
+            const sc = 0.72 + B.hash(ck * 437 + vp) * 0.72;
+            const sy = sc * (0.92 + B.hash(ck * 439 + vp) * 0.36);
+            const gy = sampleBakedMeshY(sLoc, sd) + PC.anchorTree - 0.25;
+            const ry = B.hash(ck * 443 + vp) * Math.PI * 2;
+            const rx = (B.hash(ck * 447 + vp) - 0.5) * 1.2 * TILT_MAX;
+            const rz = (B.hash(ck * 449 + vp) - 0.5) * 1.2 * TILT_MAX;
+            const tint = B.hash(ck * 451 + vp);
+            tmpC.setHSL(0.28 + tint * 0.06, 0.16 + tint * 0.08, 0.82 + tint * 0.16).convertSRGBToLinear();
+            addItem('pineTrunk', sLoc, sd, gy, rx, ry, rz, sc, sy, sc, 1, 1, 1, true);
+            addItem('pineTop', sLoc, sd, gy, rx, ry, rz, sc, sy, sc, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          // Afloramentos rochosos/graníticos coerentes nos taludes do vale
+          for (let vr = 0; vr < 5; vr++) {
+            const sLoc = baseS + 1.0 + B.hash(ck * 453 + vr * 4.3) * 23.0;
+            const side = (vr & 1) === 0 ? 1 : -1;
+            const absSd = 11.8 + Math.pow(B.hash(ck * 457 + vr * 2.9), 1.1) * 25.0;
+            const sd = side * absSd;
+            const sc = 0.86 + B.hash(ck * 461 + vr) * 0.86;
+            const sx = sc * (1.0 + B.hash(ck * 463 + vr) * 0.46);
+            const sy = sc * (0.82 + B.hash(ck * 467 + vr) * 0.48);
+            const sz = sc * (0.90 + B.hash(ck * 479 + vr) * 0.36);
+            const yC = sampleBakedMeshY(sLoc, sd);
+            const yIn = sampleBakedMeshY(sLoc, sd - side * 2.2);
+            const yOut = sampleBakedMeshY(sLoc, sd + side * 2.2);
+            const anchorY = Math.min(yC, yIn, yOut) - 0.55;
+            const ry = (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5) + (B.hash(ck * 487 + vr) - 0.5) * 0.8;
+            const slopeTilt = Math.max(-0.34, Math.min(0.34, Math.atan2((yOut - yIn) * side, 4.4) * 0.45));
+            const gShade = 0.84 + B.hash(ck * 491 + vr) * 0.20;
+            tmpC.setRGB(gShade, gShade * 0.99, gShade * 0.95).convertSRGBToLinear();
+            const poolKey = ((ck + vr) % 2 === 0) ? 'cliffA' : 'cliffB';
+            addItem(poolKey, sLoc, sd, anchorY, 0, ry, -side * slopeTilt, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          // Blocos rochosos menores e vegetação rasteira naturalizando os taludes
+          for (let vb = 0; vb < 3; vb++) {
+            const sLoc = baseS + 1.5 + B.hash(ck * 499 + vb * 6.1) * 22.0;
+            const side = (vb & 1) === 0 ? -1 : 1;
+            const sd = side * (12.0 + B.hash(ck * 503 + vb) * 19.0);
+            const baseSc = 0.58 + B.hash(ck * 509 + vb) * 0.92;
+            const sx = baseSc * (0.88 + B.hash(ck * 521 + vb) * 0.36);
+            const sy = baseSc * (0.66 + B.hash(ck * 523 + vb) * 0.46);
+            const sz = baseSc * (0.86 + B.hash(ck * 541 + vb) * 0.34);
+            const yC = sampleBakedMeshY(sLoc, sd);
+            const yIn = sampleBakedMeshY(sLoc, sd - side * sx);
+            const yOut = sampleBakedMeshY(sLoc, sd + side * sx);
+            const anchorY = Math.min(yC, yIn, yOut) + PC.anchorRock * 0.85;
+            const slopeTilt = Math.max(-0.36, Math.min(0.36, Math.atan2((yOut - yIn) * side, Math.max(1.6, sx * 1.9)) * 0.55));
+            const gShade = 0.86 + B.hash(ck * 547 + vb) * 0.16;
+            tmpC.setRGB(gShade, gShade * 0.995, gShade * 0.985).convertSRGBToLinear();
+            addItem(ROCK_POOLS[(ck + vb) % ROCK_POOLS.length], sLoc, sd, anchorY, 0, B.hash(ck * 557 + vb) * Math.PI * 2, -side * slopeTilt, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          for (let vf = 0; vf < 4; vf++) {
+            const sLoc = baseS + B.hash(ck * 563 + vf * 3.3) * 25.0;
+            const side = (vf & 1) === 0 ? 1 : -1;
+            const sd = side * (11.2 + B.hash(ck * 569 + vf) * 17.0);
+            if (Math.abs(sampleBakedMeshY(sLoc, sd + 1.0) - sampleBakedMeshY(sLoc, sd - 1.0)) > 1.5) continue;
+            const sc = 0.82 + B.hash(ck * 571 + vf) * 0.58;
+            const tint = B.hash(ck * 577 + vf);
+            tmpC.setHSL(0.25 + tint * 0.07, 0.18, 0.80 + tint * 0.16).convertSRGBToLinear();
+            addItem('fern', sLoc, sd, sampleBakedMeshY(sLoc, sd) - 0.06, 0, B.hash(ck * 587 + vf) * Math.PI * 2, 0, sc, sc * (0.88 + B.hash(ck * 593 + vf) * 0.30), sc, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          for (let vs = 0; vs < 4; vs++) {
+            const sLoc = baseS + B.hash(ck * 599 + vs * 5.3) * 25.0;
+            const side = (vs & 1) === 0 ? -1 : 1;
+            const sd = side * (11.6 + B.hash(ck * 601 + vs) * 18.0);
+            if (Math.abs(sampleBakedMeshY(sLoc, sd + 1.0) - sampleBakedMeshY(sLoc, sd - 1.0)) > 1.5) continue;
+            const sc = 0.72 + B.hash(ck * 607 + vs) * 0.56;
+            const tint = B.hash(ck * 613 + vs);
+            tmpC.setHSL(0.26 + tint * 0.06, 0.18, 0.80 + tint * 0.16).convertSRGBToLinear();
+            addItem('shrub', sLoc, sd, sampleBakedMeshY(sLoc, sd) + PC.anchorStatic - 0.08, 0, B.hash(ck * 617 + vs) * Math.PI * 2, 0, sc, sc * 0.86, sc, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+        } else if (bridgeZone && bridgeZone.type === 'coast') {
+          // Pedras costeiras naturais ao longo das margens/canal sob o vão
+          for (let cr = 0; cr < 5; cr++) {
+            const sLoc = baseS + 1.0 + B.hash(ck * 619 + cr * 3.9) * 23.0;
+            const side = (cr % 3 === 0) ? 1 : -1;
+            const absSd = 8.2 + Math.pow(B.hash(ck * 631 + cr * 2.3), 1.15) * 17.0;
+            const sd = side * absSd;
+            const yC = sampleBakedMeshY(sLoc, sd);
+            const yIn = sampleBakedMeshY(sLoc, sd - side * 1.1);
+            const yOut = sampleBakedMeshY(sLoc, sd + side * 1.1);
+            if (Math.abs(yOut - yIn) > 2.4) continue;
+            const baseSc = 0.62 + B.hash(ck * 641 + cr) * 0.92;
+            const sx = baseSc * (0.88 + B.hash(ck * 643 + cr) * 0.40);
+            const sy = baseSc * (0.62 + B.hash(ck * 647 + cr) * 0.48);
+            const sz = baseSc * (0.86 + B.hash(ck * 653 + cr) * 0.36);
+            const anchorY = Math.min(yC, yIn, yOut) + PC.anchorRock * 1.25;
+            const slopeTilt = Math.max(-0.36, Math.min(0.36, Math.atan2((yOut - yIn) * side, Math.max(1.6, sx * 1.9)) * 0.5));
+            const wetShade = 0.66 + B.hash(ck * 659 + cr) * 0.24;
+            tmpC.setRGB(wetShade * 1.02, wetShade * 0.97, wetShade * 0.90).convertSRGBToLinear();
+            addItem(COAST_ROCK_POOLS[(ck + cr) % COAST_ROCK_POOLS.length], sLoc, sd, anchorY, 0, B.hash(ck * 661 + cr) * Math.PI * 2, -side * slopeTilt, sx, sy, sz, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          // Tufos de restinga nos barrancos laterais do vão
+          for (let cg = 0; cg < 10; cg++) {
+            const sLoc = baseS + 0.8 + B.hash(ck * 673 + cg * 2.9) * 23.4;
+            const side = (cg & 1) === 0 ? -1 : 1;
+            const absSd = 7.2 + Math.pow(B.hash(ck * 677 + cg * 3.7), 1.35) * 13.5;
+            const sd = side * absSd;
+            if (Math.abs(sampleBakedMeshY(sLoc, sd + 1.0) - sampleBakedMeshY(sLoc, sd - 1.0)) > 1.45) continue;
+            const sc = 0.78 + B.hash(ck * 683 + cg) * 0.68;
+            const tint = B.hash(ck * 691 + cg);
+            tmpC.setHSL(0.17 + tint * 0.06, 0.30 + tint * 0.14, 0.52 + tint * 0.14).convertSRGBToLinear();
+            addItem('grass', sLoc, sd, sampleBakedMeshY(sLoc, sd) - 0.06, 0, B.hash(ck * 701 + cg) * Math.PI * 2, 0, sc, sc * (0.88 + B.hash(ck * 709 + cg) * 0.40), sc, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          for (let cs = 0; cs < 4; cs++) {
+            const sLoc = baseS + 1.0 + B.hash(ck * 719 + cs * 4.7) * 23.0;
+            const side = (cs & 1) === 0 ? 1 : -1;
+            const sd = side * (7.8 + B.hash(ck * 727 + cs) * 12.0);
+            if (Math.abs(sampleBakedMeshY(sLoc, sd + 1.1) - sampleBakedMeshY(sLoc, sd - 1.1)) > 1.5) continue;
+            const sc = 0.70 + B.hash(ck * 733 + cs) * 0.58;
+            const tint = B.hash(ck * 739 + cs);
+            tmpC.setHSL(0.20 + tint * 0.05, 0.28, 0.68 + tint * 0.14).convertSRGBToLinear();
+            addItem('shrub', sLoc, sd, sampleBakedMeshY(sLoc, sd) + PC.anchorStatic, 0, B.hash(ck * 743 + cs) * Math.PI * 2, 0, sc, sc * 0.82, sc, tmpC.r, tmpC.g, tmpC.b, true);
+          }
+          // Adensamento de restinga nos barrancos das cabeceiras (início/fim do vão)
+          [bridgeZone.start, bridgeZone.end].forEach((headS, hi) => {
+            for (let ht = 0; ht < 7; ht++) {
+              const sAbs = headS + (B.hash(ck * 751 + hi * 17 + ht * 3.1) - 0.5) * 15.0;
+              const sLocal = sAbs - baseS;
+              if (sLocal < 0.4 || sLocal > CHUNK_SIZE - 0.4) continue;
+              const side = (ht & 1) === 0 ? -1 : 1;
+              const sd = side * (6.5 + B.hash(ck * 757 + hi * 11 + ht * 2.7) * 7.4);
+              if (Math.abs(sampleBakedMeshY(sAbs, sd + 1.0) - sampleBakedMeshY(sAbs, sd - 1.0)) > 1.45) continue;
+              const sc = 0.80 + B.hash(ck * 761 + hi * 13 + ht) * 0.66;
+              const tint = B.hash(ck * 769 + hi * 7 + ht);
+              tmpC.setHSL(0.18 + tint * 0.05, 0.32 + tint * 0.12, 0.54 + tint * 0.12).convertSRGBToLinear();
+              addItem('grass', sAbs, sd, sampleBakedMeshY(sAbs, sd) - 0.06, 0, B.hash(ck * 773 + hi * 5 + ht) * Math.PI * 2, 0, sc, sc * (0.90 + B.hash(ck * 787 + ht) * 0.42), sc, tmpC.r, tmpC.g, tmpC.b, true);
+            }
+          });
+        }
+
         chunkBlueprints[ck] = { onBridge, weights, brCenter, items, hasWallL, hasWallR, sideStreets };
       }
     }
@@ -1827,6 +2149,8 @@
       skyUniforms.uCloudCover.value = atmos.cloudCover != null ? atmos.cloudCover : 0.44;
       foliageUniforms.uTime.value = timeSec;
       foliageUniforms.uSunDir.value.copy(atmos.sunPos).normalize();
+      mistTimeUniform.value = timeSec;
+      mistColorUniform.value.copy(atmos.fog).lerp(atmos.sky, 0.32);
 
       const lampGlowF = atmos.lampGlow || 0;
       const buildGlow = lampGlowF * 1.10;
@@ -1861,13 +2185,24 @@
       const nearCoast = B.getBiomeBlend(sDist).weights.coast > 0.01 ||
                         B.getBiomeBlend(sDist + 400).weights.coast > 0.05 ||
                         B.getBiomeBlend(sDist - 90).weights.coast > 0.05;
-      const waterNeedsUv = nearCoast && (gridShifted || !wasNearCoast);
+      // Garante o plano de água reflexiva sob o vão da ponte costeira mesmo se a janela cruzar a transição
+      let nearCreekBridge = false;
+      if (creekBridgeDef) {
+        const loopIdxW = Math.floor(sDist / B.LOOP_LEN);
+        for (let k = -1; k <= 1; k++) {
+          const bS = (loopIdxW + k) * B.LOOP_LEN + creekBridgeDef.start;
+          const bE = (loopIdxW + k) * B.LOOP_LEN + creekBridgeDef.end;
+          if (bE >= sStart && bS <= sEnd) { nearCreekBridge = true; break; }
+        }
+      }
+      const waterActive = nearCoast || nearCreekBridge;
+      const waterNeedsUv = waterActive && (gridShifted || !wasNearCoast);
 
       if (moved) {
         lastRebuildDist = sDist;
         lastSStart = sStart;
         lastChoicesSig = choicesSig;
-        wasNearCoast = nearCoast;
+        wasNearCoast = waterActive;
         const samples = B.sampleWindowCurve(sDist, sStart, sEnd, STEP, choicesMap);
         _samplesCache.samples = samples;
         _samplesCache.sStart = sStart;
@@ -1984,7 +2319,7 @@
             }
           }
 
-          if (nearCoast) {
+          if (waterActive) {
             const waterLevel = sp.y - 2.65;
             for (let j = 0; j < WATER_COLS; j++) {
               const sd = WATER_OFFSETS[j];
@@ -2023,7 +2358,7 @@
         }
         terGeo.computeVertexNormals();
 
-        if (nearCoast) {
+        if (waterActive) {
           waterGeo.attributes.position.needsUpdate = true;
           if (waterNeedsUv) waterGeo.attributes.uv.needsUpdate = true;
         }
@@ -2337,6 +2672,24 @@
           mesh.visible = true;
         });
 
+        // Névoa localizada no fundo do vale do Viaduto da Serra (km 5)
+        if (viaductBridgeDef) {
+          const viaductCenterDist = (viaductBridgeDef.start + viaductBridgeDef.end) * 0.5;
+          let mistS = null;
+          for (let k = -1; k <= 1; k++) {
+            const cand = (loopIdx + k) * B.LOOP_LEN + viaductCenterDist;
+            if (cand >= sStart + 20 && cand <= sEnd - 20) { mistS = cand; break; }
+          }
+          const spMist = mistS !== null ? sampleAtDist(mistS) : null;
+          if (spMist) {
+            viaductMist.visible = true;
+            viaductMist.position.set(spMist.x, spMist.y, spMist.z);
+            viaductMist.rotation.set(0, -spMist.yaw, 0);
+          } else {
+            viaductMist.visible = false;
+          }
+        }
+
         // Pórticos de KM
         const firstKm = Math.max(1, Math.ceil(sStart / 1000));
         const kmList = [];
@@ -2376,8 +2729,8 @@
         });
       }
 
-      waterMesh.visible = nearCoast;
-      if (nearCoast) {
+      waterMesh.visible = waterActive;
+      if (waterActive) {
         const nf = atmos.nightFactor || 0;
         const sf = atmos.sunsetFactor || 0;
         waterUniforms.uTime.value = timeSec;
