@@ -1,4 +1,4 @@
-const CACHE = 'powerpace-v69';
+const CACHE = 'powerpace-v70';
 const SHELL = [
   './',
   './index.html',

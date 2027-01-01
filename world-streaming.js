@@ -103,7 +103,17 @@
   /* Pacers/rivais agora usam clones reais do personagem principal (gerenciados em map3d.js) */
 
   /* ---------- Criação do Engine de Streaming ---------- */
-  function createWorld(scene, texLib) {
+  function createWorld(scene, texLib, opts) {
+    const isMob = !!(opts && opts.mobile);
+    const artCfg = isMob
+      ? {
+          grassPerChunk: 28,
+          floraPerChunk: 13,
+          fernsPerChunk: 17,
+          rocksPerChunk: 7,
+          nearBiasPower: STREAM_ART_CONFIG.nearBiasPower
+        }
+      : STREAM_ART_CONFIG;
     const B = window.PPWorldBiomes;
     const group = new THREE.Group();
     scene.add(group);
@@ -127,7 +137,7 @@
         float v = 0.0;
         float a = 0.5;
         mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ${isMob ? 3 : 4}; i++) {
           v += a * ppNoise(p);
           p = rot * p * 2.03 + vec2(13.1, 7.7);
           a *= 0.5;
@@ -148,13 +158,15 @@
         float disc = smoothstep(0.9985, 0.9995, sunDot) * (1.42 * (1.0 - nightF * 0.45));
         col += sunCol * (mie + halo + disc);
 
-        // Nuvens cumulus volumosas esculpidas em 3 camadas FBM com topos brancos e base azul-acinzentada
+        // Nuvens cumulus volumosas esculpidas em camadas FBM com topos brancos e base azul-acinzentada
         if (dir.y > 0.015) {
           vec2 cuv = dir.xz / (dir.y * 1.08 + 0.17);
           float c1 = ppFbm(cuv * 0.50 + vec2(1.4, -0.8));
           float c2 = ppFbm(cuv * 1.42 + vec2(-3.2, 2.1));
-          float c3 = ppFbm(cuv * 3.10 + vec2(5.1, 1.4));
-          float cShape = c1 * 0.60 + c2 * 0.27 + c3 * 0.13;
+          ${isMob
+            ? 'float c3 = 0.5;\n          float cShape = c1 * 0.68 + c2 * 0.32;'
+            : 'float c3 = ppFbm(cuv * 3.10 + vec2(5.1, 1.4));\n          float cShape = c1 * 0.60 + c2 * 0.27 + c3 * 0.13;'
+          }
           float thresh = 0.56 - cloudCover * 0.20;
           float density = clamp((cShape - thresh) / 0.24, 0.0, 1.0);
           float cloudAlpha = smoothstep(0.04, 0.45, density) * smoothstep(0.02, 0.10, dir.y) * 0.96;
@@ -750,7 +762,10 @@
           vec3 sunD = normalize(uSunDir);
           vec3 R = reflect(-V, N);
           R.y = max(0.03, R.y);
-          vec3 skyRefl = ppEvalSkyColor(R, uZenithColor, uSkyColor, sunD, uSunColor, uNightFactor, uCloudCover);
+          ${isMob
+            ? 'float rH = clamp(R.y, 0.0, 1.0);\n          vec3 skyRefl = mix(uSkyColor, uZenithColor, pow(rH, 0.48)) + uSunColor * pow(max(dot(R, sunD), 0.0), 8.0) * (0.34 * (1.0 - uNightFactor * 0.65));'
+            : 'vec3 skyRefl = ppEvalSkyColor(R, uZenithColor, uSkyColor, sunD, uSunColor, uNightFactor, uCloudCover);'
+          }
 
           // Fresnel contido e reflexo do céu puxado para azul profundo (mar escuro em ângulos rasantes)
           vec3 seaRefl = skyRefl * vec3(0.40, 0.60, 0.88);
@@ -1053,12 +1068,12 @@
     })();
 
     const _initWhite = new THREE.Color(1, 1, 1);
-    function makePool(geo, mat, count, castShadow, tinted) {
+    function makePool(geo, mat, count, castShadow, tinted, receiveShadow) {
       const m = new THREE.InstancedMesh(geo, mat, count);
       m.count = 0;
       m.frustumCulled = false;
       m.castShadow = !!castShadow;
-      m.receiveShadow = true;
+      m.receiveShadow = receiveShadow === undefined ? true : !!receiveShadow;
       if (tinted) {
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
         for (let i = 0; i < count; i++) m.setColorAt(i, _initWhite);
@@ -1068,8 +1083,10 @@
       return m;
     }
 
-    // Sombras seletivas: true em troncos, copas principais, postes, bancos, prédios, guard-rails e placas;
-    // false (somente receiveShadow) em grama, flora rasteira, arbustos, pedras pequenas, luminárias e grelhas.
+    // Sombras seletivas: mantém projeção em árvores, prédios, pontes, postes e falésias;
+    // no modo móvel, omite projeção em props repetitivos e recebimento de sombra em tufos alpha-tested para evitar serrilhado e gargalo de GPU.
+    const shMobMinorCast = !isMob;
+    const shMobClutterRecv = !isMob;
     const pools = {
       urbanTrunk: makePool(urbanTreeKit.trunkGeo, mats.bark, MAX.urbanTrunk, true, false),
       urbanCrown: makePool(urbanTreeKit.canopyGeo, mats.urbanCanopy, MAX.urbanCrown, true, true),
@@ -1077,45 +1094,45 @@
       pineTop: makePool(pineTreeKit.canopyGeo, mats.pineCanopy, MAX.pineTop, true, true),
       palmTrunk: makePool(palmTreeKit.trunkGeo, mats.palmBark, MAX.palmTrunk, true, false),
       palmCrown: makePool(palmTreeKit.canopyGeo, mats.palmCanopy, MAX.palmCrown, true, true),
-      grass: makePool(gGrass, mats.grass, MAX.grass, false, true),
-      parkLawn: makePool(gParkLawn, mats.parkLawn, MAX.parkLawn, false, true),
-      serraSoil: makePool(gForestSoil, mats.forestSoil, MAX.serraSoil, false, true),
-      groundFlora: makePool(gGroundFlora, mats.groundFlora, MAX.groundFlora, false, true),
-      fern: makePool(gFern, mats.fern, MAX.fern, false, true),
-      shrub: makePool(gShrub, mats.shrub, MAX.shrub, false, true),
-      hedge: makePool(gHedge, mats.hedge, MAX.hedge, true, true),
+      grass: makePool(gGrass, mats.grass, MAX.grass, false, true, shMobClutterRecv),
+      parkLawn: makePool(gParkLawn, mats.parkLawn, MAX.parkLawn, false, true, true),
+      serraSoil: makePool(gForestSoil, mats.forestSoil, MAX.serraSoil, false, true, shMobClutterRecv),
+      groundFlora: makePool(gGroundFlora, mats.groundFlora, MAX.groundFlora, false, true, shMobClutterRecv),
+      fern: makePool(gFern, mats.fern, MAX.fern, false, true, shMobClutterRecv),
+      shrub: makePool(gShrub, mats.shrub, MAX.shrub, false, true, shMobClutterRecv),
+      hedge: makePool(gHedge, mats.hedge, MAX.hedge, shMobMinorCast, true, true),
       buildingModern: makePool(buildingKit.bodyGeo, mats.buildingModern, MAX.buildingModern, true, true),
       buildingClassic: makePool(buildingKit.bodyGeo, mats.buildingClassic, MAX.buildingClassic, true, true),
-      buildingDistant: makePool(buildingKit.bodyGeo, mats.buildingDistant, MAX.buildingDistant, false, true),
-      buildingRoof: makePool(buildingKit.roofGeo, mats.roof, MAX.buildingRoof, false, false),
+      buildingDistant: makePool(buildingKit.bodyGeo, mats.buildingDistant, MAX.buildingDistant, false, true, shMobClutterRecv),
+      buildingRoof: makePool(buildingKit.roofGeo, mats.roof, MAX.buildingRoof, false, false, shMobClutterRecv),
       lampPole: makePool(streetLampKit.poleGeo, mats.metalDark, MAX.lampPole, true, false),
-      lampGlow: makePool(streetLampKit.glowGeo, mats.lampGlow, MAX.lampGlow, false, false),
+      lampGlow: makePool(streetLampKit.glowGeo, mats.lampGlow, MAX.lampGlow, false, false, false),
       coastLampPole: makePool(coastLampKit.poleGeo, mats.coastIron, MAX.coastLampPole, true, false),
-      coastLampGlow: makePool(coastLampKit.glowGeo, mats.coastLampGlow, MAX.coastLampGlow, false, false),
+      coastLampGlow: makePool(coastLampKit.glowGeo, mats.coastLampGlow, MAX.coastLampGlow, false, false, false),
       benchWood: makePool(benchKit.woodGeo, mats.wood, MAX.benchWood, true, false),
       benchMetal: makePool(benchKit.metalGeo, mats.metalDark, MAX.benchMetal, true, false),
-      drainGrate: makePool(gDrain, mats.drain, MAX.drainGrate, false, false),
-      guardrail: makePool(gGuardrail, mats.steelGalv, MAX.guardrail, true, false),
-      guardrailPost: makePool(gGuardrailPost, mats.guardrailPost, MAX.guardrailPost, true, false),
-      stoneWall: makePool(gStoneWall, mats.stoneWall, MAX.stoneWall, true, true),
-      ironFence: makePool(gIronFence, mats.ironFence, MAX.ironFence, true, false),
-      boardwalkRail: makePool(boardwalkKit.woodGeo, mats.woodWeathered, MAX.boardwalkRail, true, false),
-      delineator: makePool(gDelineator, mats.delineator, MAX.delineator, false, false),
+      drainGrate: makePool(gDrain, mats.drain, MAX.drainGrate, false, false, shMobClutterRecv),
+      guardrail: makePool(gGuardrail, mats.steelGalv, MAX.guardrail, shMobMinorCast, false, true),
+      guardrailPost: makePool(gGuardrailPost, mats.guardrailPost, MAX.guardrailPost, shMobMinorCast, false, true),
+      stoneWall: makePool(gStoneWall, mats.stoneWall, MAX.stoneWall, shMobMinorCast, true, true),
+      ironFence: makePool(gIronFence, mats.ironFence, MAX.ironFence, shMobMinorCast, false, shMobClutterRecv),
+      boardwalkRail: makePool(boardwalkKit.woodGeo, mats.woodWeathered, MAX.boardwalkRail, shMobMinorCast, false, true),
+      delineator: makePool(gDelineator, mats.delineator, MAX.delineator, false, false, shMobClutterRecv),
       signCurve: makePool(gSignCurve, mats.roadSign, MAX.signCurve, true, false),
       signRoute: makePool(gSignRoute, mats.roadSign, MAX.signRoute, true, false),
       bridgePier: makePool(gBridgePier, mats.concrete, MAX.bridgePier, false, false),
       bridgeRail: makePool(gBridgeRail, mats.concrete, MAX.bridgeRail, true, false),
-      sideStreet: makePool(gSideStreet, mats.sideStreet, MAX.sideStreet, false, true),
-      rockA: makePool(rockVars[0], mats.rock, MAX.rockA, false, true),
-      rockB: makePool(rockVars[1], mats.rock, MAX.rockB, false, true),
-      rockC: makePool(rockVars[2], mats.rock, MAX.rockC, false, true),
-      rockCoastA: makePool(rockVars[3], mats.coastalRock, MAX.rockCoastA, false, true),
-      rockCoastB: makePool(rockVars[4], mats.coastalRock, MAX.rockCoastB, false, true),
-      rockCoastC: makePool(rockVars[5], mats.coastalRock, MAX.rockCoastC, false, true),
-      rockCoast: makePool(rockVars[3], mats.coastalRock, MAX.rockCoast, false, true),
+      sideStreet: makePool(gSideStreet, mats.sideStreet, MAX.sideStreet, false, true, true),
+      rockA: makePool(rockVars[0], mats.rock, MAX.rockA, false, true, shMobClutterRecv),
+      rockB: makePool(rockVars[1], mats.rock, MAX.rockB, false, true, shMobClutterRecv),
+      rockC: makePool(rockVars[2], mats.rock, MAX.rockC, false, true, shMobClutterRecv),
+      rockCoastA: makePool(rockVars[3], mats.coastalRock, MAX.rockCoastA, false, true, shMobClutterRecv),
+      rockCoastB: makePool(rockVars[4], mats.coastalRock, MAX.rockCoastB, false, true, shMobClutterRecv),
+      rockCoastC: makePool(rockVars[5], mats.coastalRock, MAX.rockCoastC, false, true, shMobClutterRecv),
+      rockCoast: makePool(rockVars[3], mats.coastalRock, MAX.rockCoast, false, true, shMobClutterRecv),
       cliffA: makePool(cliffVars[0], mats.rock, MAX.cliffA, true, true),
       cliffB: makePool(cliffVars[1], mats.rock, MAX.cliffB, true, true),
-      brokenBranch: makePool(gBrokenBranch, mats.brokenBranch, MAX.brokenBranch, true, true)
+      brokenBranch: makePool(gBrokenBranch, mats.brokenBranch, MAX.brokenBranch, shMobMinorCast, true, shMobClutterRecv)
     };
 
     /* ---- 5. Marcos (Landmarks) e Portais de Transição via window.PPWorldProps ---- */
@@ -1687,7 +1704,7 @@
             addItem('pineTop', sLoc, sd, gy, rx, ry, rz, sc, sy, sc, tmpC.r, tmpC.g, tmpC.b);
           }
           // Samambaias silvestres densas ao longo das margens (atrás do guard-rail) e sob os pinheiros
-          for (let fn = 0; fn < STREAM_ART_CONFIG.fernsPerChunk; fn++) {
+          for (let fn = 0; fn < artCfg.fernsPerChunk; fn++) {
             if (B.hash(ck * 179 + fn * 2.7) > weights.mountain * 0.97) continue;
             const sLoc = baseS + B.hash(ck * 181 + fn) * CHUNK_SIZE;
             const side = B.hash(ck * 183 + fn) > 0.5 ? 1 : -1;
@@ -1831,11 +1848,11 @@
 
         // Faixa próxima (0-22m): grama, flora rasteira (parque/litoral) e arbustos
         if (!onBridge) {
-          for (let g = 0; g < STREAM_ART_CONFIG.grassPerChunk; g++) {
+          for (let g = 0; g < artCfg.grassPerChunk; g++) {
             const sLoc = baseS + B.hash(ck * 157 + g * 2.3) * CHUNK_SIZE;
             const side = B.hash(ck * 163 + g) > 0.5 ? 1 : -1;
             const minSd = weights.park > 0.5 ? 8.15 : 5.75;
-            const absSd = minSd + Math.pow(B.hash(ck * 167 + g), STREAM_ART_CONFIG.nearBiasPower) * 16.0;
+            const absSd = minSd + Math.pow(B.hash(ck * 167 + g), artCfg.nearBiasPower) * 16.0;
             if (absSd > PC.lodNearMax) continue;
             if (weights.coast > 0.6 && side > 0 && absSd > 15) continue;
             const sd = side * absSd;
@@ -1848,14 +1865,14 @@
             tmpC.convertSRGBToLinear();
             addItem('grass', sLoc, sd, sampleBakedMeshY(sLoc, sd) - 0.09, 0, B.hash(ck * 179 + g) * Math.PI * 2, 0, sc, sc * (0.78 + B.hash(ck * 181 + g) * 0.42), sc, tmpC.r, tmpC.g, tmpC.b);
           }
-          for (let gf = 0; gf < STREAM_ART_CONFIG.floraPerChunk; gf++) {
+          for (let gf = 0; gf < artCfg.floraPerChunk; gf++) {
             if (weights.mountain > 0.45) continue;
             if (B.hash(ck * 233 + gf * 1.9) > 0.88) continue;
             const sLoc = baseS + B.hash(ck * 239 + gf) * CHUNK_SIZE;
             const side = B.hash(ck * 241 + gf) > 0.5 ? 1 : -1;
             if (weights.coast > 0.55 && side > 0) continue;
             const minSd = weights.park > 0.5 ? 8.2 : 6.2;
-            const absSd = minSd + Math.pow(B.hash(ck * 251 + gf), STREAM_ART_CONFIG.nearBiasPower) * 13.5;
+            const absSd = minSd + Math.pow(B.hash(ck * 251 + gf), artCfg.nearBiasPower) * 13.5;
             if (absSd > PC.lodNearMax) continue;
             const sd = side * absSd;
             if (Math.abs(sampleBakedMeshY(sLoc, sd + 0.95) - sampleBakedMeshY(sLoc, sd - 0.95)) > 1.4) continue;
@@ -1870,7 +1887,7 @@
             if (B.hash(ck * 193 + sb) > 0.84) continue;
             const sLoc = baseS + B.hash(ck * 197 + sb) * CHUNK_SIZE;
             const side = B.hash(ck * 199 + sb) > 0.5 ? 1 : -1;
-            const absSd = (weights.mountain > 0.4 ? 6.4 : 8.4) + Math.pow(B.hash(ck * 211 + sb), STREAM_ART_CONFIG.nearBiasPower * 0.75) * 14.0;
+            const absSd = (weights.mountain > 0.4 ? 6.4 : 8.4) + Math.pow(B.hash(ck * 211 + sb), artCfg.nearBiasPower * 0.75) * 14.0;
             if (absSd > PC.lodNearMax) continue;
             if (weights.coast > 0.6 && side > 0 && absSd > 17) continue;
             const sd = side * absSd;
@@ -1941,13 +1958,13 @@
 
         // Rochas e encostas com LOD: pequenas na faixa próxima (0-22m), médias/grandes recuadas na encosta até 80m, costeiras na orla
         const rockProb = weights.mountain * 0.98 + weights.coast * 0.78 + weights.park * 0.54;
-        for (let r = 0; r < STREAM_ART_CONFIG.rocksPerChunk; r++) {
+        for (let r = 0; r < artCfg.rocksPerChunk; r++) {
           if (B.hash(ck * 39 + r * 6.7) > rockProb) continue;
           const sLoc = baseS + B.hash(ck * 107 + r) * CHUNK_SIZE;
           const coastShore = weights.coast > 0.5 && B.hash(ck * 111 + r) > 0.52;
           const side = coastShore ? 1 : (weights.coast > 0.5 ? -1 : (B.hash(ck * 109 + r) > 0.5 ? 1 : -1));
-          const isSmall = r >= Math.max(3, STREAM_ART_CONFIG.rocksPerChunk - 3);
-          const nearBias = Math.pow(B.hash(ck * 113 + r), STREAM_ART_CONFIG.nearBiasPower * 0.75);
+          const isSmall = r >= Math.max(3, artCfg.rocksPerChunk - 3);
+          const nearBias = Math.pow(B.hash(ck * 113 + r), artCfg.nearBiasPower * 0.75);
           const largeMin = weights.mountain > 0.45 ? 16.0 : 9.5;
           const absSd = coastShore
             ? (16 + nearBias * 18)
@@ -2195,7 +2212,7 @@
       const choicesSig = computeChoicesSig(choicesMap);
       const moved = !_samplesCache.samples.length || Math.abs(sDist - lastRebuildDist) > 1e-5 || choicesSig !== lastChoicesSig;
       const gridShifted = !_samplesCache.samples.length || sStart !== lastSStart || choicesSig !== lastChoicesSig;
-      const needNormals = gridShifted || Math.abs(sDist - lastNormalsDist) >= 1.5;
+      const needNormals = gridShifted || Math.abs(sDist - lastNormalsDist) >= (isMob ? 2.5 : 1.5);
 
       const nearCoast = biomeBlendNow.weights.coast > 0.01 ||
                         B.getBiomeBlend(sDist + 400).weights.coast > 0.05 ||
@@ -2533,9 +2550,9 @@
 
         // Tapete contínuo de grama alta 3D (Parque 100% + Serra com clareiras de terra 3D entre a grama alta)
         if (curLawnWeight > 0.02) {
-          const GRASS_STEP = 2.05;
+          const GRASS_STEP = isMob ? 2.45 : 2.05;
           const row0 = Math.floor((sDist - 8) / GRASS_STEP);
-          const rowEnd = row0 + 78;
+          const rowEnd = row0 + (isMob ? 60 : 78);
           for (let r = row0; r <= rowEnd && cIdx.parkLawn < MAX.parkLawn; r++) {
             const sGrid = r * GRASS_STEP;
             const ckAbs = Math.floor(sGrid / CHUNK_SIZE);
@@ -2560,7 +2577,8 @@
             for (let sideIdx = 0; sideIdx < 2 && cIdx.parkLawn < MAX.parkLawn; sideIdx++) {
               const side = sideIdx === 0 ? -1 : 1;
               const hasWall = parkW > 0.25 && (side < 0 ? bp.hasWallL : bp.hasWallR);
-              const totalCols = (useSerraEdge ? SERRA_EDGE_COLS.length : 0) + PARK_LAWN_COLS.length;
+              const baseLawnCount = isMob ? Math.min(PARK_LAWN_COLS.length, 11) : PARK_LAWN_COLS.length;
+              const totalCols = (useSerraEdge ? SERRA_EDGE_COLS.length : 0) + baseLawnCount;
 
               for (let colLoop = 0; colLoop < totalCols && cIdx.parkLawn < MAX.parkLawn; colLoop++) {
                 const isEdgeSlot = useSerraEdge && colLoop < SERRA_EDGE_COLS.length;

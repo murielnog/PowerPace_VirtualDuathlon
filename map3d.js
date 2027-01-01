@@ -65,6 +65,15 @@
     if (Number.isFinite(mem) && mem > 0 && mem <= 4) return true;
     return false;
   }
+  function ppDetectMobileDevice(info) {
+    const i = info || {};
+    if (i.mobile === true) return true;
+    const ua = String(i.ua || '');
+    if (/Mobi|Android|iPhone|iPad|iPod|Windows Phone|Opera Mini|IEMobile|Tablet|Silk/i.test(ua)) return true;
+    if (Number(i.maxTouchPoints) > 1 && /Macintosh/.test(ua)) return true;
+    if (Number(i.maxTouchPoints) > 1 && Number(i.screenShortSide) > 0 && Number(i.screenShortSide) <= 920) return true;
+    return false;
+  }
   function ppResolvePlaybackMode(pref, info) {
     // Fundamento unificado: todos os modos usam o pré-carregamento persistente em qualidade total (100%).
     return 'prerendered';
@@ -1102,6 +1111,8 @@
     raf: 0,
     swTimer: 0,
     isSoftwareGl: false,
+    isMobileGpu: false,
+    frameCount: 0,
     lastTime: 0,
     elapsed: 0,
     renderer: null,
@@ -1352,12 +1363,15 @@
 
   function buildDeviceInfo(softwareGl) {
     const nav = window.navigator || {};
+    const sw = typeof window !== 'undefined' ? (window.innerWidth || 0) : 0;
+    const sh = typeof window !== 'undefined' ? (window.innerHeight || 0) : 0;
     return {
       softwareGl: !!softwareGl,
       deviceMemory: nav.deviceMemory,
       ua: nav.userAgent || '',
       maxTouchPoints: nav.maxTouchPoints || 0,
-      mobile: !!(nav.userAgentData && nav.userAgentData.mobile)
+      mobile: !!(nav.userAgentData && nav.userAgentData.mobile),
+      screenShortSide: sw && sh ? Math.min(sw, sh) : 0
     };
   }
 
@@ -2132,9 +2146,18 @@
       const isSw = detectSoftwareGl();
       state.isSoftwareGl = isSw;
       refreshPlaybackDecision(isSw);
+      const isMobile = ppDetectMobileDevice(state.deviceInfo);
+      state.isMobileGpu = isMobile;
+      state.frameCount = 0;
       const wInit = host.clientWidth || window.innerWidth;
       const hInit = Math.max(1, host.clientHeight || window.innerHeight);
-      const pr = isSw ? 1 : Math.min(2, window.devicePixelRatio || 1);
+      const rawDpr = window.devicePixelRatio || 1;
+      // Em celulares: pixel ratio ~80% (1.2–1.5x) + MSAA direto no backbuffer (sem serrilhado e sem passes extras de bloom)
+      const pr = isSw
+        ? 1
+        : (isMobile
+          ? (rawDpr <= 1.25 ? Math.max(1, rawDpr) : Math.min(1.5, Math.max(1.2, rawDpr * 0.8)))
+          : Math.min(2, rawDpr));
       const renderer = new THREE.WebGLRenderer({
         antialias: !isSw,
         powerPreference: 'high-performance',
@@ -2146,7 +2169,7 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
       renderer.shadowMap.enabled = !isSw;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
       host.innerHTML = '';
@@ -2163,23 +2186,24 @@
       const hemi = new THREE.HemisphereLight(0xd4d4c2, 0x6b5a33, 0.76);
       scene.add(hemi);
 
-      const fr = RENDER_ART_CONFIG.shadowFrustum;
+      const fr = isMobile ? 54 : RENDER_ART_CONFIG.shadowFrustum;
+      const shSize = isMobile ? 1536 : RENDER_ART_CONFIG.shadowMapSize;
       const sun = new THREE.DirectionalLight(0xffdba0, 3.15);
       sun.castShadow = !isSw;
-      sun.shadow.mapSize.set(RENDER_ART_CONFIG.shadowMapSize, RENDER_ART_CONFIG.shadowMapSize);
+      sun.shadow.mapSize.set(shSize, shSize);
       sun.shadow.camera.near = RENDER_ART_CONFIG.shadowNear;
-      sun.shadow.camera.far = RENDER_ART_CONFIG.shadowFar;
+      sun.shadow.camera.far = isMobile ? 250 : RENDER_ART_CONFIG.shadowFar;
       sun.shadow.camera.left = -fr;
       sun.shadow.camera.right = fr;
       sun.shadow.camera.top = fr;
       sun.shadow.camera.bottom = -fr;
       sun.shadow.bias = RENDER_ART_CONFIG.shadowBias;
-      sun.shadow.normalBias = RENDER_ART_CONFIG.shadowNormalBias;
-      sun.shadow.radius = RENDER_ART_CONFIG.shadowRadius;
+      sun.shadow.normalBias = isMobile ? 0.05 : RENDER_ART_CONFIG.shadowNormalBias;
+      sun.shadow.radius = isMobile ? 1.2 : RENDER_ART_CONFIG.shadowRadius;
       scene.add(sun);
       scene.add(sun.target);
 
-      // Mesma qualidade total de pós-processamento em todos os modos (sem redução visual)
+      // Desktop usa EffectComposer + Bloom; celular usa passe direto com hardware MSAA (sem serrilhado, 80% qualidade)
       let composer = null;
       let bloomPass = null;
       let tonePass = null;
@@ -2187,7 +2211,7 @@
       state.scene = scene;
       state.camera = camera;
       state.useComposer = false;
-      if (!isSw) {
+      if (!isSw && !isMobile) {
         composer = ensureComposer();
         bloomPass = state.bloomPass;
         tonePass = state.tonePass;
@@ -2198,7 +2222,7 @@
       const envMaps = buildPrebakedEnvironments(renderer);
       scene.environment = envMaps.day;
 
-      const texLib = window.PPWorldTextures.createLibrary(renderer);
+      const texLib = window.PPWorldTextures.createLibrary(renderer, { mobile: isMobile });
       setPreload(true, 38, 'Carregando cache persistente do mapa 10 km…');
       await ensurePrebakedWorldLut();
       await new Promise(r => requestAnimationFrame(r));
@@ -2206,7 +2230,7 @@
         (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
         texLib.dispose(); renderer.dispose(); return;
       }
-      const world = window.PPWorldStreaming.createWorld(scene, texLib);
+      const world = window.PPWorldStreaming.createWorld(scene, texLib, { mobile: isMobile });
 
       setPreload(true, 58, 'Carregando personagem Xbot (MIT)…');
       const botGltf = await new Promise((resolve, reject) => {
@@ -2510,6 +2534,7 @@
   }
 
   function stepWorld(dt) {
+    if (dt > 0) state.frameCount = (state.frameCount || 0) + 1;
     const B = window.PPWorldBiomes;
     const tp = readTelemetrySnapshot();
     const paused = tp.effPaused;
@@ -2728,6 +2753,13 @@
       const rvSpeed = counting ? 0 : (Number.isFinite(rv.speedMs) ? rv.speedMs : rv.baseMs);
       const rvKmh = rvSpeed * 3.6;
 
+      const farMobileThrottle = state.isMobileGpu && Math.abs(rel) > 55 && dt > 0 && !paused && !counting;
+      const farStep = Math.abs(rel) > 140 ? 3 : 2;
+      const doRigPose = !farMobileThrottle || ((state.frameCount + i) % farStep === 0) || (rig.wasBike !== isBike);
+      rig._animDt = (rig._animDt || 0) + dt;
+      const poseDt = doRigPose ? (farMobileThrottle ? rig._animDt : dt) : 0;
+      if (doRigPose) rig._animDt = 0;
+
       if (isBike && rig.bike && rig.cyclist) {
         if (!rig.wasBike) {
           Object.values(rig.actions).forEach(a => a && a.stop && a.stop());
@@ -2735,21 +2767,25 @@
           rig.bike.group.visible = true;
         }
         rig.root.rotation.z = counting ? 0 : Math.max(-0.14, Math.min(0.14, -(sp.curv || 0) * rvSpeed * 2.2));
-        const rvCad = rvSpeed > 0.2 ? Math.max(60, Math.min(105, rvSpeed * 9.8)) : 0;
-        const crankA = rig.bike.update(dt * mult, rvSpeed, rvCad, frozen);
-        rig.cyclist.applyCyclingPose(rig.bike, crankA);
+        if (doRigPose) {
+          const rvCad = rvSpeed > 0.2 ? Math.max(60, Math.min(105, rvSpeed * 9.8)) : 0;
+          const crankA = rig.bike.update(poseDt * mult, rvSpeed, rvCad, frozen);
+          rig.cyclist.applyCyclingPose(rig.bike, crankA);
+        }
       } else {
         if (rig.wasBike) {
           if (rig.bike) rig.bike.group.visible = false;
           if (rig.cyclist) rig.cyclist.restoreRest();
           rig.root.rotation.z = 0;
         }
-        const curName = rig.activeAction === rig.actions.run ? 'run' : (rig.activeAction === rig.actions.walk ? 'walk' : 'idle');
-        const animName = (frozen || rvKmh < 0.5)
-          ? 'idle'
-          : (curName === 'run' ? (rvKmh < 6.8 ? 'walk' : 'run') : (rvKmh >= 7.5 ? 'run' : 'walk'));
-        switchRigAction(rig, animName, rvKmh);
-        if (!paused) rig.mixer.update(dt);
+        if (doRigPose) {
+          const curName = rig.activeAction === rig.actions.run ? 'run' : (rig.activeAction === rig.actions.walk ? 'walk' : 'idle');
+          const animName = (frozen || rvKmh < 0.5)
+            ? 'idle'
+            : (curName === 'run' ? (rvKmh < 6.8 ? 'walk' : 'run') : (rvKmh >= 7.5 ? 'run' : 'walk'));
+          switchRigAction(rig, animName, rvKmh);
+          if (!paused) rig.mixer.update(poseDt);
+        }
       }
       rig.wasBike = isBike;
 
@@ -2824,10 +2860,12 @@
 
     state.world.setSkyCenter(state.camera.position.x, state.camera.position.y, state.camera.position.z);
 
-    // Re-rasteriza sombra 4096×4096 apenas quando há movimento, rivais ativos ou atualização forçada
+    // Re-rasteriza sombra apenas quando há movimento/rivais ativos; no celular alterna a cada 2 frames (~80% custo menor)
     if (state.renderer && state.renderer.shadowMap && state.renderer.shadowMap.enabled) {
       if (dt === 0 || !frozen || playback.forceDirty || (rivalsActive() && state.competitors.length && !paused)) {
-        state.renderer.shadowMap.needsUpdate = true;
+        if (!state.isMobileGpu || dt === 0 || playback.forceDirty || ((state.frameCount & 1) === 0)) {
+          state.renderer.shadowMap.needsUpdate = true;
+        }
       }
     }
 
@@ -3157,6 +3195,7 @@
       preloadLabel: state.preloadLabel || '',
       preloadSource: state.preloadSource || '',
       deviceModest: state.deviceInfo ? ppDetectModestDevice(state.deviceInfo) : false,
+      mobileQuality: !!state.isMobileGpu,
       botPos: state.botRoot ? [state.botRoot.position.x, state.botRoot.position.y, state.botRoot.position.z] : null,
       camPos: state.camera ? [state.camera.position.x, state.camera.position.y, state.camera.position.z] : null
     })

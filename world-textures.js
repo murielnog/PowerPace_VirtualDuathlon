@@ -2027,8 +2027,10 @@
     return t;
   }
 
-  function createLibrary(renderer) {
-    const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 4;
+  function createLibrary(renderer, opts) {
+    const rawAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 4;
+    const isMob = !!(opts && opts.mobile);
+    const maxAniso = isMob ? Math.min(2, rawAniso) : rawAniso;
     const asphalt = buildAsphalt(maxAniso);
     const terrain = buildTerrainDetail(maxAniso);
     const building = buildBuildingVariant(maxAniso, 'modern');
