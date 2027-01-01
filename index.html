@@ -109,7 +109,7 @@ body.racing #stage{border-radius:0;border:0;height:100vh;aspect-ratio:auto}
 
 /* HUD */
 #hud{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
-  padding:20px;opacity:0;transition:opacity .3s;
+  padding:16px 14px calc(env(safe-area-inset-bottom, 0px));opacity:0;transition:opacity .3s;
   background:linear-gradient(180deg,rgba(18,18,18,.75) 0%,transparent 22%,transparent 55%,rgba(18,18,18,.9) 100%)}
 #vid-loading{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   background:rgba(12,12,12,.88);color:var(--txt);font:700 .95rem var(--disp);letter-spacing:.16em;text-transform:uppercase;pointer-events:none;transition:opacity .3s}
@@ -174,12 +174,12 @@ body.r3d #bg-road3d::after{content:"";position:absolute;inset:0;pointer-events:n
 .s2-gpx-opt[open] summary{color:var(--y);margin-bottom:8px}
 .s2-gpx-opt .hint{margin:6px 0}
 .s2-gpx-opt .chk{margin-top:8px;font-size:.8rem;color:var(--txt)}
-#elev-bar{position:absolute;left:18px;top:198px;z-index:2;height:72px;width:196px;background:rgba(14,16,18,.86);
+#elev-bar{position:absolute;left:18px;top:226px;z-index:2;height:72px;width:196px;background:rgba(14,16,18,.86);
   border:1px solid var(--line2);border-left:3px solid var(--y);border-radius:10px;padding:6px 10px;pointer-events:none}
 #elev-bar canvas{width:100%;height:44px;display:block}
 #elev-info{display:flex;justify-content:space-between;font:700 .68rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 #elev-info b{color:var(--y)}
-#map3d-minimap{position:absolute;left:18px;top:68px;z-index:3;width:150px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:8px;padding:5px 6px;pointer-events:auto;transition:width .18s ease,padding .18s ease}
+#map3d-minimap{position:absolute;left:18px;top:68px;z-index:3;width:180px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:8px;padding:5px 6px;pointer-events:auto;transition:width .18s ease,padding .18s ease}
 #map3d-minimap[hidden]{display:none}
 #map3d-minimap canvas{width:100%;height:auto;display:block;border-radius:5px;margin:3px 0}
 #map3d-minimap.collapsed{width:auto;min-width:86px;padding:4px 7px}
@@ -193,7 +193,7 @@ body.mm-collapsed #elev-bar{top:102px}
 .mm-head b{color:var(--y)}
 .mm-head span,.mm-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-fold{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e2e8f0;font:700 .72rem/1 var(--disp);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
-#map3d-rank{position:absolute;right:18px;top:76px;z-index:3;width:188px;background:rgba(12,14,17,.84);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:9px;padding:6px 8px;pointer-events:auto;font-variant-numeric:tabular-nums;transition:width .18s ease,padding .18s ease}
+#map3d-rank{position:absolute;right:18px;top:calc(74px + var(--hz-offset, 0px));z-index:3;width:188px;background:rgba(12,14,17,.84);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:9px;padding:6px 8px;pointer-events:auto;font-variant-numeric:tabular-nums;transition:width .18s ease,padding .18s ease,top .16s ease}
 #map3d-rank[hidden]{display:none}
 #map3d-rank.collapsed{width:auto;min-width:108px;padding:4px 7px}
 #map3d-rank.collapsed .rk-list{display:none}
@@ -218,7 +218,7 @@ body.mm-collapsed #elev-bar{top:102px}
 #map3d-toast[hidden]{display:none}
 #map3d-toast strong{font:800 1.05rem/1.1 var(--disp);letter-spacing:.09em;text-transform:uppercase}
 #map3d-toast span{font:500 .74rem var(--body);color:var(--mut)}
-#map3d-fork{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);z-index:4;background:rgba(12,14,17,.94);border:1px solid var(--y);border-radius:12px;padding:11px 14px;pointer-events:auto;min-width:min(420px,92vw);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+#map3d-fork{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);z-index:4;background:rgba(12,14,17,.94);border:1px solid var(--y);border-radius:12px;padding:11px 14px;pointer-events:auto;min-width:min(420px,92vw);box-shadow:0 12px 32px rgba(0,0,0,.5)}
 #map3d-fork[hidden]{display:none}
 .fk-title{font:700 .74rem var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--y);margin-bottom:8px;text-align:center}
 .fk-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -230,15 +230,15 @@ body.mm-collapsed #elev-bar{top:102px}
 body.r3d #s2 #legs .leg{grid-template-columns:28px minmax(0,1fr)}
 body.r3d #s2 #legs .ph{display:none}
 @media(max-width:600px){
-  #map3d-minimap{left:10px;top:58px;width:108px;padding:4px 5px}
+  #map3d-minimap{left:10px;top:58px;width:130px;padding:4px 5px}
   #map3d-minimap.collapsed{width:auto;min-width:74px;padding:3px 6px}
   body.mm-collapsed #elev-bar{top:90px}
-  #elev-bar{left:10px;top:154px;width:142px}
-  #map3d-rank{right:10px;top:58px;width:144px;padding:4px 6px}
+  #elev-bar{left:10px;top:170px;width:142px}
+  #map3d-rank{right:10px;top:calc(64px + var(--hz-offset, 0px));width:144px;padding:4px 6px}
   #map3d-rank.collapsed{width:auto;min-width:96px;padding:3px 6px}
   .rk-row{font-size:.64rem;gap:4px}
   .rk-name{font-size:.68rem}
-  #map3d-fork{bottom:186px}
+  #map3d-fork{bottom:162px}
 }
 #bg-minimal{background:radial-gradient(900px 520px at 50% 45%,#1d2514 0%,#101210 62%,#0a0a0a 100%)}
 .gpx-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
@@ -271,12 +271,12 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 #hud-goal{background:rgba(18,18,18,.92);border-left:5px solid var(--y);color:var(--y);font-size:clamp(1.1rem,2.4vw,1.45rem);
   font-weight:800;letter-spacing:.1em;padding:10px 18px;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .hud-mid{display:flex;justify-content:space-between;align-items:center;flex:1}
-.hud-bottom{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
-.speed{background:rgba(18,18,18,.82);padding:10px 22px 12px;border-left:6px solid var(--y);min-width:190px}
+.hud-bottom{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.speed{background:rgba(18,18,18,.86);padding:8px 18px 8px;border-left:6px solid var(--y);min-width:180px}
 .speed b{font:800 clamp(3.4rem,9vw,6.4rem)/.9 var(--disp);display:block;font-variant-numeric:tabular-nums}
 .speed small,.m small{font:700 .78rem var(--disp);letter-spacing:.2em;text-transform:uppercase;color:var(--y)}
-.hud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;flex:1;min-width:250px}
-.m{background:rgba(18,18,18,.82);padding:10px 14px 12px;border-top:3px solid var(--line2)}
+.hud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;flex:1;min-width:250px}
+.m{background:rgba(18,18,18,.86);padding:8px 12px 8px;border-top:3px solid var(--line2)}
 .m b{display:block;font:700 clamp(1.5rem,3.6vw,2.6rem)/1 var(--disp);font-variant-numeric:tabular-nums}
 .m small{color:var(--mut)}
 .m.hot{border-color:var(--hr)} .m.hot b{color:var(--hr)}
@@ -318,17 +318,18 @@ body.racing.hud-idle:not(.paused) .hud-btns:hover{opacity:1}
 .hud-btns{display:flex;gap:10px;pointer-events:auto;margin-left:auto}
 #toggle-next{padding:12px 12px;font-size:.95rem;opacity:.8}
 #toggle-next:hover{opacity:1}
-.hud-btns.next-off #cam-btn,.hud-btns.next-off #scn-btn{display:none}
-body.r3d .speed{min-width:130px;padding:6px 14px 8px}
+.hud-btns.next-off #next,.hud-btns.next-off #cam-btn,.hud-btns.next-off #scn-btn{display:none}
+body.r3d .speed{min-width:130px;padding:5px 14px 6px}
 body.r3d .speed b{font-size:clamp(2.4rem,5.5vw,3.8rem)}
-body.r3d .m{padding:6px 10px 7px}
+body.r3d .m{padding:5px 10px 6px}
 body.r3d .m b{font-size:clamp(1.2rem,2.4vw,1.8rem)}
-body.r3d .hud-bottom{gap:8px}
+body.r3d .hud-bottom{gap:6px}
 body.r3d #hud{background:linear-gradient(180deg,rgba(18,18,18,.4) 0%,transparent 20%,transparent 80%,rgba(18,18,18,.5) 100%)}
 body.racing.sim-off #sim{display:none}
+.hud-footer{display:flex;flex-direction:column;gap:4px;margin-bottom:0}
 .hud-btns button{background:rgba(18,18,18,.85);font:700 .95rem var(--disp);letter-spacing:.12em;text-transform:uppercase;padding:12px 18px}
 .hud-btns .go{background:var(--y);padding:14px 30px 14px 20px;font-size:1.05rem}
-#goalbar{position:absolute;left:0;right:0;bottom:0;height:10px;background:rgba(255,255,255,.14)}
+#goalbar{position:relative;width:100%;height:10px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.16);flex:none}
 #goalbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bike),var(--y));box-shadow:0 0 12px rgba(250,204,21,.45);transition:width .3s}
 
 #trans{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
@@ -388,8 +389,8 @@ body.racing .hist-wrap{display:none}
 @media(max-width:600px){
   .top{padding:10px 16px}
   .hud-grid{grid-template-columns:repeat(3,1fr);min-width:0;width:100%}
-  .hud-bottom{gap:8px}.speed{min-width:0;width:100%;padding:8px 14px}
-  #hud{padding:12px}
+  .hud-bottom{gap:6px}.speed{min-width:0;width:100%;padding:6px 12px 6px}
+  #hud{padding:10px 8px calc(env(safe-area-inset-bottom, 0px))}
   .hud-btns{margin:0;width:100%}.hud-btns button{flex:1}
   #stage{aspect-ratio:4/5}
   body.racing #stage{height:100svh}
@@ -476,28 +477,43 @@ body.intrans #sim{display:none}
 #s2 .g button{aspect-ratio:16/9}
 #s2 .g button .ph, #s2 .g button img{height:100%}
 /* ===== Tela de preparar: acabamento visual ===== */
-#s1 .kicker{margin:0 0 8px;font:700 .8rem var(--disp);letter-spacing:.22em;text-transform:uppercase;color:var(--bike)}
-#s1 h1{font:800 clamp(2.4rem,5.2vw,4rem)/.92 var(--disp);margin:0 0 12px}
-#s1 .lead{font-size:1.02rem;color:var(--mut);max-width:54ch;margin:0 0 28px}
-#s1 .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:start}
-#s1 .stack{display:flex;flex-direction:column;gap:22px;min-width:0}
-#s1 .card{padding:24px;border-radius:16px;border-top:3px solid var(--bike);box-shadow:0 18px 40px rgba(0,0,0,.3)}
+#s1 .kicker{margin:0 0 6px;font:700 .78rem var(--disp);letter-spacing:.22em;text-transform:uppercase;color:var(--bike)}
+#s1 h1{font:800 clamp(2.15rem,4.6vw,3.4rem)/.94 var(--disp);margin:0 0 8px}
+#s1 .lead{font-size:.96rem;color:var(--mut);max-width:54ch;margin:0 0 20px}
+#s1 .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:18px;align-items:start}
+#s1 .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+#s1 .card{padding:20px;border-radius:16px;border-top:3px solid var(--bike);box-shadow:0 18px 40px rgba(0,0,0,.3)}
 #s1 .cols>.card:last-child{border-top-color:var(--y)}
-#s1 .card h2{margin:0 0 18px}
-#s1 .sensors{gap:12px}
-#s1 .sensors button{padding:18px 8px 16px;border-radius:12px;background:#161616;border-color:var(--line2);font-size:.86rem}
-#s1 .sensors button svg{width:30px;height:30px}
+#s1 .card h2{margin:0 0 14px}
+#s1 .sensors{gap:10px}
+#s1 .sensors button{padding:15px 8px 13px;border-radius:12px;background:#161616;border-color:var(--line2);font-size:.86rem}
+#s1 .sensors button svg{width:28px;height:28px}
 #s1 .sensors button.on{box-shadow:inset 0 0 0 1px var(--bike)}
-#s1 label.chk{margin:18px 0 0;padding:12px 14px;border:1px dashed var(--line2);border-radius:10px;cursor:pointer}
-#s1 .card>.hint{margin:16px 0 0;line-height:1.55}
+#s1 label.chk{margin:14px 0 0;padding:11px 13px;border:1px dashed var(--line2);border-radius:10px;cursor:pointer}
+#s1 .card>.hint{margin:12px 0 0;line-height:1.5}
 #s1 #st:empty{display:none}
-#s1 .row{margin:0 0 16px}
-#s1 .row.goals{grid-template-columns:1fr 1fr;gap:14px 12px}
-#s1 details{margin-top:12px;padding:12px 14px;background:#161616}
-#s1 details summary{font:700 .9rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--txt)}
-#s1 .actions{justify-content:flex-end;margin-top:26px}
-#s1 .hist-wrap.card{margin:0;border-top-color:var(--line2)}
-#s1 .hist-wrap h2{margin-bottom:14px}
+#s1 .row{margin:0 0 12px}
+#s1 .row.goals{grid-template-columns:1fr 1fr;gap:12px}
+#s1 details{margin-top:10px;padding:11px 13px;background:#161616}
+#s1 details summary{font:700 .88rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--txt)}
+#s1 .actions{position:sticky;bottom:0;z-index:12;justify-content:flex-end;margin-top:18px;padding:14px 0 10px;background:linear-gradient(to top,var(--bg) 68%,rgba(13,13,13,0));pointer-events:none}
+#s1 .actions .go{pointer-events:auto;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+#s1 .hist-wrap.card{margin:0;padding:0;border-top-color:var(--line2);overflow:hidden}
+#s1 .hist-wrap.card[data-collapsed="false"]{border-top-color:var(--bike)}
+.hist-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;background:transparent;border:0;border-radius:0;color:var(--txt);cursor:pointer;text-align:left;min-height:52px;transition:background .15s}
+.hist-toggle:hover{background:rgba(255,255,255,.03)}
+.hist-toggle:focus-visible{outline:2px solid var(--y);outline-offset:-2px}
+.hist-toggle-title{display:inline-flex;align-items:center;gap:10px;font:800 1.02rem/1 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--txt)}
+.hist-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--mut);font:700 .78rem/1 var(--disp);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.hist-count.has-items{background:rgba(47,212,196,.16);color:var(--bike)}
+.hist-toggle-meta{display:inline-flex;align-items:center;gap:8px;font:700 .76rem/1 var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.hist-chevron{display:inline-block;color:var(--y);font-size:.95rem;transition:transform .2s ease}
+#s1 .hist-wrap[data-collapsed="false"] .hist-chevron{transform:rotate(180deg)}
+.hist-collapse-body{padding:0 20px 18px;border-top:1px solid var(--line)}
+.hist-collapse-body[hidden]{display:none}
+.hist-collapse-body #hist{margin-top:14px;max-height:46vh;overflow-y:auto;padding-right:2px}
+.hist-foot{display:flex;justify-content:flex-end;margin-top:12px}
+.hist-foot[hidden]{display:none}
 #s1 #hist:empty::before{content:"As provas que você concluir aparecem aqui.";display:block;color:var(--dim);font-size:.9rem;padding:14px 16px;border:1px dashed var(--line2);border-radius:10px}
 /* seletor visual de formato do duathlon */
 .order-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:4px}
@@ -526,7 +542,7 @@ body.intrans #sim{display:none}
 #s1 .goal-preset.none.active .sub{margin-right:26px}
 @media(max-width:380px){#s1 .goal-presets{grid-template-columns:1fr}}
 @media(max-width:900px){#s1 .cols{grid-template-columns:1fr}}
-@media(max-width:600px){#s1 .card{padding:18px}#s1 .row.goals{grid-template-columns:1fr}#s1 .actions .go{width:100%;justify-content:center}#s1 .actions{justify-content:stretch}}
+@media(max-width:600px){#s1 .card{padding:18px}#s1 .hist-wrap.card{padding:0}.hist-toggle{padding:14px 16px}.hist-collapse-body{padding:0 16px 16px}#s1 .row.goals{grid-template-columns:1fr}#s1 .actions .go{width:100%;justify-content:center}#s1 .actions{justify-content:stretch}}
 /* Novos componentes: perfil, status Intervals, contagem regressiva, chegada e resumo */
 #s1 .prof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
 @media(max-width:620px){#s1 .prof-grid{grid-template-columns:1fr 1fr}}
@@ -570,8 +586,8 @@ body.intrans #sim{display:none}
 #race-summary .rs-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 body.countdown .hud-mid{pointer-events:none}
 /* ===== Zonas, FTP/LTHR, resumo e histórico ===== */
-.hud-zones{display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
-.hz{display:flex;align-items:center;gap:8px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-left:4px solid var(--zc,#94a3b8);border-radius:8px;padding:6px 10px;min-width:138px;box-shadow:0 4px 14px rgba(0,0,0,.32)}
+.hud-zones{position:absolute;right:18px;top:74px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.hz{display:flex;align-items:center;gap:8px;background:rgba(12,14,17,.86);border:1px solid var(--line2);border-left:4px solid var(--zc,#94a3b8);border-radius:8px;padding:6px 10px;min-width:154px;box-shadow:0 4px 14px rgba(0,0,0,.32)}
 .hz[hidden]{display:none}
 .hz>b{font:800 1.08rem/1 var(--disp);color:var(--zc,#94a3b8);letter-spacing:.05em}
 .hz .hz-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
@@ -614,28 +630,128 @@ body.countdown .hud-mid{pointer-events:none}
 .ftp-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
 #ftp-test-btn{border-color:var(--y);color:var(--y);background:rgba(198,240,43,.08);font:700 .82rem var(--disp);letter-spacing:.09em;text-transform:uppercase}
 #ftp-profile-status{font-size:.78rem;color:var(--bike);min-height:1.1em;margin:8px 0 0}
-#ftp-test{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,8,10,.9);overflow:auto}
-#ftp-test[hidden]{display:none}
-.ft-box{width:min(580px,100%);background:#13161a;border:1px solid var(--line2);border-top:4px solid var(--y);border-radius:16px;padding:22px;color:var(--txt);box-shadow:0 24px 64px rgba(0,0,0,.6)}
+body.ftp-active #hud,body.ftp-active #trans,body.ftp-active #stage-ov,body.ftp-active #sim,body.ftp-active #map3d-rank,body.ftp-active #elev-bar,body.ftp-active #map3d-minimap,body.ftp-active #idle{display:none!important}
+#ftp-test{--ft-accent:#38bdf8;position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;justify-content:space-between;background:transparent;pointer-events:none;overflow:hidden;font-variant-numeric:tabular-nums}
+#ftp-test.is-loading{align-items:center;justify-content:center;padding:20px;background:rgba(8,10,12,.68);pointer-events:auto}
+#ftp-test.is-ready{align-items:center;justify-content:flex-end;padding:20px;background:linear-gradient(180deg,transparent 0%,transparent 62%,rgba(6,8,10,.55) 100%);pointer-events:none}
+#ftp-test.is-result{align-items:center;justify-content:center;padding:20px;background:rgba(6,8,10,.72);pointer-events:auto;overflow:auto}
+#ftp-test[hidden],#ft-setup[hidden],#ft-running[hidden],#ft-result[hidden]{display:none!important}
+
+/* --- Pre-start / Loading --- */
+#ft-setup{width:min(760px,100%);pointer-events:auto;background:rgba(11,13,16,.9);border:1px solid rgba(255,255,255,.12);border-top:3px solid var(--y);border-radius:16px;padding:18px 20px;color:var(--txt);box-shadow:0 20px 56px rgba(0,0,0,.55)}
+#ftp-test.is-loading #ft-setup{width:min(420px,100%);text-align:center;padding:28px 24px}
+.ft-setup-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#ftp-test.is-loading .ft-setup-head{justify-content:center}
+#ftp-test.is-loading .ft-ready-only{display:none}
+#ftp-test.is-ready .ft-loading-only{display:none}
+.ft-eyebrow{display:inline-flex;align-items:center;gap:6px;font:700 .66rem/1 var(--disp);letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+.ft-eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--y);box-shadow:0 0 8px var(--y)}
+.ft-setup-head h3{margin:4px 0 0;font:800 clamp(1.35rem,3vw,1.8rem)/1.02 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:#fff}
+.ft-setup-meta{display:flex;align-items:center;gap:10px;font:600 .74rem var(--body);color:var(--mut);margin-top:3px;flex-wrap:wrap}
+.ft-load-state{display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0 4px}
+.ft-load-ring{width:42px;height:42px;border:3px solid rgba(255,255,255,.12);border-top-color:var(--y);border-radius:50%;animation:vidSpin .85s linear infinite}
+.ft-load-state strong{font:700 1.05rem var(--disp);letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.ft-load-state span{font-size:.82rem;color:var(--mut);max-width:34ch}
+.ft-setup-grid{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.ft-setup-opts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;min-width:240px}
+.ft-cam-seg{display:inline-flex;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:3px;gap:2px}
+.ft-cam-seg button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:7px;background:transparent;color:var(--mut);font:700 .76rem/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s}
+.ft-cam-seg button:hover{color:#fff}
+.ft-cam-seg button.active{background:var(--y);color:#111}
+.ft-cam-seg button svg{width:14px;height:14px}
+.ft-rpe-chk{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;color:var(--mut);cursor:pointer;user-select:none}
+.ft-rpe-chk input{accent-color:var(--y);width:16px;height:16px;margin:0}
+.ft-rpe-chk b{color:#fff;font-weight:600}
+.ft-cta{background:var(--y);color:#111;border:0;border-radius:10px;padding:12px 24px;font:800 .98rem/1 var(--disp);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(198,240,43,.22);transition:transform .12s,background .15s}
+.ft-cta:hover{background:#d4fb43;transform:translateY(-1px)}
+.ft-cta:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.ft-btn-ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:var(--txt);font:700 .76rem/1 var(--disp);letter-spacing:.09em;text-transform:uppercase;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s,color .15s}
+.ft-btn-ghost:hover{border-color:var(--y);color:#fff;background:rgba(255,255,255,.1)}
+.ft-btn-ghost.active{border-color:var(--y);color:var(--y);background:rgba(198,240,43,.12)}
+.ft-btn-ghost.danger:hover{border-color:var(--hr);color:var(--hr)}
+
+/* --- Workout Profile Timeline (shared preview + live) --- */
+.ft-profile{position:relative;width:100%;height:48px;display:flex;align-items:flex-end;gap:2px;margin-top:12px;padding:4px 0 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.ft-profile.is-live{height:38px;margin-top:0}
+.ft-blk{position:relative;height:var(--h,40%);border-radius:3px 3px 0 0;background:rgba(255,255,255,.12);overflow:hidden;min-width:2px;transition:opacity .2s,box-shadow .2s}
+.ft-blk::before{content:"";position:absolute;inset:0;background:var(--c,#38bdf8);opacity:.38}
+.ft-blk.is-active::before{opacity:.82}
+.ft-blk.is-active{box-shadow:0 0 12px var(--c,#38bdf8)}
+.ft-blk.is-done::before{opacity:.18}
+.ft-blk .ft-blk-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c,#38bdf8);opacity:.95}
+.ft-blk-lbl{display:flex;justify-content:space-between;font:700 .6rem/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:5px}
+.ft-blk-lbl span{white-space:nowrap}
+.ft-blk-lbl .is-ftp{color:var(--y)}
+.ft-playhead{position:absolute;top:0;bottom:-2px;width:2px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.9),0 0 14px var(--ft-accent);pointer-events:none;left:0%;transition:left .12s linear;z-index:2}
+.ft-playhead::before{content:"";position:absolute;top:-3px;left:50%;transform:translateX(-50%);width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid var(--ft-accent)}
+
+/* --- Live Running Broadcast Overlay --- */
+#ft-running{display:flex;flex-direction:column;justify-content:space-between;flex:1;min-height:0;pointer-events:none}
+.ft-top-strip{pointer-events:auto;width:100%;padding:14px 22px 12px;background:linear-gradient(180deg,rgba(7,9,12,.9) 0%,rgba(7,9,12,.72) 72%,rgba(7,9,12,0) 100%);display:flex;flex-direction:column;gap:8px}
+.ft-top-main{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ft-phase-clock-wrap{display:flex;align-items:center;gap:14px;min-width:0;flex:1}
+.ft-phase-clock{font:800 clamp(2.2rem,5vw,3.3rem)/.9 var(--disp);color:#fff;letter-spacing:.01em;min-width:104px;border-left:4px solid var(--ft-accent);padding-left:12px}
+.ft-phase-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ft-phase-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ft-phase-name{font:800 clamp(1.05rem,2.4vw,1.38rem)/1.05 var(--disp);letter-spacing:.05em;text-transform:uppercase;color:#fff}
+.ft-target-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--ft-accent);color:var(--ft-accent);font:700 .72rem/1.1 var(--disp);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ft-guide{font-size:.82rem;line-height:1.3;color:rgba(238,246,246,.84);margin:0;max-width:74ch}
+.ft-guide b{color:#fff;font-weight:600}
+.ft-rpe-badge{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--ft-accent);color:#0b0d0f;font:800 .66rem/1.25 var(--disp);letter-spacing:.06em;text-transform:uppercase;margin-right:6px;vertical-align:baseline}
+.ft-top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.ft-total-left{font:700 .68rem/1 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);text-align:right;white-space:nowrap}
+.ft-total-left b{display:block;font-size:1rem;color:#e2e8f0;letter-spacing:.04em;margin-top:2px}
+.ft-timeline-wrap{width:100%;max-width:1280px;margin:0 auto}
+
+.ft-bot-strip{pointer-events:auto;width:100%;padding:16px 22px 18px;background:linear-gradient(0deg,rgba(7,9,12,.92) 0%,rgba(7,9,12,.76) 76%,rgba(7,9,12,0) 100%);display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.ft-telemetry{display:flex;align-items:flex-end;gap:0;flex-wrap:wrap}
+.ft-hero-metric{display:flex;flex-direction:column;border-left:5px solid var(--ft-accent);padding:2px 22px 2px 14px;min-width:138px}
+.ft-hero-val{display:flex;align-items:baseline;gap:5px}
+.ft-hero-val b{font:800 clamp(2.8rem,6vw,4.2rem)/.86 var(--disp);color:#fff}
+.ft-hero-val span{font:700 .86rem/1 var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--ft-accent)}
+.ft-hero-sub{font:700 .68rem/1 var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-top:4px}
+.ft-metric-cell{display:flex;flex-direction:column;padding:4px 18px;border-left:1px solid rgba(255,255,255,.12);min-width:96px}
+.ft-metric-cell b{font:800 clamp(1.55rem,3vw,2.2rem)/.95 var(--disp);color:#fff}
+.ft-metric-cell.is-hr b{color:var(--hr)}
+.ft-metric-cell.is-avg b{color:var(--y)}
+.ft-metric-cell small{font:700 .62rem/1 var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-top:4px}
+.ft-controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin:0}
+.ft-speed-sel{display:inline-flex;align-items:center;gap:6px;font:700 .68rem var(--disp);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 8px}
+.ft-speed-sel select{background:transparent;border:0;color:#fff;font:700 .78rem var(--disp);padding:3px 2px;min-height:0!important;outline:none}
+.ft-speed-sel option{background:#15181c;color:#fff}
+
+/* --- Result Card --- */
+.ft-box{width:min(520px,100%);background:rgba(14,17,21,.96);border:1px solid rgba(255,255,255,.12);border-top:4px solid var(--y);border-radius:16px;padding:24px;color:var(--txt);box-shadow:0 28px 72px rgba(0,0,0,.68);pointer-events:auto}
 .ft-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.ft-head h3{margin:4px 0 2px;font:800 1.55rem/1.05 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--y)}
-.ft-sub{font-size:.82rem;color:var(--mut);margin:0}
-.ft-timer{text-align:center;margin:16px 0 12px}
-.ft-timer b{display:block;font:800 3.2rem/1 var(--disp);font-variant-numeric:tabular-nums;color:#fff}
-.ft-timer small{font:700 .72rem var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.ft-progress{height:8px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin:10px 0 14px}
-.ft-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bike),var(--y));transition:width .3s linear}
-.ft-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
-@media(max-width:560px){.ft-stats{grid-template-columns:1fr 1fr}}
-.ft-stat{background:#1b1f25;border:1px solid var(--line2);border-radius:10px;padding:9px 8px;text-align:center}
-.ft-stat b{display:block;font:800 1.34rem/1.1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
-.ft-stat small{font-size:.65rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-.ft-guide{font-size:.84rem;color:var(--mut);background:#171b20;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:10px 0}
-.ft-guide b{color:var(--txt)}
-.ft-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
-.ft-result{display:flex;flex-direction:column;gap:12px;margin-top:14px}
-.ft-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ft-result-grid .ft-stat b{color:var(--y);font-size:1.75rem}
+.ft-head h3{margin:4px 0 0;font:800 1.65rem/1.02 var(--disp);letter-spacing:.05em;text-transform:uppercase;color:#fff}
+.ft-result{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.ft-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ft-res-kpi{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);border-left:4px solid var(--y);border-radius:12px;padding:14px 16px}
+.ft-res-kpi.is-hr{border-left-color:var(--hr)}
+.ft-res-kpi b{display:block;font:800 2.5rem/.95 var(--disp);color:#fff}
+.ft-res-kpi.is-ftp b{color:var(--y)}
+.ft-res-kpi.is-hr b{color:var(--hr)}
+.ft-res-kpi small{display:block;font:700 .66rem/1 var(--disp);letter-spacing:.13em;text-transform:uppercase;color:var(--mut);margin-top:6px}
+.ft-res-delta{display:inline-block;margin-top:6px;font:700 .74rem/1 var(--disp);letter-spacing:.06em;color:var(--bike)}
+.ft-res-note{font-size:.82rem;line-height:1.45;color:var(--mut);background:rgba(255,255,255,.03);border-left:3px solid var(--line2);border-radius:8px;padding:10px 12px;margin:0}
+
+@media(max-width:720px){
+  .ft-top-strip{padding:10px 12px 8px}
+  .ft-phase-clock{min-width:82px;padding-left:10px}
+  .ft-guide{font-size:.76rem}
+  .ft-bot-strip{padding:12px 12px 14px;gap:12px}
+  .ft-telemetry{width:100%;display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;align-items:end}
+  .ft-hero-metric{padding:2px 10px 2px 10px;min-width:0}
+  .ft-hero-val b{font-size:2.35rem}
+  .ft-metric-cell{padding:2px 8px;min-width:0}
+  .ft-metric-cell b{font-size:1.35rem}
+  .ft-metric-cell small{font-size:.55rem;letter-spacing:.08em}
+  .ft-controls{width:100%;justify-content:stretch}
+  .ft-controls .ft-btn-ghost{flex:1;justify-content:center;padding:10px 8px;min-height:42px}
+  .ft-total-left{display:none}
+  .ft-setup-grid{flex-direction:column;align-items:stretch}
+  .ft-cta{justify-content:center;width:100%}
+}
 #race-summary .rs-profile-snap .zone-bars{margin-top:2px}
 .rs-profile-snap{font-size:.78rem;color:var(--mut);display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .rs-profile-snap b{color:var(--txt);font-weight:700}
@@ -662,7 +778,7 @@ body.countdown .hud-mid{pointer-events:none}
   .hz{min-width:0;padding:5px 8px}
   .hz .hz-txt em{font-size:.62rem}
   .hz .hz-txt small{font-size:.58rem}
-  .hud-zones{gap:5px}
+  .hud-zones{right:10px;top:62px;gap:5px}
 }
 </style>
   <link rel="icon" href="powerpace.png">
@@ -713,10 +829,23 @@ body.countdown .hud-mid{pointer-events:none}
       <p id="st" role="status"></p>
       <p class="hint">Conecte agora o sensor da primeira etapa e a cinta cardíaca. Os sensores das etapas seguintes são conectados na transição, quando você troca de equipamento.</p>
       </div>
-      <section class="hist-wrap card">
-       <h2>Histórico</h2>
-       <div id="hist"></div>
-       <button id="csv" class="ghost" style="margin-top:10px">Baixar CSV</button>
+      <section class="hist-wrap card" id="hist-card" data-collapsed="true">
+       <button type="button" class="hist-toggle" id="hist-toggle" aria-expanded="false" aria-controls="hist-body">
+        <span class="hist-toggle-title">
+         <span>Histórico</span>
+         <span class="hist-count" id="hist-count">0</span>
+        </span>
+        <span class="hist-toggle-meta">
+         <span id="hist-toggle-label">Mostrar</span>
+         <span class="hist-chevron" aria-hidden="true">▾</span>
+        </span>
+       </button>
+       <div id="hist-body" class="hist-collapse-body" hidden>
+        <div id="hist"></div>
+        <div class="hist-foot" id="hist-foot" hidden>
+         <button id="csv" class="ghost">Baixar CSV</button>
+        </div>
+       </div>
       </section>
      </div>
      <div class="card">
@@ -902,9 +1031,9 @@ body.countdown .hud-mid{pointer-events:none}
          <small id="s2-playback-status">Detectando aparelho…</small>
         </div>
         <select id="s2-map-playback" aria-label="Modo de reprodução do mapa 3D">
-         <option value="auto">Auto · Tempo Real 3D · Pré-renderizado (Vídeo)</option>
-         <option value="realtime">Tempo Real 3D</option>
-         <option value="prerendered">Pré-renderizado (Vídeo)</option>
+         <option value="auto">Auto (cachea o mapa em celulares)</option>
+         <option value="realtime">Tempo Real (sob demanda)</option>
+         <option value="prerendered">Pré-carregar mapa inteiro (cache)</option>
         </select>
        </div>
        <details class="s2-gpx-opt" id="s2-gpx-details">
@@ -979,42 +1108,41 @@ body.countdown .hud-mid{pointer-events:none}
         <div class="hz" id="hz-h" hidden style="--zc:#94a3b8"><b id="hzh-code">Z1</b><span class="hz-txt"><em id="hzh-name">FC · Recuperação</em><small id="hzh-val">-- bpm</small></span></div>
        </div>
       </div>
-      <div class="hud-bottom">
-       <div class="speed" data-hud="v">
-        <b id="v">0</b><small>km/h</small>
+      <div class="hud-footer">
+       <div id="goalbar">
+        <i></i>
        </div>
-       <div class="hud-grid">
-        <div class="m" data-hud="c">
-         <b id="c">0</b><small id="cu">spm</small>
+       <div class="hud-bottom">
+        <div class="speed" data-hud="v">
+         <b id="v">0</b><small>km/h</small>
         </div>
-        <div class="m hot" id="wbox" data-hud="w" hidden>
-         <b id="w">--</b><small id="wu">watts</small>
+        <div class="hud-grid">
+         <div class="m" data-hud="c">
+          <b id="c">0</b><small id="cu">spm</small>
+         </div>
+         <div class="m hot" id="wbox" data-hud="w" hidden>
+          <b id="w">--</b><small id="wu">watts</small>
+         </div>
+         <div class="m hot" id="hbox" data-hud="h">
+          <b id="h">--</b><small>bpm</small>
+         </div>
+         <div class="m" id="pbox" data-hud="p">
+          <b id="p">--</b><small>pace /km</small>
+         </div>
+         <div class="m acc" data-hud="d">
+          <b id="d">0.00</b><small>km</small>
+         </div>
+         <div class="m acc" data-hud="t">
+          <b id="t">0:00</b><small>tempo</small>
+         </div>
+         <div class="m" id="kbox" data-hud="k">
+          <b id="k">0</b><small>kcal ativa</small>
+         </div>
         </div>
-        <div class="m hot" id="hbox" data-hud="h">
-         <b id="h">--</b><small>bpm</small>
-        </div>
-        <div class="m" id="pbox" data-hud="p">
-         <b id="p">--</b><small>pace /km</small>
-        </div>
-        <div class="m acc" data-hud="d">
-         <b id="d">0.00</b><small>km</small>
-        </div>
-        <div class="m acc" data-hud="t">
-         <b id="t">0:00</b><small>tempo</small>
-        </div>
-        <div class="m" id="kbox" data-hud="k">
-         <b id="k">0</b><small>kcal ativa</small>
-        </div>
-        <div class="m" id="kjbox" data-hud="j" hidden>
-         <b id="j">0</b><small>kJ</small>
+        <div class="hud-btns next-off">
+         <button id="pause">Pausar</button> <button id="next" class="go" hidden>Terminar etapa</button> <button id="toggle-sim" type="button" hidden>Simulador +</button> <button id="toggle-next" type="button" title="Mostrar controles da etapa" aria-label="Alternar controles da etapa">+</button>
         </div>
        </div>
-       <div class="hud-btns">
-        <button id="pause">Pausar</button> <button id="next" class="go">Terminar etapa</button> <button id="toggle-sim" type="button" hidden>Simulador</button> <button id="toggle-next" type="button" title="Mostrar ou ocultar botão Terminar etapa" aria-label="Alternar botão Terminar etapa">×</button>
-       </div>
-      </div>
-      <div id="goalbar">
-       <i></i>
       </div>
      </div>
      <div id="trans" hidden>
@@ -1072,52 +1200,129 @@ body.countdown .hud-mid{pointer-events:none}
     </div>
    </div>
   </div>
-  <div id="ftp-test" hidden role="dialog" aria-modal="true" aria-labelledby="ft-title">
-   <div class="ft-box">
-    <div class="ft-head">
+  <div id="ftp-test" hidden role="dialog" aria-modal="true" aria-labelledby="ft-setup-title">
+   <div id="ft-setup" hidden>
+    <div class="ft-setup-head">
      <div>
-      <span class="tag">Teste guiado de FTP</span>
-      <h3 id="ft-title">Protocolo de 20 minutos</h3>
-      <p class="ft-sub" id="ft-subtitle">Aquecimento · 3 tiros de ativação · 5 min forte · 5 min recuperação · bloco de 20 min · volta à calma</p>
+      <span class="ft-eyebrow">Teste de FTP · Estrada 3D</span>
+      <h3 id="ft-setup-title">Protocolo 20 minutos</h3>
+      <div class="ft-setup-meta ft-ready-only"><span>51 min total</span><span>·</span><span>Sem pacers</span><span>·</span><span>Extrai FTP e LTHR</span></div>
      </div>
-     <button id="ft-close" type="button" class="ghost" aria-label="Fechar teste de FTP">Fechar</button>
+     <button id="ft-setup-close" type="button" class="ft-btn-ghost ft-ready-only" aria-label="Fechar teste de FTP">Fechar</button>
     </div>
-    <div id="ft-running">
-     <div class="ft-timer">
-      <b id="ft-phase-time">00:00</b>
-      <small id="ft-phase-label">Aquecimento leve</small>
+    <div class="ft-load-state ft-loading-only" id="ft-load-bar">
+     <div class="ft-load-ring" aria-hidden="true"></div>
+     <strong>Preparando Estrada 3D</strong>
+     <span id="ft-load-txt">Carregando cenário e ciclista antes de liberar a largada.</span>
+     <div style="display:flex;gap:8px;margin-top:4px">
+      <button id="ft-load-cancel" type="button" class="ft-btn-ghost">Cancelar</button>
+      <button id="ft-force-btn" type="button" class="ft-cta" hidden>Iniciar mesmo assim</button>
      </div>
-     <div class="ft-progress"><i id="ft-total-progress"></i></div>
-     <div class="ft-stats">
-      <div class="ft-stat"><b id="ft-power">--</b><small>Potência</small></div>
-      <div class="ft-stat"><b id="ft-hr">--</b><small>FC</small></div>
-      <div class="ft-stat"><b id="ft-avg20">--</b><small>Média 20 min</small></div>
-      <div class="ft-stat"><b id="ft-avg15hr">--</b><small>FC últimos 15 min</small></div>
+    </div>
+    <div class="ft-ready-only">
+     <div class="ft-profile" id="ft-preview-profile" aria-label="Perfil de intensidade do teste de FTP"></div>
+     <div class="ft-blk-lbl">
+      <span>Aquec. 10m</span><span>3×1'</span><span>5m forte</span><span>Rec.</span><span class="is-ftp">20m FTP</span><span>Volta 5m</span>
      </div>
-     <div class="ft-guide" id="ft-guide"></div>
+     <div class="ft-setup-grid">
+      <div class="ft-setup-opts">
+       <div class="ft-cam-seg" role="group" aria-label="Escolha de câmera">
+        <button id="ft-cam-3rd" type="button" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>3ª pessoa</button>
+        <button id="ft-cam-1st" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>1ª pessoa</button>
+       </div>
+       <label class="ft-rpe-chk"><input type="checkbox" id="ft-rpe-toggle"> <span><b>Primeiro teste</b> · guiar por esforço (RPE)</span></label>
+      </div>
+      <button id="ft-begin-btn" type="button" class="ft-cta" disabled>Iniciar teste</button>
+     </div>
+    </div>
+   </div>
+
+   <div id="ft-running" hidden>
+    <div class="ft-top-strip">
+     <div class="ft-top-main">
+      <div class="ft-phase-clock-wrap">
+       <div class="ft-phase-clock" id="ft-phase-time">10:00</div>
+       <div class="ft-phase-meta">
+        <div class="ft-phase-kicker">
+         <span class="ft-phase-name" id="ft-phase-label">Aquecimento leve</span>
+         <span class="ft-target-pill" id="ft-target-pill">RPE 3–4/10</span>
+        </div>
+        <p class="ft-guide" id="ft-guide"></p>
+       </div>
+      </div>
+      <div class="ft-top-actions">
+       <div class="ft-total-left">Restante<b id="ft-total-rem">51:00</b></div>
+       <button id="ft-close" type="button" class="ft-btn-ghost danger" aria-label="Fechar teste de FTP">Sair</button>
+      </div>
+     </div>
+     <div class="ft-timeline-wrap">
+      <div class="ft-profile is-live" id="ft-live-profile">
+       <div class="ft-playhead" id="ft-playhead"></div>
+      </div>
+     </div>
+    </div>
+
+    <div class="ft-bot-strip">
+     <div class="ft-telemetry">
+      <div class="ft-hero-metric">
+       <div class="ft-hero-val"><b id="ft-power">--</b><span>W</span></div>
+       <div class="ft-hero-sub" id="ft-power-sub">Potência atual</div>
+      </div>
+      <div class="ft-metric-cell is-hr">
+       <b id="ft-hr">--</b>
+       <small>FC · bpm</small>
+      </div>
+      <div class="ft-metric-cell is-avg">
+       <b id="ft-avg20">--</b>
+       <small>Média 20m</small>
+      </div>
+      <div class="ft-metric-cell">
+       <b id="ft-avg15hr">--</b>
+       <small>FC últ. 15m</small>
+      </div>
+     </div>
      <div class="ft-controls">
-      <label class="chk" id="ft-speed-wrap" style="margin-right:auto;display:none">Ritmo do teste
-       <select id="ft-speed" style="min-width:90px">
+      <label class="ft-speed-sel" id="ft-speed-wrap" style="display:none">Ritmo
+       <select id="ft-speed">
         <option value="1">1×</option>
         <option value="10">10×</option>
         <option value="60">60×</option>
        </select>
       </label>
-      <button id="ft-pause" type="button" class="ghost">Pausar</button>
-      <button id="ft-skip-phase" type="button" class="ghost">Pular fase</button>
-      <button id="ft-cancel" type="button" class="ghost">Cancelar</button>
+      <button id="ft-cam-live" type="button" class="ft-btn-ghost">3ª pessoa</button>
+      <button id="ft-guide-live" type="button" class="ft-btn-ghost active">RPE</button>
+      <button id="ft-pause" type="button" class="ft-btn-ghost">Pausar</button>
+      <button id="ft-skip-phase" type="button" class="ft-btn-ghost">Pular fase</button>
      </div>
     </div>
-    <div id="ft-result" class="ft-result" hidden>
-     <div class="ft-result-grid">
-      <div class="ft-stat"><b id="ft-res-ftp">--</b><small>FTP estimado (95%)</small></div>
-      <div class="ft-stat"><b id="ft-res-lthr">--</b><small>LTHR (últimos 15 min)</small></div>
+   </div>
+
+   <div id="ft-result" class="ft-box" hidden>
+    <div class="ft-head">
+     <div>
+      <span class="ft-eyebrow">Teste concluído</span>
+      <h3>Seus novos limiares</h3>
      </div>
-     <p class="ft-compare" id="ft-res-compare"></p>
-     <p class="ft-guide" id="ft-res-note"></p>
+     <button id="ft-close-res" type="button" class="ft-btn-ghost" aria-label="Fechar resultado">Fechar</button>
+    </div>
+    <div class="ft-result">
+     <div class="ft-result-grid">
+      <div class="ft-res-kpi is-ftp">
+       <b id="ft-res-ftp">--</b>
+       <small>FTP estimado (95%)</small>
+       <span class="ft-res-delta" id="ft-res-ftp-delta"></span>
+      </div>
+      <div class="ft-res-kpi is-hr">
+       <b id="ft-res-lthr">--</b>
+       <small>LTHR (últimos 15 min)</small>
+       <span class="ft-res-delta" id="ft-res-lthr-delta"></span>
+      </div>
+     </div>
+     <p class="ft-compare" id="ft-res-compare" hidden></p>
+     <p class="ft-res-note" id="ft-res-note"></p>
      <div class="ft-controls">
-      <button id="ft-discard" type="button" class="ghost">Descartar</button>
-      <button id="ft-apply" type="button" class="go" style="padding:12px 24px 12px 16px;font-size:.95rem">Aplicar ao perfil</button>
+      <button id="ft-discard" type="button" class="ft-btn-ghost">Descartar</button>
+      <button id="ft-apply" type="button" class="ft-cta">Aplicar ao perfil</button>
      </div>
     </div>
    </div>
@@ -1360,8 +1565,6 @@ function applyRemoteState(st) {
   $('pbox').hidden = l.k !== 'run';
   $('wbox').hidden = l.k === 'run';
   ['v', 'c', 'h', 'p', 'w', 'k'].forEach((i, n) => { if ($(i) && st.hud[n] != null) $(i).textContent = st.hud[n]; });
-  if ($('kjbox')) $('kjbox').hidden = l.k !== 'bike';
-  if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
   if (l.k === 'bike' && st.s) {
     const isEstLive = !!st.s.wEstLive;
     const wBox = $('wbox'), wUnit = $('wu');
@@ -2136,6 +2339,7 @@ function go(n) {
   document.body.dataset.screen = n;
   [1, 2, 3].forEach(i => $('s' + i).hidden = i != n);
   document.body.classList.toggle('racing', n == 3);
+  if (n != 3) document.documentElement.style.setProperty('--hz-offset', '0px');
   document.querySelectorAll('#stepper button').forEach(b => {
     const i = +b.dataset.n;
     b.classList.toggle('on', i == n); b.classList.toggle('done', i < n);
@@ -2389,6 +2593,17 @@ function updateHudZones(watts, hr, profile, opts) {
     if (hz) hBox.dataset.zone = 'z' + hz.index;
     else delete hBox.dataset.zone;
   }
+  const hzWrap = $('hud-zones');
+  let hzH = 0;
+  if (hzWrap && (!pChip?.hidden || !hChip?.hidden)) {
+    hzH = hzWrap.offsetHeight;
+    if (!hzH) {
+      const n = (!pChip?.hidden ? 1 : 0) + (!hChip?.hidden ? 1 : 0);
+      hzH = n * 44 + Math.max(0, n - 1) * 6;
+    }
+    hzH += 8;
+  }
+  document.documentElement.style.setProperty('--hz-offset', `${hzH}px`);
 }
 
 function readStageGoal(l, isSecondRun) {
@@ -2716,8 +2931,6 @@ function beginCountdown(seconds, reuseState) {
   const isRun = l.k === 'run';
   $('pbox').hidden = !isRun;
   $('wbox').hidden = isRun;
-  if ($('kjbox')) $('kjbox').hidden = isRun;
-  if ($('j')) $('j').textContent = '0';
   $('v').textContent = '0.0';
   $('c').textContent = '0';
   $('d').textContent = (s.d || 0).toFixed(2);
@@ -2905,7 +3118,6 @@ function step() {
   const liveHr = live && val.hr ? val.hr : 0;
   $('h').textContent = liveHr ? liveHr : '--';
   if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
-  if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
   updateHudZones(curW, liveHr, profNow, { isBike: s.k === 'bike' });
   publishLiveTelemetry({
     speedKmh: v, cadenceRpm: cad, watts: curW, hr: liveHr,
@@ -3459,8 +3671,6 @@ function restoreRaceState() {
     const isRun = l.k === 'run';
     $('pbox').hidden = !isRun;
     $('wbox').hidden =  isRun;
-    if ($('kjbox')) $('kjbox').hidden = isRun;
-    if ($('j')) $('j').textContent = Math.round(s.workKj || 0);
     if ($('k')) $('k').textContent = Math.round(s.kcalActive || 0);
     updateHudZones(0, 0, normalizeRaceProfile(res?.profile), { isBike: !isRun });
     updateGoalHud();
@@ -3619,11 +3829,41 @@ $('isave').onclick = async () => {
 (() => {
   const modal = $('ftp-test');
   if (!modal) return;
+  const setupBox = $('ft-setup');
   const runBox = $('ft-running');
   const resBox = $('ft-result');
   const T = () => window.PPTraining;
-  const st = { active: false, paused: false, elapsed: 0, last: 0, timer: 0, speed: 1, pW: 0, pT: 0, hrS: 0, hrT: 0, est: false, result: null, lastPhase: -1 };
+  const st = {
+    phase: 'idle', active: false, paused: false, elapsed: 0, distM: 0, last: 0, timer: 0, loadTimer: 0, loadStartAt: 0,
+    speed: 1, pW: 0, pT: 0, hrS: 0, hrT: 0, est: false, result: null, lastPhase: -1,
+    prevScreen: 1, prevMode: null, rpeMode: true
+  };
 
+  function syncCamButtons() {
+    const cam = window.ppMap3d?.getCamMode?.() || window.ppMap3d?.getState?.().camMode || '3rd';
+    if ($('ft-cam-3rd')) $('ft-cam-3rd').classList.toggle('active', cam === '3rd');
+    if ($('ft-cam-1st')) $('ft-cam-1st').classList.toggle('active', cam === '1st');
+    if ($('ft-cam-live')) $('ft-cam-live').textContent = cam === '1st' ? '1ª pessoa' : '3ª pessoa';
+  }
+  function setFtpCam(mode) {
+    if (window.ppMap3d?.setCamMode) window.ppMap3d.setCamMode(mode);
+    syncCamButtons();
+  }
+  function syncRpeUI() {
+    if ($('ft-rpe-toggle')) $('ft-rpe-toggle').checked = !!st.rpeMode;
+    const gl = $('ft-guide-live');
+    if (gl) {
+      gl.textContent = st.rpeMode ? 'RPE' : '% FTP';
+      gl.classList.toggle('active', !!st.rpeMode);
+      gl.title = st.rpeMode ? 'Trocar para alvo por % FTP' : 'Trocar para guia por esforço (RPE)';
+    }
+  }
+  function setModalStateClass(mode) {
+    modal.classList.remove('is-loading', 'is-ready', 'is-result');
+    if (mode === 'loading') modal.classList.add('is-loading');
+    else if (mode === 'ready') modal.classList.add('is-ready');
+    else if (mode === 'result') modal.classList.add('is-result');
+  }
   function clock(sec) {
     const s = Math.max(0, Math.ceil(sec));
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -3635,23 +3875,28 @@ $('isave').onclick = async () => {
     return acc;
   }
   function simulateReadings(profile, phase, phaseElapsed, elapsed) {
-    if ($('drop')?.checked) return { watts: 0, hr: 0, estimated: true };
+    if ($('drop')?.checked) return { watts: 0, hr: 0, speedKmh: 0, cadenceRpm: 0, estimated: true };
     const ftp = profile.ftpWatts || 250;
     const lthr = profile.lthrBpm || 170;
-    let ratio = 0.5, hrRatio = 0.78;
-    if (phase.id === 'warmup') { ratio = 0.55; hrRatio = 0.78; }
+    let ratio = 0.5, hrRatio = 0.78, cad = 84;
+    if (phase.id === 'warmup') { ratio = 0.55; hrRatio = 0.78; cad = 85; }
     else if (phase.id === 'activation') {
       const strong = Math.floor(phaseElapsed / 60) % 2 === 0;
       ratio = strong ? 0.95 : 0.50;
       hrRatio = strong ? 0.92 : 0.83;
-    } else if (phase.id === 'blowout') { ratio = 1.02; hrRatio = 0.98; }
-    else if (phase.id === 'recovery') { ratio = 0.52; hrRatio = 0.82; }
-    else if (phase.id === 'main') { ratio = 1.065; hrRatio = 0.97 + 0.03 * Math.min(1, phaseElapsed / 1200); }
-    else if (phase.id === 'cooldown') { ratio = 0.5; hrRatio = 0.78; }
+      cad = strong ? 98 : 80;
+    } else if (phase.id === 'blowout') { ratio = 1.02; hrRatio = 0.98; cad = 96; }
+    else if (phase.id === 'recovery') { ratio = 0.52; hrRatio = 0.82; cad = 82; }
+    else if (phase.id === 'main') { ratio = 1.065; hrRatio = 0.97 + 0.03 * Math.min(1, phaseElapsed / 1200); cad = 92; }
+    else if (phase.id === 'cooldown') { ratio = 0.5; hrRatio = 0.78; cad = 78; }
     const wave = 0.985 + 0.02 * Math.sin(elapsed * 0.07);
+    const watts = Math.max(0, Math.round(ftp * ratio * wave));
+    const speedKmh = Math.min(48, Math.max(14, 15 + Math.pow(Math.max(1, watts), 0.42) * 2.25));
     return {
-      watts: Math.max(0, Math.round(ftp * ratio * wave)),
+      watts,
       hr: Math.max(0, Math.round(lthr * hrRatio + 2 * Math.sin(elapsed * 0.05))),
+      speedKmh,
+      cadenceRpm: cad,
       estimated: true
     };
   }
@@ -3660,16 +3905,18 @@ $('isave').onclick = async () => {
     if (demo) return simulateReadings(profile, info.phase, info.phaseElapsed, st.elapsed);
     const b = val.bike;
     let watts = 0, estimated = false;
+    const speedKmh = b.at > 0 && now - b.at < 5000 ? Math.max(0, Number(b.v) || 0) : 0;
+    const cadenceRpm = b.at > 0 && now - b.at < 5000 ? Math.max(0, Number(b.c) || 0) : 0;
     if (b.wAt > 0 && now - b.wAt < 5000 && Number.isFinite(b.w)) {
       watts = Math.max(0, b.w);
     } else if (b.at > 0 && now - b.at < 5000) {
       watts = T()?.estimateBikePower ? T().estimateBikePower({
-        speedKmh: b.v, grade: 0, cadenceRpm: b.c, weightKg: profile.weightKg, dt: 1
+        speedKmh, grade: 0, cadenceRpm, weightKg: profile.weightKg, dt: 1
       }) : 0;
       estimated = watts > 0;
     }
     const hr = Math.max(0, Number(val.hr) || 0);
-    return { watts, hr, estimated };
+    return { watts, hr, speedKmh, cadenceRpm, estimated };
   }
   function activationInfo(info) {
     const cycle = Math.floor(info.phaseElapsed / 60);
@@ -3678,22 +3925,103 @@ $('isave').onclick = async () => {
     const subRemaining = 60 - (info.phaseElapsed % 60);
     return { strong, tiro, subRemaining };
   }
-  function guideHtml(info, profile, readings) {
-    const ftp = profile.ftpWatts || 250;
-    const range = (lo, hi) => `<b>${Math.round(ftp * lo)}–${Math.round(ftp * hi)} W</b> (${Math.round(lo * 100)}–${Math.round(hi * 100)}% FTP)`;
+  // Blocos visuais proporcionais do protocolo (inclui os 3 tiros individuais de ativação)
+  const PROFILE_BLOCKS = [
+    { start: 0,    dur: 600,  h: 44, c: '#38bdf8', label: 'Aquecimento' },
+    { start: 600,  dur: 60,   h: 82, c: '#fb923c', label: 'Tiro 1/3' },
+    { start: 660,  dur: 60,   h: 36, c: '#38bdf8', label: 'Recup.' },
+    { start: 720,  dur: 60,   h: 82, c: '#fb923c', label: 'Tiro 2/3' },
+    { start: 780,  dur: 60,   h: 36, c: '#38bdf8', label: 'Recup.' },
+    { start: 840,  dur: 60,   h: 82, c: '#fb923c', label: 'Tiro 3/3' },
+    { start: 900,  dur: 60,   h: 36, c: '#38bdf8', label: 'Recup.' },
+    { start: 960,  dur: 300,  h: 92, c: '#f87171', label: '5 min forte' },
+    { start: 1260, dur: 300,  h: 36, c: '#38bdf8', label: 'Recup. 5m' },
+    { start: 1560, dur: 1200, h: 98, c: '#c6f02b', label: '20 min FTP' },
+    { start: 2760, dur: 300,  h: 30, c: '#94a3b8', label: 'Volta à calma' }
+  ];
+  const TOTAL_SEC = 3060;
+  let liveBlockEls = [];
+  function buildProfileBars(container, withPlayhead) {
+    if (!container) return [];
+    const ph = withPlayhead ? container.querySelector('#ft-playhead') : null;
+    container.innerHTML = '';
+    const els = PROFILE_BLOCKS.map(b => {
+      const d = document.createElement('div');
+      d.className = 'ft-blk';
+      d.style.flex = String(b.dur);
+      d.style.setProperty('--h', b.h + '%');
+      d.style.setProperty('--c', b.c);
+      d.title = b.label;
+      const fill = document.createElement('div');
+      fill.className = 'ft-blk-fill';
+      d.appendChild(fill);
+      container.appendChild(d);
+      return { el: d, fill, block: b };
+    });
+    if (ph) container.appendChild(ph);
+    return els;
+  }
+  buildProfileBars($('ft-preview-profile'), false);
+  liveBlockEls = buildProfileBars($('ft-live-profile'), true);
+
+  function phaseAccent(info) {
     const id = info.phase.id;
-    if (id === 'warmup') return `Pedale leve e progressivo, ${range(0.5, 0.6)}. Prepare as pernas sem acumular fadiga.`;
+    if (id === 'warmup') return '#38bdf8';
+    if (id === 'activation') return activationInfo(info).strong ? '#fb923c' : '#38bdf8';
+    if (id === 'blowout') return '#f87171';
+    if (id === 'recovery') return '#38bdf8';
+    if (id === 'main') return '#c6f02b';
+    return '#94a3b8';
+  }
+  function updateLiveTimeline(elapsed) {
+    const total = T()?.FTP_TEST_TOTAL_SEC || TOTAL_SEC;
+    const ph = $('ft-playhead');
+    if (ph) ph.style.left = Math.min(100, (elapsed / total) * 100).toFixed(2) + '%';
+    for (let i = 0; i < liveBlockEls.length; i++) {
+      const item = liveBlockEls[i];
+      const { start, dur } = item.block;
+      const end = start + dur;
+      if (elapsed >= end) {
+        item.el.classList.add('is-done');
+        item.el.classList.remove('is-active');
+        item.fill.style.width = '100%';
+      } else if (elapsed >= start) {
+        item.el.classList.add('is-active');
+        item.el.classList.remove('is-done');
+        item.fill.style.width = (((elapsed - start) / dur) * 100).toFixed(1) + '%';
+      } else {
+        item.el.classList.remove('is-active', 'is-done');
+        item.fill.style.width = '0%';
+      }
+    }
+  }
+  function targetSpec(info, profile) {
+    const ftp = profile.ftpWatts || 250;
+    const hasCustomFtp = !!profile.ftpUpdatedAt;
+    const w = (lo, hi) => `${Math.round(ftp * lo)}–${Math.round(ftp * hi)} W`;
+    const id = info.phase.id;
+    if (id === 'warmup') return { rpe: 'RPE 3–4/10', lo: 0.5, hi: 0.6, txt: 'Respiração calma — dá para conversar frases completas.' };
     if (id === 'activation') {
       const a = activationInfo(info);
       return a.strong
-        ? `<b>Tiro ${a.tiro}/3 · FORTE</b> por mais ${Math.ceil(a.subRemaining)} s — alvo ${range(0.9, 1.0)}. Gire firme sem sair do controle.`
-        : `<b>Tiro ${a.tiro}/3 · recuperação</b> por mais ${Math.ceil(a.subRemaining)} s — pedale leve, ${range(0.45, 0.55)}.`;
+        ? { rpe: 'RPE 8–9/10', lo: 0.9, hi: 1.0, txt: `Tiro ${a.tiro}/3 forte (${Math.ceil(a.subRemaining)} s): só palavras soltas.` }
+        : { rpe: 'RPE 2–3/10', lo: 0.45, hi: 0.55, txt: `Recuperação (${Math.ceil(a.subRemaining)} s): gire solto.` };
     }
-    if (id === 'blowout') return `Esforço forte de 5 min: ${range(0.98, 1.06)}. Serve para esvaziar a reserva anaeróbica.`;
-    if (id === 'recovery') return `Recuperação de 5 min: pedale solto, ${range(0.48, 0.58)}, respirando fundo para o bloco principal.`;
-    if (id === 'main') return `Bloco principal de 20 min: ritmo máximo sustentável e constante, ${range(0.98, 1.06)}. A potência média dos 20 min vira o FTP (×95%) e a FC dos últimos 15 min define o LTHR.`;
-    if (id === 'cooldown') return `Volta à calma: pedale leve, ${range(0.45, 0.55)}, até encerrar.`;
-    return '';
+    if (id === 'blowout') return { rpe: 'RPE 8,5–9/10', lo: 0.98, hi: 1.06, txt: 'Ritmo bem forte para esvaziar a reserva anaeróbica.' };
+    if (id === 'recovery') return { rpe: 'RPE 2–3/10', lo: 0.48, hi: 0.58, txt: 'Solte as pernas e recupere totalmente o fôlego.' };
+    if (id === 'main') return { rpe: 'RPE 8–9/10', lo: 0.98, hi: 1.06, txt: 'Maior ritmo constante que você sustenta pelos 20 min inteiros.' };
+    return { rpe: 'RPE 2/10', lo: 0.45, hi: 0.55, txt: 'Pedale muito leve para baixar a frequência cardíaca.' };
+  }
+  function guideHtml(info, profile) {
+    const ftp = profile.ftpWatts || 250;
+    const hasCustomFtp = !!profile.ftpUpdatedAt;
+    const spec = targetSpec(info, profile);
+    const wTxt = `${Math.round(ftp * spec.lo)}–${Math.round(ftp * spec.hi)} W`;
+    if (st.rpeMode) {
+      const ref = hasCustomFtp ? `ref. ${wTxt}` : `ex. se ${ftp} W: ${wTxt}`;
+      return `${spec.txt} <span style="opacity:.68">(${ref})</span>`;
+    }
+    return `Alvo <b>${wTxt}</b> (${Math.round(spec.lo * 100)}–${Math.round(spec.hi * 100)}% FTP) · ${spec.txt}`;
   }
   function render() {
     const Lib = T();
@@ -3701,22 +4029,49 @@ $('isave').onclick = async () => {
     const info = Lib.ftpTestPhaseAt(st.elapsed);
     const profile = getAthleteProfile();
     const readings = currentReadings(Date.now(), info, profile);
-    const active = document.activeElement;
+    const accent = phaseAccent(info);
+    modal.style.setProperty('--ft-accent', accent);
     if ($('ft-phase-time')) $('ft-phase-time').textContent = clock(info.done ? 0 : info.phaseRemaining);
+    if ($('ft-total-rem')) $('ft-total-rem').textContent = clock(info.done ? 0 : info.totalRemaining);
     let label = info.phase.label;
     if (info.phase.id === 'activation') {
       const a = activationInfo(info);
-      label = `Ativação · tiro ${a.tiro}/3 — ${a.strong ? 'forte' : 'recuperação'} (${clock(a.subRemaining)})`;
+      label = `Ativação · Tiro ${a.tiro}/3 ${a.strong ? 'Forte' : 'Recup.'}`;
       if (info.phaseRemaining <= 0.5) label = info.phase.label;
     }
     if ($('ft-phase-label')) $('ft-phase-label').textContent = label;
-    if ($('ft-total-progress')) $('ft-total-progress').style.width = Math.min(100, (st.elapsed / Lib.FTP_TEST_TOTAL_SEC) * 100).toFixed(1) + '%';
-    if ($('ft-power')) $('ft-power').textContent = readings.watts > 0 || info.phase.id === 'main' ? Math.round(readings.watts) + ' W' : '--';
-    if ($('ft-hr')) $('ft-hr').textContent = readings.hr > 0 ? Math.round(readings.hr) + ' bpm' : '--';
+    const spec = targetSpec(info, profile);
+    const ftp = profile.ftpWatts || 250;
+    if ($('ft-target-pill')) {
+      $('ft-target-pill').textContent = st.rpeMode
+        ? spec.rpe
+        : `${Math.round(ftp * spec.lo)}–${Math.round(ftp * spec.hi)} W`;
+    }
+    updateLiveTimeline(st.elapsed);
+    const hasW = readings.watts > 0 || info.phase.id === 'main';
+    if ($('ft-power')) $('ft-power').textContent = hasW ? Math.round(readings.watts) : '--';
+    const pSub = $('ft-power-sub');
+    if (pSub) {
+      const z = hasW && Lib.classifyPowerZone ? Lib.classifyPowerZone(readings.watts, ftp) : null;
+      pSub.textContent = z ? `${z.code} · ${z.name}` : (readings.estimated ? 'Potência est.' : 'Potência atual');
+    }
+    if ($('ft-hr')) $('ft-hr').textContent = readings.hr > 0 ? Math.round(readings.hr) : '--';
     if ($('ft-avg20')) $('ft-avg20').textContent = st.pT > 0 ? Math.round(st.pW / st.pT) + ' W' : '--';
     if ($('ft-avg15hr')) $('ft-avg15hr').textContent = st.hrT > 0 ? Math.round(st.hrS / st.hrT) + ' bpm' : '--';
     const guide = $('ft-guide');
-    if (guide) guide.innerHTML = guideHtml(info, profile, readings);
+    if (guide) guide.innerHTML = guideHtml(info, profile);
+    publishLiveTelemetry({
+      speedKmh: st.paused ? 0 : (readings.speedKmh || 0),
+      cadenceRpm: st.paused ? 0 : (readings.cadenceRpm || 0),
+      watts: readings.watts || 0,
+      hr: readings.hr || 0,
+      distM: st.distM,
+      isBike: true,
+      paused: st.paused,
+      counting: false,
+      demoMult: Math.min(8, Math.max(1, st.speed)),
+      sessionTime: st.elapsed
+    });
     if (info.index !== st.lastPhase) {
       const prev = st.lastPhase;
       st.lastPhase = info.index;
@@ -3736,30 +4091,29 @@ $('isave').onclick = async () => {
     });
     st.result = res;
     st.active = false;
+    st.phase = 'result';
+    setModalStateClass('result');
+    if (setupBox) setupBox.hidden = true;
     if (runBox) runBox.hidden = true;
     if (resBox) resBox.hidden = false;
+    publishLiveTelemetry({ speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0, distM: st.distM, isBike: true, paused: true, counting: false, sessionTime: st.elapsed });
+    const cur = getAthleteProfile();
     if ($('ft-res-ftp')) $('ft-res-ftp').textContent = res.ftpWatts > 0 ? `${res.ftpWatts} W` : '--';
     if ($('ft-res-lthr')) $('ft-res-lthr').textContent = res.lthrBpm > 0 ? `${res.lthrBpm} bpm` : '--';
-    const cur = getAthleteProfile();
-    const compare = $('ft-res-compare');
-    if (compare) {
-      const parts = [];
-      if (res.ftpWatts > 0) {
-        const d = res.ftpWatts - cur.ftpWatts;
-        parts.push(`FTP: <b>${cur.ftpWatts} W → ${res.ftpWatts} W</b> (${d >= 0 ? '+' : ''}${d} W)`);
-      }
-      if (res.lthrBpm > 0) {
-        const d = res.lthrBpm - cur.lthrBpm;
-        parts.push(`LTHR: <b>${cur.lthrBpm} bpm → ${res.lthrBpm} bpm</b> (${d >= 0 ? '+' : ''}${d} bpm)`);
-      }
-      compare.innerHTML = parts.length ? parts.join(' · ') : 'Nenhum valor novo calculado para comparar com o perfil atual.';
+    if ($('ft-res-ftp-delta')) {
+      const d = res.ftpWatts - cur.ftpWatts;
+      $('ft-res-ftp-delta').textContent = res.ftpWatts > 0 ? `Antes: ${cur.ftpWatts} W (${d >= 0 ? '+' : ''}${d} W)` : 'Sem dados suficientes';
+    }
+    if ($('ft-res-lthr-delta')) {
+      const d = res.lthrBpm - cur.lthrBpm;
+      $('ft-res-lthr-delta').textContent = res.lthrBpm > 0 ? `Antes: ${cur.lthrBpm} bpm (${d >= 0 ? '+' : ''}${d} bpm)` : 'Sem dados suficientes';
     }
     const notes = [];
-    if (res.ftpWatts > 0) notes.push(`FTP = 95% de ${res.avg20mW} W (média dos 20 min) = ${res.ftpWatts} W.`);
+    if (res.ftpWatts > 0) notes.push(`FTP calculado como 95% de ${res.avg20mW} W (média dos 20 min).`);
     else notes.push('Sem dados de potência suficientes no bloco principal para calcular o FTP.');
-    if (res.lthrBpm > 0) notes.push(`LTHR = FC média dos últimos 15 min = ${res.lthrBpm} bpm.`);
-    else notes.push('Sem dados de frequência cardíaca nos últimos 15 min do bloco principal para calcular o LTHR.');
-    if (res.estimatedPower) notes.push('Atenção: potência estimada sem sensor (modo de testes ou estimativa por velocidade e cadência).');
+    if (res.lthrBpm > 0) notes.push(`LTHR obtido pela FC média dos últimos 15 min.`);
+    else notes.push('Sem dados de FC nos últimos 15 min do bloco principal para calcular o LTHR.');
+    if (res.estimatedPower) notes.push('Atenção: potência estimada sem sensor dedicado.');
     if ($('ft-res-note')) $('ft-res-note').textContent = notes.join(' ');
     const applyBtn = $('ft-apply');
     if (applyBtn) applyBtn.disabled = !(res.ftpWatts > 0 || res.lthrBpm > 0);
@@ -3790,44 +4144,161 @@ $('isave').onclick = async () => {
           st.hrT += step;
         }
       }
+      st.distM += ((readings.speedKmh || 0) / 3.6) * step * (Math.min(8, st.speed) / Math.max(1, st.speed));
       st.elapsed = Math.min(Lib.FTP_TEST_TOTAL_SEC, st.elapsed + step);
       remaining -= step;
       if (st.elapsed >= Lib.FTP_TEST_TOTAL_SEC) { finishTest(); return; }
     }
     render();
   }
+  function startRunning() {
+    if (st.phase !== 'ready' && !(st.phase === 'loading' && st.allowStartAnyway)) return;
+    clearInterval(st.loadTimer);
+    st.loadTimer = 0;
+    st.phase = 'running';
+    st.active = true;
+    st.paused = false;
+    st.elapsed = 0;
+    st.distM = 0;
+    st.pW = 0; st.pT = 0; st.hrS = 0; st.hrT = 0;
+    st.est = false; st.result = null; st.lastPhase = -1;
+    st.last = performance.now();
+    st.speed = Number($('ft-speed')?.value) || 1;
+    if ($('ft-speed-wrap')) $('ft-speed-wrap').style.display = $('demo')?.checked ? '' : 'none';
+    if ($('ft-pause')) $('ft-pause').textContent = 'Pausar';
+    if (setupBox) setupBox.hidden = true;
+    if (runBox) runBox.hidden = false;
+    if (resBox) resBox.hidden = true;
+    setModalStateClass('running');
+    syncCamButtons();
+    syncRpeUI();
+    render();
+    clearInterval(st.timer);
+    st.timer = setInterval(tick, 100);
+  }
+  function markMapReady() {
+    if (st.phase !== 'loading') return;
+    clearInterval(st.loadTimer);
+    st.loadTimer = 0;
+    st.allowStartAnyway = false;
+    st.phase = 'ready';
+    setModalStateClass('ready');
+    if ($('ft-force-btn')) $('ft-force-btn').hidden = true;
+    const btn = $('ft-begin-btn');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Iniciar teste';
+    }
+    syncCamButtons();
+  }
+  function pollMapReady() {
+    if (st.phase !== 'loading') {
+      clearInterval(st.loadTimer);
+      st.loadTimer = 0;
+      return;
+    }
+    const ms = window.ppMap3d?.getState?.();
+    if (ms?.active) {
+      markMapReady();
+      return;
+    }
+    const elapsedWait = (performance.now() - st.loadStartAt) / 1000;
+    if ($('ft-load-txt')) {
+      if (elapsedWait > 18) {
+        st.allowStartAnyway = true;
+        $('ft-load-txt').textContent = 'O carregamento está demorando um pouco. Continue aguardando ou inicie mesmo assim.';
+        if ($('ft-force-btn')) $('ft-force-btn').hidden = false;
+      } else {
+        $('ft-load-txt').textContent = 'Carregando cenário e ciclista antes de liberar a largada.';
+      }
+    }
+  }
   function openModal() {
-    if (st.active) return;
+    if (st.phase !== 'idle') return;
     if (on && racePhase !== 'idle') {
       if ($('ftp-profile-status')) $('ftp-profile-status').textContent = 'Finalize ou pare a prova antes de iniciar o teste de FTP.';
       return;
     }
     const Lib = T();
     if (!Lib) return;
-    st.active = true; st.paused = false; st.elapsed = 0; st.pW = 0; st.pT = 0; st.hrS = 0; st.hrT = 0;
-    st.est = false; st.result = null; st.lastPhase = -1;
-    st.last = performance.now();
-    st.speed = Number($('ft-speed')?.value) || 1;
-    if ($('ft-speed-wrap')) $('ft-speed-wrap').style.display = $('demo')?.checked ? '' : 'none';
-    if ($('ft-pause')) $('ft-pause').textContent = 'Pausar';
+    const profile = getAthleteProfile();
+    st.phase = 'loading';
+    st.active = false;
+    st.allowStartAnyway = false;
+    st.paused = false;
+    st.elapsed = 0;
+    st.distM = 0;
+    st.result = null;
+    st.rpeMode = !profile.ftpUpdatedAt;
+    st.prevScreen = Number(document.body.dataset.screen) || 1;
+    st.prevMode = window.ppMap3d?.getMode?.() || null;
+    st.loadStartAt = performance.now();
+    document.body.classList.add('ftp-active');
+    if (window.ppMap3d?.setRivalsHidden) window.ppMap3d.setRivalsHidden(true);
+    if (window.ppMap3d?.getMode && window.ppMap3d.getMode() !== 'road3d') {
+      window.ppMap3d.setMode('road3d');
+    }
+    go(3);
+    publishLiveTelemetry({ speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0, distM: 0, isBike: true, paused: true, counting: false, sessionTime: 0 });
     modal.hidden = false;
-    if (runBox) runBox.hidden = false;
+    if (setupBox) setupBox.hidden = false;
+    if (runBox) runBox.hidden = true;
     if (resBox) resBox.hidden = true;
+    if ($('ft-force-btn')) $('ft-force-btn').hidden = true;
+    if ($('ft-load-txt')) $('ft-load-txt').textContent = 'Carregando cenário e ciclista antes de liberar a largada.';
+    const btn = $('ft-begin-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Iniciar teste'; }
+    setModalStateClass('loading');
+    syncCamButtons();
+    syncRpeUI();
     if ($('ftp-profile-status')) $('ftp-profile-status').textContent = '';
-    render();
-    clearInterval(st.timer);
-    st.timer = setInterval(tick, 100);
+    clearInterval(st.loadTimer);
+    st.loadTimer = setInterval(pollMapReady, 150);
+    setTimeout(pollMapReady, 50);
   }
   function closeModal() {
     clearInterval(st.timer);
+    clearInterval(st.loadTimer);
     st.timer = 0;
+    st.loadTimer = 0;
     st.active = false;
+    st.allowStartAnyway = false;
+    st.phase = 'idle';
     modal.hidden = true;
+    modal.classList.remove('is-loading', 'is-ready', 'is-result');
+    document.body.classList.remove('ftp-active');
+    if (window.ppMap3d?.setRivalsHidden) window.ppMap3d.setRivalsHidden(false);
+    publishLiveTelemetry({ speedKmh: 0, cadenceRpm: 0, watts: 0, hr: 0, distM: 0, paused: false, counting: false, sessionTime: 0 });
+    if (st.prevMode && st.prevMode !== 'road3d' && window.ppMap3d?.setMode) {
+      window.ppMap3d.setMode(st.prevMode);
+    }
+    st.prevMode = null;
+    go(st.prevScreen || 1);
   }
   if ($('ftp-test-btn')) $('ftp-test-btn').onclick = openModal;
+  if ($('ft-setup-close')) $('ft-setup-close').onclick = closeModal;
+  if ($('ft-load-cancel')) $('ft-load-cancel').onclick = closeModal;
   if ($('ft-close')) $('ft-close').onclick = closeModal;
+  if ($('ft-close-res')) $('ft-close-res').onclick = closeModal;
   if ($('ft-cancel')) $('ft-cancel').onclick = closeModal;
   if ($('ft-discard')) $('ft-discard').onclick = closeModal;
+  if ($('ft-begin-btn')) $('ft-begin-btn').onclick = startRunning;
+  if ($('ft-force-btn')) $('ft-force-btn').onclick = startRunning;
+  if ($('ft-cam-3rd')) $('ft-cam-3rd').onclick = () => setFtpCam('3rd');
+  if ($('ft-cam-1st')) $('ft-cam-1st').onclick = () => setFtpCam('1st');
+  if ($('ft-cam-live')) $('ft-cam-live').onclick = () => {
+    const cur = window.ppMap3d?.getCamMode?.() || window.ppMap3d?.getState?.().camMode || '3rd';
+    setFtpCam(cur === '1st' ? '3rd' : '1st');
+  };
+  if ($('ft-rpe-toggle')) $('ft-rpe-toggle').onchange = () => {
+    st.rpeMode = !!$('ft-rpe-toggle').checked;
+    syncRpeUI();
+  };
+  if ($('ft-guide-live')) $('ft-guide-live').onclick = () => {
+    st.rpeMode = !st.rpeMode;
+    syncRpeUI();
+    if (st.active) render();
+  };
   if ($('ft-pause')) $('ft-pause').onclick = () => {
     if (!st.active) return;
     st.paused = !st.paused;
@@ -3968,7 +4439,7 @@ if ('serviceWorker' in navigator) {
 (() => {
   const DEFAULTS = {
     run:  ['v', 'c', 'h', 'p', 'd', 't', 'k'],
-    bike: ['v', 'c', 'w', 'h', 'd', 't', 'k', 'j']
+    bike: ['v', 'c', 'w', 'h', 'd', 't', 'k']
   };
   const STORAGE_KEYS = {
     run:  'hudOrderRun',
@@ -3976,7 +4447,7 @@ if ('serviceWorker' in navigator) {
   };
   const HUD_LABELS = {
     run:  { v: 'Velocidade (km/h)', c: 'Cadência (spm)', h: 'Batimentos (bpm)', p: 'Pace (/km)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias ativas (kcal)' },
-    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias ativas (kcal)', j: 'Trabalho (kJ)' }
+    bike: { v: 'Velocidade (km/h)', c: 'Cadência (rpm)', w: 'Potência (watts)', h: 'Batimentos (bpm)', d: 'Distância (km)', t: 'Tempo', k: 'Calorias ativas (kcal)' }
   };
   const HUD_PREVIEW = {
     run: {
@@ -3995,8 +4466,7 @@ if ('serviceWorker' in navigator) {
       h: { val: '148',  unit: 'bpm',  cls: 'hot' },
       d: { val: '20.00',unit: 'km',   cls: 'acc' },
       t: { val: '37:00',unit: 'tempo',cls: 'acc' },
-      k: { val: '450',  unit: 'kcal', cls: '' },
-      j: { val: '450',  unit: 'kJ',   cls: '' }
+      k: { val: '450',  unit: 'kcal', cls: '' }
     }
   };
   const bottom = document.querySelector('.hud-bottom');
@@ -4380,7 +4850,7 @@ if ('serviceWorker' in navigator) {
   } catch {}
   syncOrder();
 })();
-/* Toggle para mostrar/ocultar botão Terminar etapa na prova */
+/* Toggle para mostrar/ocultar botão Terminar etapa e acompanhantes na prova (inicia oculto) */
 (() => {
   const nextBtn = document.getElementById('next');
   const tBtn = document.getElementById('toggle-next');
@@ -4389,14 +4859,13 @@ if ('serviceWorker' in navigator) {
     nextBtn.hidden = hide;
     tBtn.parentElement.classList.toggle('next-off', hide);
     tBtn.textContent = hide ? '+' : '×';
-    tBtn.title = hide ? 'Mostrar botão Terminar etapa' : 'Ocultar botão Terminar etapa';
+    tBtn.title = hide ? 'Mostrar controles da etapa' : 'Ocultar controles da etapa';
+    tBtn.setAttribute('aria-expanded', String(!hide));
   };
-  let hide = false;
-  try { hide = localStorage.hideNextBtn === '1'; } catch {}
+  let hide = true;
   apply(hide);
   tBtn.onclick = () => {
     hide = !hide;
-    try { localStorage.hideNextBtn = hide ? '1' : '0'; } catch {}
     apply(hide);
   };
 })();
@@ -4406,7 +4875,7 @@ if ('serviceWorker' in navigator) {
 <script src="world-textures.js?v=50"></script>
 <script src="world-biomes.js?v=50"></script>
 <script src="world-props.js?v=50"></script>
-<script src="world-streaming.js?v=50"></script>
+<script src="world-streaming.js?v=51"></script>
 <script src="world-cyclist.js?v=50"></script>
 <script src="world-avatar-look.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" crossorigin="anonymous"></script>
@@ -4415,27 +4884,26 @@ if ('serviceWorker' in navigator) {
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" crossorigin="anonymous"></script>
-<script src="map3d.js?v=50"></script>
+<script src="map3d.js?v=55"></script>
 <script>
-/* Seletor de reprodução do mapa 3D: Auto · Tempo Real 3D · Pré-renderizado (Vídeo) */
+/* Seletor de reprodução do mapa 3D: Auto · Tempo Real · Pré-carregar mapa inteiro (cache) */
 (() => {
   const sel = document.getElementById('s2-map-playback');
   const status = document.getElementById('s2-playback-status');
   const VALID = ['auto', 'realtime', 'prerendered'];
-  const labelOf = m => m === 'prerendered' ? 'Pré-renderizado (vídeo)' : m === 'realtime' ? 'Tempo real 3D' : 'Auto';
+  const labelOf = m => m === 'prerendered' ? 'Mapa em cache (100% qualidade)' : m === 'realtime' ? 'Sob demanda' : 'Auto';
   function updateStatus() {
     const mp = window.ppMap3d;
     const st = mp?.getState?.() || {};
     const mode = sel?.value || 'auto';
     if (!status) return;
     const active = st.activePlaybackMode || st.playbackMode || mp?.getActivePlaybackMode?.();
-    const eff = active === 'prerendered' ? 'Pré-renderizado (vídeo)' : active === 'realtime' ? 'Tempo real 3D' : '…';
+    const eff = active === 'prerendered' ? 'Mapa em cache (100% qualidade)' : active === 'realtime' ? 'Sob demanda' : '…';
     const dev = st.deviceModest ? 'aparelho modesto detectado' : (mode === 'auto' ? 'aparelho capaz' : 'seleção manual');
     let txt = mode === 'auto' ? `Auto → ${eff} · ${dev}` : `${labelOf(mode)} · ${dev}`;
-    if (st.prerenderActive) txt += ' · pré-render ativo';
-    else if (st.prerenderFailed) txt += ' · fallback tempo real';
-    else if (st.prerenderProgress != null && mode !== 'realtime' && active === 'prerendered' && !st.prerenderReady) {
-      txt += ` · preparando ${Math.round((st.prerenderProgress || 0) * 100)}%`;
+    if (st.prerenderActive) {
+      if (st.prerenderReady) txt += ` · ${st.cachedStations || 10}/${st.totalStations || 10} km em cache`;
+      else if (st.prerenderProgress != null) txt += ` · cacheando ${Math.round((st.prerenderProgress || 0) * 100)}%`;
     }
     status.textContent = txt;
   }
@@ -4461,21 +4929,55 @@ if ('serviceWorker' in navigator) {
 })();
 </script>
 <script>
-/* Mostrar/ocultar o painel do simulador durante a prova */
+/* Mostrar/ocultar o painel do simulador durante a prova (inicia oculto no modo de teste) */
 (() => {
   const sim = document.getElementById('sim'), btn = document.getElementById('toggle-sim');
   if (!sim || !btn) return;
-  let off = false;
-  try { off = localStorage.hideSim === '1'; } catch {}
+  let off = true;
+  let wasHidden = sim.hidden;
   const apply = () => {
+    if (wasHidden && !sim.hidden) off = true;
+    wasHidden = sim.hidden;
     document.body.classList.toggle('sim-off', off);
     btn.hidden = sim.hidden; // só existe no modo de testes
     btn.textContent = off ? 'Simulador +' : 'Simulador ×';
-    btn.setAttribute('aria-expanded', !off);
+    btn.setAttribute('aria-expanded', String(!off));
   };
-  btn.onclick = () => { off = !off; try { localStorage.hideSim = off ? '1' : '0'; } catch {} apply(); };
+  btn.onclick = () => { off = !off; apply(); };
   new MutationObserver(apply).observe(sim, { attributes: true, attributeFilter: ['hidden'] });
   apply();
+})();
+</script>
+<script>
+/* Minimizar/expandir o histórico na tela de preparar (inicia minimizado) */
+(() => {
+  const card = document.getElementById('hist-card');
+  const btn = document.getElementById('hist-toggle');
+  const body = document.getElementById('hist-body');
+  const lbl = document.getElementById('hist-toggle-label');
+  const countEl = document.getElementById('hist-count');
+  const histEl = document.getElementById('hist');
+  const foot = document.getElementById('hist-foot');
+  if (!card || !btn || !body) return;
+  let collapsed = true;
+  const apply = () => {
+    card.dataset.collapsed = String(collapsed);
+    body.hidden = collapsed;
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    if (lbl) lbl.textContent = collapsed ? 'Mostrar' : 'Ocultar';
+  };
+  const syncCount = () => {
+    const n = histEl ? histEl.children.length : 0;
+    if (countEl) {
+      countEl.textContent = String(n);
+      countEl.classList.toggle('has-items', n > 0);
+    }
+    if (foot) foot.hidden = n === 0;
+  };
+  btn.addEventListener('click', () => { collapsed = !collapsed; apply(); });
+  if (histEl) new MutationObserver(syncCount).observe(histEl, { childList: true });
+  apply();
+  syncCount();
 })();
 </script>
 </body>

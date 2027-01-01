@@ -96,12 +96,23 @@
   const RECONCILE_OPTS = { snap: 150, gain: 2.2, maxSpeed: 3 };
   const PLAYBACK_PREF_KEY = 'ppMapPlaybackMode';
   const PLAYBACK_CONFIG = {
-    captureFpsHigh: 15,
-    captureFpsLow: 12,
-    captureMaxWidthHigh: 1280,
-    captureMaxWidthLow: 640,
-    ringSize: 4
+    cacheStations: 10,     // cobre os 10 km inteiros (0, 1, 2, ..., 9 km)
+    loopLen: 10000
   };
+  const _pacePosVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  function formatRivalPace(speedMs, isBike) {
+    if (!Number.isFinite(speedMs) || speedMs < 0.3) return { val: '--', unit: isBike ? 'km/h' : '/km', label: '--' };
+    if (isBike) {
+      const val = (speedMs * 3.6).toFixed(1);
+      return { val, unit: 'km/h', label: `${val}km/h` };
+    }
+    const secPerKm = 1000 / speedMs;
+    let mm = Math.floor(secPerKm / 60);
+    let ss = Math.round(secPerKm % 60);
+    if (ss >= 60) { mm++; ss = 0; }
+    const val = `${mm}:${String(ss).padStart(2, '0')}`;
+    return { val, unit: '/km', label: `${val}/km` };
+  }
 
   let bgMode = (() => {
     const m = getLS('bgMode', 'road3d');
@@ -118,6 +129,8 @@
   })();
   let camMode = getLS('pp3d_cam', '3rd') === '1st' ? '1st' : '3rd';
   let showRivals = getLS('pp3d_rivals', '1') !== '0';
+  let forceHideRivals = false;
+  const rivalsActive = () => showRivals && !forceHideRivals;
   let showMinimap = getLS('pp3d_minimap', '1') !== '0';
   let minimapCollapsed = getLS('pp3d_minimap_collapsed', '0') === '1';
   let rankCollapsed = getLS('pp3d_rank_collapsed', '0') === '1';
@@ -184,8 +197,6 @@
         lane: RIVAL_LANES[i % RIVAL_LANES.length],
         baseMs,
         speedMs: baseMs,
-        freq: 0.10 + rng() * 0.14,
-        phase: rng() * Math.PI * 2,
         isBike: !!isBike,
         enabled: true
       });
@@ -493,36 +504,18 @@
     const resolved = refreshPlaybackDecision(state.isSoftwareGl);
     if (state.active && state.renderer) {
       if (resolved === 'prerendered') {
-        state.prerenderFailed = false;
         state.activePlaybackMode = 'prerendered';
         state.prerenderActive = true;
-        state.prerenderReady = false;
-        state.prerenderProgress = 0;
-        playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
-        if (ensurePlaybackOverlay()) {
-          syncPlaybackOverlaySize();
-          for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
-          playback.ring = [];
-          playback.seq = 0;
-          playback.playbackTime = 0;
-          playback.lastCaptureT = -1;
-          playback.lastInterval = playback.captureInterval;
-          playback.overlay.style.display = 'block';
+        if (!state.prerenderReady) {
+          precacheFullMapAsync();
         } else {
-          disablePrerenderPlayback('Overlay indisponível');
+          state.prerenderProgress = 1;
+          refreshPrerenderNow();
         }
       } else {
-        state.prerenderFailed = false;
         state.activePlaybackMode = 'realtime';
         state.prerenderActive = false;
-        state.prerenderReady = false;
-        state.prerenderProgress = 0;
-        if (playback.overlay) playback.overlay.style.display = 'none';
-        for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
-        playback.ring = [];
-        playback.seq = 0;
-        playback.playbackTime = 0;
-        playback.lastCaptureT = -1;
+        playback.forceDirty = true;
         renderFrame();
       }
     } else {
@@ -590,7 +583,7 @@
         setLS('pp3d_minimap_collapsed', minimapCollapsed ? '1' : '0');
         syncMinimapCollapseUI();
         if (!minimapCollapsed && state.active) {
-          drawMinimap(state.sDist, state.lastGrade || 0, { rivals: showRivals ? state.competitors : [] });
+          drawMinimap(state.sDist, state.lastGrade || 0, { rivals: rivalsActive() ? state.competitors : [] });
         }
       };
       syncMinimapCollapseUI();
@@ -761,7 +754,7 @@
     ctx.drawImage(ensureMinimapBase(W, H, B), 0, 0);
 
     // Pacers / Rivais (atletas reais no pelotão)
-    if (showRivals && Array.isArray(ghostState?.rivals)) {
+    if (rivalsActive() && Array.isArray(ghostState?.rivals)) {
       ghostState.rivals.forEach(rv => {
         if (!rv || !rv.enabled) return;
         const [rx, ry] = mmPointAt(rv.s, W, H, B);
@@ -802,7 +795,7 @@
   function drawRanking(sDist, competitors, force) {
     if (!rankEl || !rankListEl || !rankHeadEl) return;
     const inTrans = $('trans') && !$('trans').hidden;
-    const visible = showRivals && Array.isArray(competitors) && competitors.length > 0 && bgMode === 'road3d' && !$('s3')?.hidden && !inTrans;
+    const visible = rivalsActive() && Array.isArray(competitors) && competitors.length > 0 && bgMode === 'road3d' && !$('s3')?.hidden && !inTrans;
     rankEl.hidden = !visible;
     if (!visible) return;
 
@@ -1105,9 +1098,10 @@
     resolvedPlaybackMode: 'realtime',
     prerenderActive: false,
     prerenderReady: false,
-    prerenderFailed: false,
     prerenderProgress: 0,
-    prerenderLowRes: false,
+    cachedStations: 0,
+    totalStations: PLAYBACK_CONFIG.cacheStations,
+    useComposer: false,
     deviceInfo: null,
     lastKmCrossed: 0,
     lastBiomeId: 'park',
@@ -1121,6 +1115,8 @@
     pitchCur: 0,
     camOffsetCur: null,
     resizeHandler: null,
+    visHandler: null,
+    tabHidden: false,
     loadToken: 0,
     sessionTime: 0,
     sessionStartDist: 0,
@@ -1182,7 +1178,7 @@
 
   function renderFrame() {
     if (!state.renderer || !state.scene || !state.camera) return;
-    if (state.composer) {
+    if (state.useComposer && state.composer) {
       if (state.tonePass && state.tonePass.uniforms?.uExposure) {
         const exp = state.renderer.toneMappingExposure || 1.04;
         state.tonePass.uniforms.uExposure.value = Math.min(1.10, Math.max(1.04, exp));
@@ -1193,19 +1189,11 @@
     }
   }
 
-  /* ---------- Reprodução pré-renderizada (vídeo leve sincronizado ao percurso) ---------- */
+  /* ---------- Pré-carregamento e cache integral do mapa de 10 km (qualidade 100% preservada) ---------- */
   const playback = {
-    overlay: null,
-    ctx: null,
-    ring: [],
-    seq: 0,
-    captureW: 0,
-    captureH: 0,
-    captureInterval: 1 / 15,
-    lastInterval: 1 / 15,
-    playbackTime: 0,
-    lastCaptureT: -1,
-    captureCount: 0
+    forceDirty: true,
+    pausedRendered: false,
+    caching: false
   };
 
   function buildDeviceInfo(softwareGl) {
@@ -1222,231 +1210,137 @@
   function refreshPlaybackDecision(softwareGl) {
     const info = buildDeviceInfo(softwareGl !== undefined ? softwareGl : state.isSoftwareGl);
     state.deviceInfo = info;
-    state.prerenderLowRes = ppDetectModestDevice(info);
-    playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
     const resolved = ppResolvePlaybackMode(playbackPref, info);
     state.resolvedPlaybackMode = resolved;
     if (!state.active) state.activePlaybackMode = resolved;
     return resolved;
   }
 
-  function ensurePlaybackOverlay() {
-    if (playback.overlay && playback.overlay.parentNode) return playback.overlay;
-    const host = $('bg-road3d');
-    if (!host) return null;
-    const cvs = document.createElement('canvas');
-    cvs.id = 'r3d-playback';
-    cvs.setAttribute('aria-hidden', 'true');
-    cvs.style.position = 'absolute';
-    cvs.style.inset = '0';
-    cvs.style.width = '100%';
-    cvs.style.height = '100%';
-    cvs.style.pointerEvents = 'none';
-    cvs.style.display = 'none';
-    host.appendChild(cvs);
-    const ctx = cvs.getContext('2d');
-    if (!ctx) {
-      try { cvs.remove(); } catch {}
+  function ensureComposer() {
+    if (state.composer || state.isSoftwareGl || !state.renderer || !state.scene || !state.camera) return state.composer;
+    const canBloom = RENDER_ART_CONFIG.bloomEnabled &&
+      typeof THREE.EffectComposer === 'function' &&
+      typeof THREE.RenderPass === 'function' &&
+      typeof THREE.UnrealBloomPass === 'function' &&
+      typeof THREE.ShaderPass === 'function';
+    if (!canBloom) return null;
+    try {
+      const host = $('bg-road3d');
+      const w = host ? (host.clientWidth || window.innerWidth) : window.innerWidth;
+      const h = Math.max(1, host ? (host.clientHeight || window.innerHeight) : window.innerHeight);
+      const pr = state.renderer.getPixelRatio ? state.renderer.getPixelRatio() : 1;
+      const isWebGL2 = state.renderer.capabilities && state.renderer.capabilities.isWebGL2;
+      const rt = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(w * pr)),
+        Math.max(1, Math.floor(h * pr)),
+        {
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          format: THREE.RGBAFormat,
+          type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType
+        }
+      );
+      const composer = new THREE.EffectComposer(state.renderer, rt);
+      if (composer.setPixelRatio) composer.setPixelRatio(pr);
+      composer.setSize(w, h);
+      composer.addPass(new THREE.RenderPass(state.scene, state.camera));
+      const bloomPass = new THREE.UnrealBloomPass(
+        new THREE.Vector2(w, h),
+        RENDER_ART_CONFIG.bloomStrength,
+        RENDER_ART_CONFIG.bloomRadius,
+        RENDER_ART_CONFIG.bloomThreshold
+      );
+      composer.addPass(bloomPass);
+      const tonePass = new THREE.ShaderPass(PP_ACES_OUTPUT_SHADER);
+      tonePass.renderToScreen = true;
+      composer.addPass(tonePass);
+      state.composer = composer;
+      state.bloomPass = bloomPass;
+      state.tonePass = tonePass;
+      return composer;
+    } catch (ppErr) {
+      console.warn('Pós-processamento indisponível, usando passe direto:', ppErr);
       return null;
     }
-    playback.overlay = cvs;
-    playback.ctx = ctx;
-    return cvs;
   }
 
-  function syncPlaybackOverlaySize() {
-    const ov = playback.overlay;
-    if (!ov) return;
-    const host = $('bg-road3d');
-    if (!host) return;
-    const w = Math.max(1, host.clientWidth || window.innerWidth || 1);
-    const h = Math.max(1, host.clientHeight || window.innerHeight || 1);
-    const pr = state.renderer
-      ? Math.max(1, state.renderer.getPixelRatio ? state.renderer.getPixelRatio() : 1)
-      : Math.min(2, window.devicePixelRatio || 1);
-    const ow = Math.max(1, Math.round(w * pr));
-    const oh = Math.max(1, Math.round(h * pr));
-    if (ov.width !== ow || ov.height !== oh) {
-      ov.width = ow;
-      ov.height = oh;
-    }
-    const maxW = state.prerenderLowRes ? PLAYBACK_CONFIG.captureMaxWidthLow : PLAYBACK_CONFIG.captureMaxWidthHigh;
-    const cw = Math.max(1, Math.min(ow, maxW));
-    const ch = Math.max(1, Math.round(cw * (oh / ow)));
-    if (playback.captureW !== cw || playback.captureH !== ch) {
-      playback.captureW = cw;
-      playback.captureH = ch;
-      for (let i = 0; i < playback.ring.length; i++) {
-        const f = playback.ring[i];
-        if (f.canvas) { f.canvas.width = cw; f.canvas.height = ch; }
-        f.valid = false;
-      }
-      playback.lastCaptureT = -1;
-    }
-  }
-
-  function capturePlaybackFrame() {
-    const src = state.renderer && state.renderer.domElement;
-    if (!src || !src.width || !src.height) throw new Error('Canvas WebGL indisponível');
-    if (!(playback.captureW > 0 && playback.captureH > 0)) syncPlaybackOverlaySize();
-    const w = playback.captureW, h = playback.captureH;
-    if (!(w > 0 && h > 0)) throw new Error('Buffer de reprodução sem dimensões');
-    let slot = null;
-    if (playback.ring.length < PLAYBACK_CONFIG.ringSize) {
-      const cvs = document.createElement('canvas');
-      cvs.width = w;
-      cvs.height = h;
-      const ctx = cvs.getContext('2d');
-      if (!ctx) throw new Error('Contexto 2D indisponível');
-      slot = { canvas: cvs, ctx, t: -1, sDist: 0, valid: false };
-      playback.ring.push(slot);
-    } else {
-      slot = playback.ring[playback.seq % PLAYBACK_CONFIG.ringSize];
-    }
-    playback.seq++;
-    if (slot.canvas.width !== w) slot.canvas.width = w;
-    if (slot.canvas.height !== h) slot.canvas.height = h;
-    slot.ctx.globalAlpha = 1;
-    slot.ctx.globalCompositeOperation = 'source-over';
-    slot.ctx.imageSmoothingEnabled = true;
-    slot.ctx.drawImage(src, 0, 0, w, h);
-    slot.t = playback.playbackTime;
-    slot.sDist = state.sDist;
-    slot.valid = true;
-    playback.captureCount++;
-    state.prerenderReady = true;
-    state.prerenderProgress = 1;
-  }
-
-  function drawPlaybackFrame() {
-    const ov = playback.overlay, ctx = playback.ctx;
-    if (!ov || !ctx) return;
-    const frames = playback.ring;
-    let oldest = null, latest = null, prev = null, next = null;
-    const delay = Math.max(playback.captureInterval, Math.min(0.2, playback.lastInterval || playback.captureInterval));
-    const tNow = state.pausedNow ? 1e12 : (playback.playbackTime - delay);
-    for (let i = 0; i < frames.length; i++) {
-      const f = frames[i];
-      if (!f || !f.valid) continue;
-      if (!oldest || f.t < oldest.t) oldest = f;
-      if (!latest || f.t > latest.t) latest = f;
-      if (f.t <= tNow) { if (!prev || f.t > prev.t) prev = f; }
-      else { if (!next || f.t < next.t) next = f; }
-    }
-    if (!oldest || !latest) return;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = true;
-    if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
-    if (tNow <= oldest.t) {
-      ctx.clearRect(0, 0, ov.width, ov.height);
-      ctx.drawImage(oldest.canvas, 0, 0, ov.width, ov.height);
-    } else if (tNow >= latest.t) {
-      ctx.clearRect(0, 0, ov.width, ov.height);
-      ctx.drawImage(latest.canvas, 0, 0, ov.width, ov.height);
-    } else if (prev && next) {
-      const span = next.t - prev.t;
-      const alpha = span > 1e-5 ? Math.max(0, Math.min(1, (tNow - prev.t) / span)) : 1;
-      ctx.clearRect(0, 0, ov.width, ov.height);
-      ctx.globalAlpha = 1;
-      ctx.drawImage(prev.canvas, 0, 0, ov.width, ov.height);
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(next.canvas, 0, 0, ov.width, ov.height);
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.clearRect(0, 0, ov.width, ov.height);
-      ctx.drawImage(latest.canvas, 0, 0, ov.width, ov.height);
-    }
-  }
-
-  function resetPlaybackRing() {
-    for (let i = 0; i < playback.ring.length; i++) {
-      const f = playback.ring[i];
-      if (f.canvas) { f.canvas.width = 1; f.canvas.height = 1; }
-      f.valid = false;
-      f.t = -1;
-    }
-    playback.ring = [];
-    playback.seq = 0;
-    playback.lastCaptureT = -1;
-    playback.captureCount = 0;
-    playback.lastInterval = playback.captureInterval;
-  }
-
-  function disablePrerenderPlayback(reason) {
-    state.prerenderFailed = true;
-    state.prerenderActive = false;
+  async function precacheFullMapLoop(token, showPreload) {
+    if (!state.renderer || !state.scene || !state.camera || !state.world) return false;
+    if (playback.caching) return false;
+    playback.caching = true;
+    const total = PLAYBACK_CONFIG.cacheStations;
+    const loopLen = window.PPWorldBiomes?.LOOP_LEN || PLAYBACK_CONFIG.loopLen;
+    const step = loopLen / total;
+    const baseD = state.sDist;
+    state.totalStations = total;
+    state.cachedStations = 0;
     state.prerenderReady = false;
     state.prerenderProgress = 0;
-    state.activePlaybackMode = 'realtime';
-    if (playback.overlay) playback.overlay.style.display = 'none';
-    for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
-    resetPlaybackRing();
-    try { console.warn('Pré-renderização do mapa indisponível; usando tempo real:', reason); } catch {}
+    try {
+      // Pré-compila todos os shaders e buffers de água/pontes/marcos com qualidade total
+      if (state.world.prewarm) state.world.prewarm(state.renderer, state.camera);
+      else state.renderer.compile(state.scene, state.camera);
+
+      for (let i = 0; i < total; i++) {
+        if (token != null && token !== state.loadToken) return false;
+        const dist = i * step;
+        state.sDist = dist;
+        stepWorld(0);
+        renderFrame();
+        state.cachedStations = i + 1;
+        state.prerenderProgress = (i + 1) / total;
+        if (showPreload) {
+          const pct = Math.round(90 + state.prerenderProgress * 10);
+          setPreload(true, pct, `Cacheando mapa inteiro (${state.cachedStations}/${total} km)…`);
+        }
+        await new Promise(r => requestAnimationFrame(r));
+      }
+      if (token != null && token !== state.loadToken) return false;
+      state.sDist = baseD;
+      stepWorld(0);
+      renderFrame();
+      discardTemporaryPrepResources();
+      state.prerenderReady = true;
+      state.prerenderProgress = 1;
+      playback.forceDirty = true;
+      return true;
+    } finally {
+      playback.caching = false;
+    }
+  }
+
+  function precacheFullMapAsync() {
+    if (playback.caching || !state.active) return;
+    const myToken = state.loadToken;
+    precacheFullMapLoop(myToken, false).catch(() => {});
   }
 
   function refreshPrerenderNow() {
-    if (!state.prerenderActive || state.prerenderFailed) return;
-    try {
-      syncPlaybackOverlaySize();
-      for (let i = 0; i < playback.ring.length; i++) playback.ring[i].valid = false;
-      playback.seq = 0;
-      playback.playbackTime = 0;
-      playback.lastCaptureT = -1;
-      playback.lastInterval = playback.captureInterval;
-      renderFrame();
-      capturePlaybackFrame();
-      playback.lastCaptureT = playback.playbackTime;
-      drawPlaybackFrame();
-    } catch (err) {
-      disablePrerenderPlayback(err);
-      renderFrame();
-    }
+    playback.forceDirty = true;
+    playback.pausedRendered = false;
+    if (!state.active || !state.renderer) return;
+    renderFrame();
+    if (state.pausedNow) playback.pausedRendered = true;
   }
 
   function cleanupPlaybackResources() {
-    if (playback.overlay) {
-      try { playback.overlay.remove(); } catch {
-        if (playback.overlay.parentNode) playback.overlay.parentNode.removeChild(playback.overlay);
-      }
-      playback.overlay = null;
-    }
-    playback.ctx = null;
-    resetPlaybackRing();
-    playback.captureW = 0;
-    playback.captureH = 0;
-    playback.playbackTime = 0;
+    playback.forceDirty = true;
+    playback.pausedRendered = false;
+    playback.caching = false;
     state.prerenderActive = false;
     state.prerenderReady = false;
-    state.prerenderFailed = false;
     state.prerenderProgress = 0;
+    state.cachedStations = 0;
     state.pausedNow = false;
   }
 
-  function updateFrameOutput(dt) {
-    if (!state.prerenderActive || state.prerenderFailed) {
-      renderFrame();
+  function updateFrameOutput() {
+    if (state.prerenderActive && state.pausedNow && playback.pausedRendered && !playback.forceDirty) {
       return;
     }
-    if (!state.pausedNow) playback.playbackTime += dt;
-    const due = playback.lastCaptureT < 0 || (playback.playbackTime - playback.lastCaptureT) >= playback.captureInterval;
-    if (due) {
-      try {
-        renderFrame();
-        capturePlaybackFrame();
-        if (playback.lastCaptureT >= 0) {
-          const iv = playback.playbackTime - playback.lastCaptureT;
-          playback.lastInterval = Math.max(0.016, Math.min(0.25, iv));
-        }
-        playback.lastCaptureT = playback.playbackTime;
-      } catch (err) {
-        disablePrerenderPlayback(err);
-        renderFrame();
-        return;
-      }
-    }
-    drawPlaybackFrame();
+    renderFrame();
+    playback.forceDirty = false;
+    playback.pausedRendered = !!state.pausedNow;
   }
 
   function discardTemporaryPrepResources() {
@@ -1630,6 +1524,98 @@
     return clone;
   }
 
+  function createRivalPaceSprite(profile) {
+    const cvs = document.createElement('canvas');
+    cvs.width = 224;
+    cvs.height = 76;
+    const ctx = cvs.getContext('2d');
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      fog: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.center.set(0.5, 0);
+    sprite.position.set(0, 2.18, 0);
+    sprite.scale.set(0.92, 0.312, 1);
+    sprite.renderOrder = 10;
+    sprite.frustumCulled = false;
+    return { sprite, canvas: cvs, ctx, tex, mat, accentHex: '#' + (profile.color >>> 0).toString(16).padStart(6, '0') };
+  }
+
+  function drawRivalPaceBadge(rig, speedMs, isBike) {
+    if (!rig || !rig.paceCtx || !rig.paceTex) return;
+    const fmt = formatRivalPace(speedMs, isBike);
+    const now = performance.now();
+    if (rig.lastPaceLabel === fmt.label) return;
+    if (rig.lastPaceDraw > 0 && now - rig.lastPaceDraw < 350) return;
+    rig.lastPaceLabel = fmt.label;
+    rig.lastPaceDraw = now;
+
+    const ctx = rig.paceCtx;
+    const w = rig.paceCanvas.width;
+    const h = rig.paceCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Caixa compacta com cantos suaves e seta inferior
+    const bx = 6, by = 6, bw = w - 12, bh = h - 18, r = 12;
+    ctx.beginPath();
+    ctx.moveTo(bx + r, by);
+    ctx.lineTo(bx + bw - r, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
+    ctx.lineTo(bx + bw, by + bh - r);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
+    ctx.lineTo(w / 2 + 8, by + bh);
+    ctx.lineTo(w / 2, by + bh + 10);
+    ctx.lineTo(w / 2 - 8, by + bh);
+    ctx.lineTo(bx + r, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+    ctx.lineTo(bx, by + r);
+    ctx.quadraticCurveTo(bx, by, bx + r, by);
+    ctx.closePath();
+
+    ctx.fillStyle = 'rgba(12, 14, 17, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.stroke();
+
+    // Barra lateral de cor do rival
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx + 1, by + 1, 9, bh - 2, [r - 2, 0, 0, r - 2]) : ctx.rect(bx + 1, by + 1, 9, bh - 2);
+    ctx.fillStyle = rig.paceAccentHex || '#2fd4c4';
+    ctx.fill();
+    ctx.restore();
+
+    // Texto de pace / velocidade
+    ctx.textBaseline = 'middle';
+    const cy = by + bh / 2 + 1;
+    ctx.font = '800 34px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif';
+    const vw = ctx.measureText(fmt.val).width;
+    ctx.font = '700 20px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif';
+    const uw = ctx.measureText(' ' + fmt.unit).width;
+    const startX = bx + 12 + Math.max(0, (bw - 18 - (vw + uw)) / 2);
+
+    ctx.textAlign = 'left';
+    ctx.font = '800 34px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(fmt.val, startX, cy);
+
+    ctx.font = '700 20px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif';
+    ctx.fillStyle = '#b4bcc0';
+    ctx.fillText(' ' + fmt.unit, startX + vw, cy + 3);
+
+    rig.paceTex.needsUpdate = true;
+  }
+
   function createPacerRig(botGltf, renderer, sharedWeaveTex, profile, idx) {
     const root = cloneSkinnedGltf(botGltf.scene);
     root.rotation.order = 'YXZ';
@@ -1667,6 +1653,9 @@
       }
     });
 
+    const paceBadge = createRivalPaceSprite(profile);
+    root.add(paceBadge.sprite);
+
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
     (botGltf.animations || []).forEach(clip => { actions[clip.name] = mixer.clipAction(clip); });
@@ -1681,7 +1670,15 @@
       actions,
       activeAction: actions.idle || null,
       wasBike: false,
-      phaseOffset: (idx * 0.37) % 1.0
+      phaseOffset: (idx * 0.37) % 1.0,
+      paceSprite: paceBadge.sprite,
+      paceCanvas: paceBadge.canvas,
+      paceCtx: paceBadge.ctx,
+      paceTex: paceBadge.tex,
+      paceMat: paceBadge.mat,
+      paceAccentHex: paceBadge.accentHex,
+      lastPaceLabel: '',
+      lastPaceDraw: 0
     };
   }
 
@@ -1712,6 +1709,8 @@
     if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
     if (state.swTimer) { clearTimeout(state.swTimer); state.swTimer = 0; }
     if (state.resizeHandler) { window.removeEventListener('resize', state.resizeHandler); state.resizeHandler = null; }
+    if (state.visHandler) { document.removeEventListener('visibilitychange', state.visHandler); state.visHandler = null; }
+    state.tabHidden = false;
     cleanupPlaybackResources();
     if (state.mixer) { state.mixer.stopAllAction(); state.mixer = null; }
     if (state.avatarLook) { state.avatarLook.dispose(); state.avatarLook = null; }
@@ -1744,6 +1743,8 @@
         rig.mixer?.stopAllAction?.();
         rig.look?.dispose?.();
         rig.bike?.dispose?.();
+        if (rig.paceTex) { try { rig.paceTex.dispose(); } catch {} }
+        if (rig.paceMat) { try { rig.paceMat.dispose(); } catch {} }
         if (rig.root?.parent) rig.root.parent.remove(rig.root);
         disposeRoot(rig.root);
       });
@@ -1821,7 +1822,11 @@
       const wInit = host.clientWidth || window.innerWidth;
       const hInit = Math.max(1, host.clientHeight || window.innerHeight);
       const pr = isSw ? 1 : Math.min(2, window.devicePixelRatio || 1);
-      const renderer = new THREE.WebGLRenderer({ antialias: !isSw, powerPreference: 'high-performance' });
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSw,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false
+      });
       renderer.setPixelRatio(pr);
       renderer.setSize(wInit, hInit);
       renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1859,45 +1864,19 @@
       scene.add(sun);
       scene.add(sun.target);
 
-      // Pós-processamento opcional (EffectComposer + RenderPass + UnrealBloomPass + saída ACES/sRGB)
+      // Mesma qualidade total de pós-processamento em todos os modos (sem redução visual)
       let composer = null;
       let bloomPass = null;
       let tonePass = null;
-      const canBloom = RENDER_ART_CONFIG.bloomEnabled && !isSw &&
-        typeof THREE.EffectComposer === 'function' &&
-        typeof THREE.RenderPass === 'function' &&
-        typeof THREE.UnrealBloomPass === 'function' &&
-        typeof THREE.ShaderPass === 'function';
-      if (canBloom) {
-        try {
-          const isWebGL2 = renderer.capabilities && renderer.capabilities.isWebGL2;
-          const rtParams = {
-            minFilter: THREE.LinearFilter,
-            magFilter: THREE.LinearFilter,
-            format: THREE.RGBAFormat,
-            type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType
-          };
-          const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(wInit * pr)), Math.max(1, Math.floor(hInit * pr)), rtParams);
-          composer = new THREE.EffectComposer(renderer, rt);
-          if (composer.setPixelRatio) composer.setPixelRatio(pr);
-          composer.setSize(wInit, hInit);
-          composer.addPass(new THREE.RenderPass(scene, camera));
-          bloomPass = new THREE.UnrealBloomPass(
-            new THREE.Vector2(wInit, hInit),
-            RENDER_ART_CONFIG.bloomStrength,
-            RENDER_ART_CONFIG.bloomRadius,
-            RENDER_ART_CONFIG.bloomThreshold
-          );
-          composer.addPass(bloomPass);
-          tonePass = new THREE.ShaderPass(PP_ACES_OUTPUT_SHADER);
-          tonePass.renderToScreen = true;
-          composer.addPass(tonePass);
-        } catch (ppErr) {
-          console.warn('Pós-processamento indisponível, usando fallback direto:', ppErr);
-          composer = null;
-          bloomPass = null;
-          tonePass = null;
-        }
+      state.renderer = renderer;
+      state.scene = scene;
+      state.camera = camera;
+      state.useComposer = false;
+      if (!isSw) {
+        composer = ensureComposer();
+        bloomPass = state.bloomPass;
+        tonePass = state.tonePass;
+        state.useComposer = !!composer;
       }
 
       setPreload(true, 26, 'Pré-renderizando iluminação global (IBL)…');
@@ -2001,7 +1980,6 @@
       state.targetSpeedKmh = 0;
       state.accelMs2 = 0;
       state.pausedNow = false;
-      state.prerenderFailed = false;
       state.prerenderReady = false;
       state.prerenderProgress = 0;
       refreshPlaybackDecision(isSw);
@@ -2028,30 +2006,14 @@
       renderFrame();
       discardTemporaryPrepResources();
 
-      // Preparação do modo pré-renderizado (mesma cena/aparência; apenas buffer de reprodução leve)
+      // Pré-carrega e deixa em cache todo o percurso de 10 km (com 100% da qualidade visual)
       state.activePlaybackMode = state.resolvedPlaybackMode;
-      state.prerenderActive = false;
-      if (state.activePlaybackMode === 'prerendered') {
-        setPreload(true, 95, 'Pré-renderizando quadros do percurso…');
-        await new Promise(r => requestAnimationFrame(r));
-        if (myToken !== state.loadToken) {
+      state.prerenderActive = state.activePlaybackMode === 'prerendered';
+      if (state.prerenderActive) {
+        const ok = await precacheFullMapLoop(myToken, true);
+        if (!ok && myToken !== state.loadToken) {
           (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
           world.dispose(); texLib.dispose(); renderer.dispose(); return;
-        }
-        try {
-          playback.captureInterval = 1 / (state.prerenderLowRes ? PLAYBACK_CONFIG.captureFpsLow : PLAYBACK_CONFIG.captureFpsHigh);
-          if (!ensurePlaybackOverlay()) throw new Error('Overlay de reprodução indisponível');
-          syncPlaybackOverlaySize();
-          setPreload(true, 97, 'Capturando quadros em reprodução pré-renderizada…');
-          playback.playbackTime = 0;
-          playback.lastCaptureT = -1;
-          playback.lastInterval = playback.captureInterval;
-          renderFrame();
-          capturePlaybackFrame();
-          playback.lastCaptureT = playback.playbackTime;
-          setPreload(true, 99, 'Reprodução pré-renderizada pronta');
-        } catch (prepErr) {
-          disablePrerenderPlayback(prepErr);
         }
       }
 
@@ -2064,24 +2026,24 @@
         state.renderer.setSize(w, h);
         if (state.composer) state.composer.setSize(w, h);
         if (state.bloomPass && state.bloomPass.setSize) state.bloomPass.setSize(w, h);
-        syncPlaybackOverlaySize();
+        playback.forceDirty = true;
       };
       state.resizeHandler = onResize;
       window.addEventListener('resize', onResize);
 
+      const onVis = () => {
+        state.tabHidden = document.visibilityState === 'hidden';
+        if (!state.tabHidden && state.active) {
+          state.lastTime = performance.now();
+          playback.forceDirty = true;
+        }
+      };
+      state.visHandler = onVis;
+      document.addEventListener('visibilitychange', onVis);
+
       state.loading = false;
       state.active = true;
       state.lastTime = performance.now();
-      if (state.activePlaybackMode === 'prerendered' && !state.prerenderFailed) {
-        state.prerenderActive = true;
-        if (playback.overlay) playback.overlay.style.display = 'block';
-        playback.playbackTime = 0;
-        playback.lastCaptureT = 0;
-        playback.lastInterval = playback.captureInterval;
-      } else {
-        state.prerenderActive = false;
-        if (playback.overlay) playback.overlay.style.display = 'none';
-      }
       setPreload(false);
       ensureHudButtons();
       syncHudButtons();
@@ -2160,18 +2122,12 @@
       state.elapsed += dt;
       if (!inFinish) state.sessionTime += dt * mult;
 
-      // Atualiza pacers / rivais com ritmos realistas e resposta à inclinação
-      if (showRivals && state.competitors.length) {
+      // Atualiza pacers / rivais em pace constante
+      if (rivalsActive() && state.competitors.length) {
         let ahead = 0;
         for (let i = 0; i < state.competitors.length; i++) {
           const rv = state.competitors[i];
-          const rvSp = state.world?.sampleAtDist ? state.world.sampleAtDist(rv.s) : null;
-          const rvGrade = rvSp ? (rvSp.grade || 0) : 0;
-          const gradeFactor = isBike
-            ? Math.max(0.72, Math.min(1.18, 1 - rvGrade * 2.2))
-            : Math.max(0.80, Math.min(1.12, 1 - rvGrade * 1.4));
-          const paceVar = 1 + 0.025 * Math.sin(state.elapsed * rv.freq + rv.phase);
-          rv.speedMs = rv.baseMs * paceVar * gradeFactor;
+          rv.speedMs = rv.baseMs;
           rv.s += rv.speedMs * dt * mult;
           if (rv.s > state.sDist) ahead++;
         }
@@ -2194,7 +2150,7 @@
         markExplored(state.sDist, state.choices);
         saveExplore(false);
       }
-    } else if (showRivals && state.competitors.length) {
+    } else if (rivalsActive() && state.competitors.length) {
       let ahead = 0;
       for (let i = 0; i < state.competitors.length; i++) {
         if (state.competitors[i].s > state.sDist) ahead++;
@@ -2246,7 +2202,7 @@
 
     const ghostState = {
       isBike,
-      rivals: showRivals ? state.competitors : [],
+      rivals: rivalsActive() ? state.competitors : [],
       stage: state.stage
     };
 
@@ -2306,7 +2262,7 @@
     const streamAhead = window.PPWorldStreaming?.AHEAD || 450;
     for (let i = 0; i < rigs.length; i++) {
       const rig = rigs[i];
-      const rv = showRivals ? state.competitors[i] : null;
+      const rv = rivalsActive() ? state.competitors[i] : null;
       if (!rv || !rv.enabled) { rig.root.visible = false; continue; }
       const rel = rv.s - state.sDist;
       if (rel < -streamBehind || rel > streamAhead) { rig.root.visible = false; continue; }
@@ -2346,6 +2302,28 @@
         if (!paused) rig.mixer.update(dt);
       }
       rig.wasBike = isBike;
+
+      // Box flutuante de pace/velocidade sobre a cabeça do rival (escala adaptada à distância)
+      if (rig.paceSprite) {
+        const displayMs = counting ? rv.baseMs : rvSpeed;
+        drawRivalPaceBadge(rig, displayMs, isBike);
+        rig.paceSprite.position.y = isBike ? 1.98 : 2.18;
+        if (state.camera && _pacePosVec) {
+          _pacePosVec.set(rig.root.position.x, rig.root.position.y + rig.paceSprite.position.y, rig.root.position.z);
+          const camDist = _pacePosVec.distanceTo(state.camera.position);
+          if (camDist > 92 || camDist < 1.2) {
+            rig.paceSprite.visible = false;
+          } else {
+            rig.paceSprite.visible = true;
+            const sH = Math.max(0.28, Math.min(1.55, 0.24 + camDist * 0.022));
+            rig.paceSprite.scale.set(sH * 2.95, sH, 1);
+            if (rig.paceMat) {
+              const fade = camDist > 68 ? Math.max(0, 1 - (camDist - 68) / 24) : 1;
+              rig.paceMat.opacity = fade;
+            }
+          }
+        }
+      }
     }
 
     // Imersão sensorial: FOV dinâmico (sprints), banking nas curvas e pitch nas rampas
@@ -2404,7 +2382,7 @@
 
   function afterDraw(fn) {
     if (!state.active) return;
-    if (!state.isSoftwareGl || state.prerenderActive) {
+    if (!state.isSoftwareGl) {
       state.raf = requestAnimationFrame(fn);
       return;
     }
@@ -2412,16 +2390,21 @@
     if (gl) gl.finish();
     state.swTimer = setTimeout(() => {
       if (state.active) state.raf = requestAnimationFrame(fn);
-    }, 34);
+    }, state.prerenderActive ? 60 : 34);
   }
 
   function tickLoop(now) {
     if (!state.active || !state.renderer || !state.scene || !state.camera) return;
     if (bgMode !== 'road3d' || $('s3')?.hidden) return;
+    if (state.tabHidden) {
+      state.lastTime = now;
+      afterDraw(tickLoop);
+      return;
+    }
     const dt = Math.min(0.08, Math.max(0, (now - state.lastTime) / 1000));
     state.lastTime = now;
     stepWorld(dt);
-    updateFrameOutput(dt);
+    updateFrameOutput();
     afterDraw(tickLoop);
   }
 
@@ -2617,6 +2600,29 @@
         ? buildCompetitors(state.rivalCountCfg, isBike, baseDist, state.rivalSeed + (isBike ? '-b' : '-r'))
         : [];
     },
+    setRivalsHidden: hidden => {
+      forceHideRivals = !!hidden;
+      if (forceHideRivals && state.pacerRigs?.length) {
+        state.pacerRigs.forEach(rig => { if (rig?.root) rig.root.visible = false; });
+      }
+      if (rankEl && forceHideRivals) rankEl.hidden = true;
+      if (state.active) {
+        drawMinimap(state.sDist, state.lastGrade || 0, { rivals: rivalsActive() ? state.competitors : [] });
+        drawRanking(state.sDist, state.competitors, true);
+      }
+    },
+    getCamMode: () => camMode,
+    setCamMode: mode => {
+      if (mode !== '1st' && mode !== '3rd') return;
+      camMode = mode;
+      setLS('pp3d_cam', camMode);
+      syncHudButtons();
+      if (state.active) {
+        stepWorld(0);
+        if (state.prerenderActive) refreshPrerenderNow();
+        else renderFrame();
+      }
+    },
     getTelemetry: () => ({
       grade: state.lastGrade || 0,
       speedKmh: state.speedCurKmh,
@@ -2643,6 +2649,7 @@
     },
     getState: () => ({
       active: state.active,
+      loading: state.loading,
       dist: state.sDist,
       startBiome,
       biome: window.PPWorldBiomes?.getBiomeBlend(state.sDist).primary.id || '',
@@ -2655,13 +2662,15 @@
       rivalRank: state.rivalRank,
       rivalCount: state.rivalCount,
       showRivals,
+      rivalsHiddenOverride: forceHideRivals,
       playbackMode: playbackPref,
       activePlaybackMode: state.activePlaybackMode,
       resolvedPlaybackMode: state.resolvedPlaybackMode,
       prerenderActive: !!state.prerenderActive,
       prerenderReady: !!state.prerenderReady,
-      prerenderFailed: !!state.prerenderFailed,
       prerenderProgress: state.prerenderProgress || 0,
+      cachedStations: state.cachedStations || 0,
+      totalStations: state.totalStations || PLAYBACK_CONFIG.cacheStations,
       deviceModest: state.deviceInfo ? ppDetectModestDevice(state.deviceInfo) : false,
       botPos: state.botRoot ? [state.botRoot.position.x, state.botRoot.position.y, state.botRoot.position.z] : null,
       camPos: state.camera ? [state.camera.position.x, state.camera.position.y, state.camera.position.z] : null

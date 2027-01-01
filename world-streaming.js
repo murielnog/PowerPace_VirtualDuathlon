@@ -2904,9 +2904,15 @@
     function prewarm(renderer, camera) {
       if (!renderer || !camera) return;
       const prevWater = waterMesh.visible;
+      const prevPark = parkHorizon.visible;
+      const prevLandmarks = landmarkMeshes.map(({ mesh }) => mesh.visible);
       waterMesh.visible = true;
+      parkHorizon.visible = true;
+      landmarkMeshes.forEach(({ mesh }) => { mesh.visible = true; });
       renderer.compile(scene, camera);
       waterMesh.visible = prevWater;
+      parkHorizon.visible = prevPark;
+      landmarkMeshes.forEach(({ mesh }, i) => { mesh.visible = prevLandmarks[i]; });
     }
 
     return {
