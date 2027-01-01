@@ -66,8 +66,8 @@
     return false;
   }
   function ppResolvePlaybackMode(pref, info) {
-    if (pref === 'realtime' || pref === 'prerendered') return pref;
-    return ppDetectModestDevice(info) ? 'prerendered' : 'realtime';
+    // Fundamento unificado: todos os modos usam o pré-carregamento persistente em qualidade total (100%).
+    return 'prerendered';
   }
   function ppSmoothExponential(current, target, dt, tau) {
     if (!(dt > 0)) return target;
@@ -491,9 +491,22 @@
 
   function setMode(next) {
     if (!VALID_MODES.includes(next)) return;
+    const prev = bgMode;
     bgMode = next;
     setLS('bgMode', bgMode);
+    if (prev !== bgMode && bgMode !== 'road3d' && state.preloadedStandby && (state.active || state.loading)) {
+      disposeMap3d();
+    }
+    if (prev !== bgMode && !state.loading && state.preloadStatus !== 'loading') {
+      const readyNow = bgMode === 'road3d'
+        ? !!(state.active && state.prerenderReady)
+        : !!(state.commonPreloadReady && state.modePreloadReadyByMode[bgMode]);
+      state.preloadStatus = readyNow ? 'ready' : 'idle';
+      state.preloadProgress = readyNow ? 1 : 0;
+      state.preloadLabel = '';
+    }
     syncModeUI();
+    emitPreloadState();
   }
 
   function setPlaybackMode(next) {
@@ -502,25 +515,17 @@
     state.playbackPref = playbackPref;
     setLS(PLAYBACK_PREF_KEY, playbackPref);
     const resolved = refreshPlaybackDecision(state.isSoftwareGl);
+    state.activePlaybackMode = resolved;
     if (state.active && state.renderer) {
-      if (resolved === 'prerendered') {
-        state.activePlaybackMode = 'prerendered';
-        state.prerenderActive = true;
-        if (!state.prerenderReady) {
-          precacheFullMapAsync();
-        } else {
-          state.prerenderProgress = 1;
-          refreshPrerenderNow();
-        }
+      state.prerenderActive = true;
+      if (!state.prerenderReady) {
+        precacheFullMapAsync();
       } else {
-        state.activePlaybackMode = 'realtime';
-        state.prerenderActive = false;
-        playback.forceDirty = true;
-        renderFrame();
+        state.prerenderProgress = 1;
+        refreshPrerenderNow();
       }
-    } else {
-      state.activePlaybackMode = resolved;
     }
+    emitPreloadState();
     return state.activePlaybackMode;
   }
 
@@ -859,6 +864,26 @@
   /* ---------- Camada "Foco no Treino" (canvas leve 2D) ---------- */
   let cvRaf = 0, cvLast = 0, cvOffset = 0;
   function stopCanvas() { if (cvRaf) { cancelAnimationFrame(cvRaf); cvRaf = 0; } }
+  function prewarmCanvas() {
+    const cv = $('bg-canvas');
+    if (!cv) return;
+    try {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, cv.clientWidth || window.innerWidth);
+      const h = Math.max(1, cv.clientHeight || window.innerHeight);
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      const ctx = cv.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0f1318');
+      grad.addColorStop(0.45, '#182026');
+      grad.addColorStop(1, '#0b0d0f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    } catch {}
+  }
   function startCanvas() {
     const cv = $('bg-canvas');
     if (!cv || cvRaf) return;
@@ -1101,6 +1126,14 @@
     prerenderProgress: 0,
     cachedStations: 0,
     totalStations: PLAYBACK_CONFIG.cacheStations,
+    preloadedStandby: false,
+    initPromise: null,
+    preloadStatus: 'idle',
+    preloadProgress: 0,
+    preloadLabel: '',
+    preloadSource: '',
+    commonPreloadReady: false,
+    modePreloadReadyByMode: { road3d: false, canvas: false, minimal: false, youtube: false },
     useComposer: false,
     deviceInfo: null,
     lastKmCrossed: 0,
@@ -1573,10 +1606,49 @@
     return _atmos;
   }
 
+  const preloadListeners = new Set();
+  function getPreloadSnapshot() {
+    const modeReady = bgMode === 'road3d'
+      ? !!(state.active && !state.loading && state.prerenderReady)
+      : !!state.modePreloadReadyByMode[bgMode];
+    const hasSavedCache = getLS(GPU_CACHE_KEY, '') === GPU_CACHE_VER;
+    return {
+      mode: bgMode,
+      status: state.preloadStatus,
+      progress: state.preloadProgress || 0,
+      label: state.preloadLabel || '',
+      source: state.preloadSource || (hasSavedCache ? 'cache' : ''),
+      commonReady: !!state.commonPreloadReady,
+      modeReady,
+      road3dReady: !!(state.active && !state.loading && state.prerenderReady),
+      preloadedStandby: !!state.preloadedStandby,
+      cachedStations: state.cachedStations || 0,
+      totalStations: state.totalStations || PLAYBACK_CONFIG.cacheStations,
+      hasSavedCache,
+      loading: !!state.loading || state.preloadStatus === 'loading'
+    };
+  }
+  function emitPreloadState() {
+    const snap = getPreloadSnapshot();
+    preloadListeners.forEach(fn => {
+      try { fn(snap); } catch {}
+    });
+  }
+  function setPreloadState(status, pct, label) {
+    state.preloadStatus = status;
+    if (typeof pct === 'number') state.preloadProgress = Math.max(0, Math.min(1, pct / 100));
+    if (typeof label === 'string') state.preloadLabel = label;
+    emitPreloadState();
+  }
+
   function setPreload(visible, pct, text) {
+    if (typeof pct === 'number') state.preloadProgress = Math.max(0, Math.min(1, pct / 100));
+    if (typeof text === 'string') state.preloadLabel = text;
+    if (visible && state.preloadStatus !== 'error') state.preloadStatus = 'loading';
+    emitPreloadState();
     const el = $('r3d-preload');
     if (!el) return;
-    el.hidden = !visible;
+    el.hidden = !visible || !!state.preloadedStandby;
     const fill = $('r3d-pfill'), txt = $('r3d-ptxt');
     if (fill && typeof pct === 'number') fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
     if (txt && text) txt.textContent = text;
@@ -1882,6 +1954,14 @@
     if (host) host.innerHTML = '';
     state.active = false;
     state.loading = false;
+    state.preloadedStandby = false;
+    state.initPromise = null;
+    if (state.modePreloadReadyByMode) state.modePreloadReadyByMode.road3d = false;
+    if (state.preloadStatus === 'loading' || (bgMode === 'road3d' && state.preloadStatus === 'ready')) {
+      state.preloadStatus = 'idle';
+      state.preloadProgress = 0;
+      state.preloadLabel = '';
+    }
     state.scene = null;
     state.camera = null;
     state.hemi = null;
@@ -1903,22 +1983,115 @@
     setPreload(false);
     if (minimapEl) minimapEl.hidden = true;
     if (rankEl) rankEl.hidden = true;
+    emitPreloadState();
   }
 
-  async function initMap3d() {
-    if (state.active || state.loading) return;
+  let _commonPreloadPromise = null;
+  async function warmCommonPreloadAssets(onProgress) {
+    if (state.commonPreloadReady) return true;
+    if (_commonPreloadPromise) return _commonPreloadPromise;
+    _commonPreloadPromise = (async () => {
+      try {
+        if (onProgress) onProgress(14, 'Carregando percurso pré-calculado (10 km)…');
+        await ensurePrebakedWorldLut();
+        if (onProgress) onProgress(28, 'Armazenando ativos locais no cache…');
+        try {
+          const res = await fetch(ASSETS.bot, { cache: 'force-cache' });
+          if (res && res.ok) await res.arrayBuffer();
+        } catch {}
+        state.commonPreloadReady = true;
+        return true;
+      } finally {
+        _commonPreloadPromise = null;
+      }
+    })();
+    return _commonPreloadPromise;
+  }
+
+  function resumePreloadedMap3d() {
+    if (!state.active || !state.renderer || !state.scene || !state.camera) return false;
+    state.preloadedStandby = false;
+    const B = window.PPWorldBiomes;
+    const startOffset = B?.getBiomeStartOffset ? B.getBiomeStartOffset(startBiome) : 0;
+    state.startOffset = startOffset;
+    state.distSeekOffset = 0;
+    state.offLastDist = null;
+    state.offLastUpdated = null;
+    state.offSampleAt = -1;
+    state.offBaseAbs = 0;
+    state.speedCurKmh = 0;
+    state.targetSpeedKmh = 0;
+    state.accelMs2 = 0;
+    state.sDist = Math.max(0, startOffset + readDistM());
+    state.sessionStartDist = state.sDist;
+    state.sessionTime = 0;
+    state.lastKmCrossed = Math.floor(state.sDist / 1000);
+    const startBiomeObj = B?.getBiomeBlend ? B.getBiomeBlend(state.sDist).primary : { id: startBiome, name: startBiome, accent: '#c6f02b' };
+    state.lastBiomeId = startBiomeObj.id;
+    state.fovCur = RENDER_ART_CONFIG.baseFov;
+    state.rollCur = 0;
+    state.pitchCur = 0;
+    if (state.resizeHandler) state.resizeHandler();
+    stepWorld(0);
+    renderFrame();
+    state.lastTime = performance.now();
+    setPreload(false);
+    ensureHudButtons();
+    syncHudButtons();
+    if (!document.body.classList.contains('ftp-active')) {
+      const startKm = Math.round(state.sDist / 1000);
+      showToast(`${startBiomeObj.name.toUpperCase()} · KM ${startKm}`, 'Explore os 10 km com transição de biomas', startBiomeObj.accent);
+    }
+    if (!state.raf && !state.swTimer) afterDraw(tickLoop);
+    emitPreloadState();
+    return true;
+  }
+
+  async function initMap3d(opts) {
+    const o = opts || {};
+    const wantStandby = !!o.standby && !!$('s3')?.hidden;
+    const forceSweep = !!o.forceSweep;
+
+    if (state.active && !state.loading) {
+      if (forceSweep && !playback.caching) {
+        const prevRigVis = (state.pacerRigs || []).map(r => r.root.visible);
+        setPreloadState('loading', 88, 'Atualizando cache completo dos 10 km…');
+        (state.pacerRigs || []).forEach(r => { r.root.visible = true; });
+        const ok = await precacheFullMapLoop(state.loadToken, !wantStandby);
+        (state.pacerRigs || []).forEach((r, idx) => { r.root.visible = prevRigVis[idx]; });
+        if (ok) {
+          setLS(GPU_CACHE_KEY, GPU_CACHE_VER);
+          state.preloadSource = 'fresh';
+          state.modePreloadReadyByMode.road3d = true;
+          setPreloadState('ready', 100, 'Mapa 3D pré-carregado (10/10 km em cache).');
+        }
+      }
+      if (!wantStandby && state.preloadedStandby) resumePreloadedMap3d();
+      return true;
+    }
+    if (state.loading && state.initPromise) {
+      if (!wantStandby) state.preloadedStandby = false;
+      return state.initPromise;
+    }
     if (typeof THREE === 'undefined' || !THREE.GLTFLoader || !window.PPWorldTextures || !window.PPWorldBiomes || !window.PPWorldStreaming) {
+      setPreloadState('error', 0, 'Erro: módulos 3D não carregados.');
       setPreload(true, 0, 'Erro: módulos 3D não carregados.');
-      return;
+      return false;
     }
     const host = $('bg-road3d');
-    if (!host) return;
+    if (!host) return false;
 
     const myToken = ++state.loadToken;
     state.loading = true;
+    state.preloadedStandby = wantStandby;
+    state.preloadStatus = 'loading';
+    state.preloadProgress = 0.08;
+    state.preloadLabel = 'Preparando mapa 3D…';
+    emitPreloadState();
     ensureOverlays();
     setPreload(true, 15, 'Gerando texturas PBR procedurais…');
 
+    state.initPromise = (async () => {
     try {
       const isSw = detectSoftwareGl();
       state.isSoftwareGl = isSw;
@@ -2114,13 +2287,15 @@
       // Pré-carregamento salvo entre sessões: 1ª visita varre todos os 10 trechos; reaberturas compilam direto do cache local
       state.activePlaybackMode = state.resolvedPlaybackMode;
       state.prerenderActive = true;
+      state.commonPreloadReady = true;
       const savedCacheVer = getLS(GPU_CACHE_KEY, '');
-      const hasSavedMapCache = savedCacheVer === GPU_CACHE_VER;
+      const hasSavedMapCache = savedCacheVer === GPU_CACHE_VER && !forceSweep;
       if (hasSavedMapCache) {
         state.cachedStations = PLAYBACK_CONFIG.cacheStations;
         state.totalStations = PLAYBACK_CONFIG.cacheStations;
         state.prerenderReady = true;
         state.prerenderProgress = 1;
+        state.preloadSource = 'cache';
         setPreload(true, 100, 'Mapa carregado do cache salvo.');
       } else {
         const prevRigVis = (state.pacerRigs || []).map(r => r.root.visible);
@@ -2129,9 +2304,12 @@
         (state.pacerRigs || []).forEach((r, idx) => { r.root.visible = prevRigVis[idx]; });
         if (!ok && myToken !== state.loadToken) {
           (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
-          world.dispose(); texLib.dispose(); renderer.dispose(); return;
+          world.dispose(); texLib.dispose(); renderer.dispose(); return false;
         }
-        if (ok) setLS(GPU_CACHE_KEY, GPU_CACHE_VER);
+        if (ok) {
+          setLS(GPU_CACHE_KEY, GPU_CACHE_VER);
+          state.preloadSource = 'fresh';
+        }
       }
 
       const onResize = () => {
@@ -2160,20 +2338,108 @@
 
       state.loading = false;
       state.active = true;
+      state.modePreloadReadyByMode.road3d = true;
       state.lastTime = performance.now();
+      const readyLabel = state.preloadSource === 'cache'
+        ? 'Pré-carregado do cache salvo · 10/10 km prontos.'
+        : 'Pré-carregado · 10/10 km salvos em cache.';
+      setPreloadState('ready', 100, readyLabel);
+
+      if (state.preloadedStandby && $('s3')?.hidden) {
+        setPreload(false);
+        return true;
+      }
+      state.preloadedStandby = false;
       setPreload(false);
       ensureHudButtons();
       syncHudButtons();
-      const startKm = Math.round(state.sDist / 1000);
-      showToast(`${startBiomeObj.name.toUpperCase()} · KM ${startKm}`, 'Explore os 10 km com transição de biomas', startBiomeObj.accent);
+      if (!document.body.classList.contains('ftp-active')) {
+        const startKm = Math.round(state.sDist / 1000);
+        showToast(`${startBiomeObj.name.toUpperCase()} · KM ${startKm}`, 'Explore os 10 km com transição de biomas', startBiomeObj.accent);
+      }
       afterDraw(tickLoop);
+      return true;
     } catch (err) {
-      if (myToken !== state.loadToken) return;
+      if (myToken !== state.loadToken) return false;
       console.error('Erro ao inicializar Estrada 3D:', err);
       state.loading = false;
+      state.preloadedStandby = false;
       cleanupPlaybackResources();
+      setPreloadState('error', 0, 'Não foi possível inicializar a cena 3D.');
       setPreload(true, 0, 'Não foi possível inicializar a cena 3D.');
+      return false;
+    } finally {
+      if (myToken === state.loadToken) state.initPromise = null;
     }
+    })();
+    return state.initPromise;
+  }
+
+  let _preloadAllPromise = null;
+  async function preloadAll(opts) {
+    const o = opts || {};
+    const targetMode = o.mode && VALID_MODES.includes(o.mode) ? o.mode : bgMode;
+    const force = !!o.force;
+
+    if (targetMode === 'road3d' && state.active && !state.loading && state.prerenderReady && !force) {
+      state.preloadSource = state.preloadSource || 'cache';
+      setPreloadState('ready', 100, 'Pré-carregado · 10/10 km prontos para largar.');
+      return getPreloadSnapshot();
+    }
+    if (targetMode !== 'road3d' && state.modePreloadReadyByMode[targetMode] && state.commonPreloadReady && !force) {
+      setPreloadState('ready', 100, 'Cache base e recursos do modo prontos.');
+      return getPreloadSnapshot();
+    }
+    if (_preloadAllPromise && !force) return _preloadAllPromise;
+
+    _preloadAllPromise = (async () => {
+      try {
+        setPreloadState('loading', 8, 'Preparando cache persistente…');
+        await warmCommonPreloadAssets((pct, lbl) => setPreloadState('loading', pct, lbl));
+
+        if (targetMode === 'road3d' || o.include3d) {
+          await initMap3d({ standby: !!$('s3')?.hidden, forceSweep: force });
+          return getPreloadSnapshot();
+        }
+
+        if (targetMode === 'canvas') {
+          setPreloadState('loading', 76, 'Pré-aquecendo pista animada…');
+          prewarmCanvas();
+          await new Promise(r => requestAnimationFrame(r));
+          state.modePreloadReadyByMode.canvas = true;
+          state.preloadSource = getLS(GPU_CACHE_KEY, '') === GPU_CACHE_VER ? 'cache' : 'fresh';
+          setPreloadState('ready', 100, 'Foco no Treino e cache base prontos.');
+          return getPreloadSnapshot();
+        }
+
+        if (targetMode === 'minimal') {
+          state.modePreloadReadyByMode.minimal = true;
+          state.preloadSource = getLS(GPU_CACHE_KEY, '') === GPU_CACHE_VER ? 'cache' : 'fresh';
+          setPreloadState('ready', 100, 'Fundo limpo e cache base prontos.');
+          return getPreloadSnapshot();
+        }
+
+        if (targetMode === 'youtube') {
+          setPreloadState('loading', 72, 'Preparando player de vídeo e cache base…');
+          try {
+            if (typeof window.ppPreloadYouTube === 'function') await window.ppPreloadYouTube();
+          } catch {}
+          state.modePreloadReadyByMode.youtube = true;
+          state.preloadSource = getLS(GPU_CACHE_KEY, '') === GPU_CACHE_VER ? 'cache' : 'fresh';
+          setPreloadState('ready', 100, 'Vídeo e cache base prontos.');
+          return getPreloadSnapshot();
+        }
+
+        return getPreloadSnapshot();
+      } catch (err) {
+        console.error('Erro no pré-carregamento:', err);
+        setPreloadState('error', 0, 'Falha ao pré-carregar. Tente novamente.');
+        return getPreloadSnapshot();
+      } finally {
+        _preloadAllPromise = null;
+      }
+    })();
+    return _preloadAllPromise;
   }
 
   function stepWorld(dt) {
@@ -2540,7 +2806,7 @@
 
     if (!inRace) {
       stopCanvas();
-      if (state.active || state.loading) disposeMap3d();
+      if ((state.active || state.loading) && !state.preloadedStandby) disposeMap3d();
       renderMapCard();
       drawElevBar(0);
       return;
@@ -2551,7 +2817,8 @@
 
     if (bgMode === 'road3d') {
       stopCanvas();
-      initMap3d();
+      if (state.active && state.preloadedStandby) resumePreloadedMap3d();
+      else initMap3d({ standby: false });
     } else if (bgMode === 'canvas') {
       if (state.active || state.loading) disposeMap3d();
       startCanvas();
@@ -2644,6 +2911,14 @@
     RENDER_ART_CONFIG,
     getMode: () => bgMode,
     setMode,
+    preload: preloadAll,
+    getPreloadState: getPreloadSnapshot,
+    onPreloadState: fn => {
+      if (typeof fn !== 'function') return () => {};
+      preloadListeners.add(fn);
+      try { fn(getPreloadSnapshot()); } catch {}
+      return () => preloadListeners.delete(fn);
+    },
     getPlaybackMode: () => playbackPref,
     setPlaybackMode,
     getActivePlaybackMode: () => state.activePlaybackMode,
@@ -2788,6 +3063,15 @@
       prerenderProgress: state.prerenderProgress || 0,
       cachedStations: state.cachedStations || 0,
       totalStations: state.totalStations || PLAYBACK_CONFIG.cacheStations,
+      preloadedStandby: !!state.preloadedStandby,
+      commonPreloadReady: !!state.commonPreloadReady,
+      modePreloadReady: bgMode === 'road3d'
+        ? !!(state.active && !state.loading && state.prerenderReady)
+        : !!state.modePreloadReadyByMode[bgMode],
+      preloadStatus: state.preloadStatus,
+      preloadProgress: state.preloadProgress || 0,
+      preloadLabel: state.preloadLabel || '',
+      preloadSource: state.preloadSource || '',
       deviceModest: state.deviceInfo ? ppDetectModestDevice(state.deviceInfo) : false,
       botPos: state.botRoot ? [state.botRoot.position.x, state.botRoot.position.y, state.botRoot.position.z] : null,
       camPos: state.camera ? [state.camera.position.x, state.camera.position.y, state.camera.position.z] : null
