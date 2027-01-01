@@ -2903,6 +2903,20 @@
 
     function prewarm(renderer, camera) {
       if (!renderer || !camera) return;
+      if (texLib && texLib.buildKmBannerTex && B && B.getBiomeBlend) {
+        for (let km = 1; km <= 10; km++) {
+          const isMajor = (km % 5 === 0);
+          const bPrim = B.getBiomeBlend(km * 1000).primary;
+          const bName = bPrim.name.toUpperCase();
+          const accentHex = isMajor ? '#facc15' : (bPrim.accent || '#38bdf8');
+          texLib.buildKmBannerTex(
+            `KM ${km}`,
+            isMajor ? `MARCO ${km} KM · ${bName}` : bName,
+            isMajor,
+            { biomeId: bPrim.id, accent: accentHex }
+          );
+        }
+      }
       const prevWater = waterMesh.visible;
       const prevPark = parkHorizon.visible;
       const prevLandmarks = landmarkMeshes.map(({ mesh }) => mesh.visible);

@@ -711,7 +711,7 @@
 
   function bakeWorldLUT(sideOffsets) {
     const cols = sideOffsets.length;
-    if (_baked && _baked.cols === cols && _baked.sideOffsets.every((v, i) => v === sideOffsets[i])) {
+    if (_baked && _baked.cols === cols && _baked.sideOffsets.every((v, i) => Math.abs(v - sideOffsets[i]) < 1e-4)) {
       return _baked;
     }
     const terY = new Float32Array(BAKED_STATIONS * cols);
@@ -744,6 +744,22 @@
     return _baked;
   }
 
+  function setBakedLUT(lut) {
+    if (!lut || !lut.terY || !lut.terRgb || !Array.isArray(lut.sideOffsets)) return false;
+    if (lut.stations !== BAKED_STATIONS || lut.step !== BAKED_STEP) return false;
+    if (lut.terY.length !== lut.stations * lut.cols) return false;
+    if (lut.terRgb.length !== lut.stations * lut.cols * 3) return false;
+    _baked = {
+      step: lut.step,
+      stations: lut.stations,
+      cols: lut.cols,
+      sideOffsets: lut.sideOffsets.slice(),
+      terY: lut.terY,
+      terRgb: lut.terRgb
+    };
+    return true;
+  }
+
   function getBakedStationIndex(s) {
     const d = ((s % LOOP_LEN) + LOOP_LEN) % LOOP_LEN;
     return Math.round(d / BAKED_STEP) % BAKED_STATIONS;
@@ -770,6 +786,7 @@
     writeTerrainColor,
     getAtmosphere,
     bakeWorldLUT,
+    setBakedLUT,
     getBakedStationIndex
   };
 })();

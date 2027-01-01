@@ -2988,15 +2988,16 @@ function beginCountdown(seconds, reuseState) {
     }, 1000);
   };
 
-  const needsMapReady = window.ppMap3d?.getMode?.() === 'road3d' && !window.ppMap3d?.getState?.().active;
+  const isMapFullyReady = () => {
+    const ms = window.ppMap3d?.getState?.();
+    return !!(ms?.active && !ms?.loading && ms?.prerenderReady);
+  };
+  const needsMapReady = window.ppMap3d?.getMode?.() === 'road3d' && !isMapFullyReady();
   if (needsMapReady) {
     hideStageOv();
-    let waitedMs = 0;
     countdownTimer = setInterval(() => {
-      waitedMs += 150;
       const modeNow = window.ppMap3d?.getMode?.();
-      const ready = window.ppMap3d?.getState?.().active;
-      if (ready || modeNow !== 'road3d' || waitedMs >= 45000) {
+      if (isMapFullyReady() || modeNow !== 'road3d') {
         clearInterval(countdownTimer);
         launchCountdownOnLine();
       }
@@ -4198,18 +4199,21 @@ $('isave').onclick = async () => {
       return;
     }
     const ms = window.ppMap3d?.getState?.();
-    if (ms?.active) {
+    if (ms?.active && !ms?.loading && ms?.prerenderReady) {
       markMapReady();
       return;
     }
     const elapsedWait = (performance.now() - st.loadStartAt) / 1000;
     if ($('ft-load-txt')) {
-      if (elapsedWait > 18) {
+      const pct = ms?.prerenderProgress ? Math.round(ms.prerenderProgress * 100) : 0;
+      if (pct > 0 && pct < 100) {
+        $('ft-load-txt').textContent = `Pré-carregando mapa completo (${ms.cachedStations || 0}/${ms.totalStations || 10} km · ${pct}%)…`;
+      } else if (elapsedWait > 18) {
         st.allowStartAnyway = true;
-        $('ft-load-txt').textContent = 'O carregamento está demorando um pouco. Continue aguardando ou inicie mesmo assim.';
+        $('ft-load-txt').textContent = 'O carregamento completo está demorando um pouco. Aguarde chegar a 100% ou inicie mesmo assim.';
         if ($('ft-force-btn')) $('ft-force-btn').hidden = false;
       } else {
-        $('ft-load-txt').textContent = 'Carregando cenário e ciclista antes de liberar a largada.';
+        $('ft-load-txt').textContent = 'Pré-carregando 100% do cenário, placas e ciclista antes de liberar a largada.';
       }
     }
   }
@@ -4873,9 +4877,9 @@ if ('serviceWorker' in navigator) {
 </script>
 <script src="training-metrics.js?v=55"></script>
 <script src="world-textures.js?v=50"></script>
-<script src="world-biomes.js?v=50"></script>
+<script src="world-biomes.js?v=52"></script>
 <script src="world-props.js?v=50"></script>
-<script src="world-streaming.js?v=51"></script>
+<script src="world-streaming.js?v=52"></script>
 <script src="world-cyclist.js?v=50"></script>
 <script src="world-avatar-look.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" crossorigin="anonymous"></script>
@@ -4884,7 +4888,7 @@ if ('serviceWorker' in navigator) {
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" crossorigin="anonymous"></script>
-<script src="map3d.js?v=55"></script>
+<script src="map3d.js?v=58"></script>
 <script>
 /* Seletor de reprodução do mapa 3D: Auto · Tempo Real · Pré-carregar mapa inteiro (cache) */
 (() => {

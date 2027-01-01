@@ -1189,6 +1189,110 @@
     }
   }
 
+  /* ---------- Cache persistente da World LUT (IndexedDB + /api/world-lut.bin) ---------- */
+  const LUT_DB_NAME = 'powerpace-world-cache';
+  const LUT_STORE = 'lut';
+  const LUT_KEY = 'world-lut-v1';
+  const GPU_CACHE_KEY = 'pp3d_world_cache_ver';
+  const GPU_CACHE_VER = 'v1-lut1';
+
+  function ppOpenLutDB() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB indisponível'));
+      const req = indexedDB.open(LUT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(LUT_STORE)) db.createObjectStore(LUT_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Erro IndexedDB'));
+    });
+  }
+
+  async function ppReadCachedLut() {
+    try {
+      const db = await ppOpenLutDB();
+      return await new Promise(resolve => {
+        const tx = db.transaction(LUT_STORE, 'readonly');
+        const req = tx.objectStore(LUT_STORE).get(LUT_KEY);
+        req.onsuccess = () => { db.close(); resolve(req.result || null); };
+        req.onerror = () => { db.close(); resolve(null); };
+      });
+    } catch { return null; }
+  }
+
+  async function ppWriteCachedLut(entry) {
+    try {
+      const db = await ppOpenLutDB();
+      await new Promise(resolve => {
+        const tx = db.transaction(LUT_STORE, 'readwrite');
+        tx.objectStore(LUT_STORE).put(entry, LUT_KEY);
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onerror = () => { db.close(); resolve(false); };
+      });
+    } catch {}
+  }
+
+  function ppParseLutBuffer(ab) {
+    if (!ab || ab.byteLength < 20) return null;
+    const dv = new DataView(ab);
+    const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+    if (magic !== 'PPL1') return null;
+    const version = dv.getUint32(4, true);
+    const step = dv.getUint32(8, true);
+    const stations = dv.getUint32(12, true);
+    const cols = dv.getUint32(16, true);
+    if (version !== 1 || !step || !stations || !cols) return null;
+    const expected = 20 + cols * 4 + stations * cols * 4 + stations * cols * 3 * 4;
+    if (ab.byteLength !== expected) return null;
+    let off = 20;
+    const sideOffsets = Array.from(new Float32Array(ab, off, cols));
+    off += cols * 4;
+    const terY = new Float32Array(ab.slice(off, off + stations * cols * 4));
+    off += stations * cols * 4;
+    const terRgb = new Float32Array(ab.slice(off, off + stations * cols * 3 * 4));
+    return { step, stations, cols, sideOffsets, terY, terRgb };
+  }
+
+  async function ensurePrebakedWorldLut() {
+    const B = window.PPWorldBiomes;
+    if (!B || typeof B.setBakedLUT !== 'function') return false;
+    // 1. Tenta IndexedDB local (instantâneo, offline, sobrevive ao fechar/reabrir o site)
+    const cached = await ppReadCachedLut();
+    if (cached && cached.buf) {
+      const parsed = ppParseLutBuffer(cached.buf);
+      if (parsed && B.setBakedLUT(parsed)) {
+        // Revalida ETag em segundo plano sem bloquear a abertura
+        fetch('./api/world-lut-meta.json', { cache: 'no-cache' })
+          .then(r => r.ok ? r.json() : null)
+          .then(async meta => {
+            if (meta && meta.etag && meta.etag !== cached.etag) {
+              const br = await fetch('./api/world-lut.bin?v=' + encodeURIComponent(meta.etag.replace(/"/g, '')));
+              if (br.ok) {
+                const buf = await br.arrayBuffer();
+                if (ppParseLutBuffer(buf)) await ppWriteCachedLut({ etag: meta.etag, buf, savedAt: Date.now() });
+              }
+            }
+          }).catch(() => {});
+        return true;
+      }
+    }
+    // 2. Baixa do servidor (já pré-carregada uma única vez no backend) e salva em IndexedDB
+    try {
+      const res = await fetch('./api/world-lut.bin');
+      if (res.ok) {
+        const etag = res.headers.get('ETag') || '';
+        const buf = await res.arrayBuffer();
+        const parsed = ppParseLutBuffer(buf);
+        if (parsed && B.setBakedLUT(parsed)) {
+          await ppWriteCachedLut({ etag, buf, savedAt: Date.now() });
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  }
+
   /* ---------- Pré-carregamento e cache integral do mapa de 10 km (qualidade 100% preservada) ---------- */
   const playback = {
     forceDirty: true,
@@ -1884,7 +1988,8 @@
       scene.environment = envMaps.day;
 
       const texLib = window.PPWorldTextures.createLibrary(renderer);
-      setPreload(true, 38, 'Pré-renderizando mapa 10 km (terreno e vegetação)…');
+      setPreload(true, 38, 'Carregando cache persistente do mapa 10 km…');
+      await ensurePrebakedWorldLut();
       await new Promise(r => requestAnimationFrame(r));
       if (myToken !== state.loadToken) {
         (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
@@ -2006,15 +2111,27 @@
       renderFrame();
       discardTemporaryPrepResources();
 
-      // Pré-carrega e deixa em cache todo o percurso de 10 km (com 100% da qualidade visual)
+      // Pré-carregamento salvo entre sessões: 1ª visita varre todos os 10 trechos; reaberturas compilam direto do cache local
       state.activePlaybackMode = state.resolvedPlaybackMode;
-      state.prerenderActive = state.activePlaybackMode === 'prerendered';
-      if (state.prerenderActive) {
+      state.prerenderActive = true;
+      const savedCacheVer = getLS(GPU_CACHE_KEY, '');
+      const hasSavedMapCache = savedCacheVer === GPU_CACHE_VER;
+      if (hasSavedMapCache) {
+        state.cachedStations = PLAYBACK_CONFIG.cacheStations;
+        state.totalStations = PLAYBACK_CONFIG.cacheStations;
+        state.prerenderReady = true;
+        state.prerenderProgress = 1;
+        setPreload(true, 100, 'Mapa carregado do cache salvo.');
+      } else {
+        const prevRigVis = (state.pacerRigs || []).map(r => r.root.visible);
+        (state.pacerRigs || []).forEach(r => { r.root.visible = true; });
         const ok = await precacheFullMapLoop(myToken, true);
+        (state.pacerRigs || []).forEach((r, idx) => { r.root.visible = prevRigVis[idx]; });
         if (!ok && myToken !== state.loadToken) {
           (envMaps._targets || []).forEach(rt => rt && rt.dispose && rt.dispose());
           world.dispose(); texLib.dispose(); renderer.dispose(); return;
         }
+        if (ok) setLS(GPU_CACHE_KEY, GPU_CACHE_VER);
       }
 
       const onResize = () => {
